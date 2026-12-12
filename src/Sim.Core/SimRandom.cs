@@ -53,11 +53,29 @@ namespace Sim.Core
         /// <summary>A generator restored from a saved state (see <see cref="CopyStateTo"/>).</summary>
         public static SimRandom FromState(ReadOnlySpan<ulong> state)
         {
+            CheckState(state);
+            return new SimRandom(state[0], state[1], state[2], state[3]);
+        }
+
+        /// <summary>
+        /// Overwrites this generator's state in place, e.g. when loading a save into a state
+        /// that already owns this instance.
+        /// </summary>
+        public void RestoreState(ReadOnlySpan<ulong> state)
+        {
+            CheckState(state);
+            _s0 = state[0];
+            _s1 = state[1];
+            _s2 = state[2];
+            _s3 = state[3];
+        }
+
+        private static void CheckState(ReadOnlySpan<ulong> state)
+        {
             if (state.Length != StateLength)
                 throw new ArgumentException($"State must have {StateLength} words.", nameof(state));
             if ((state[0] | state[1] | state[2] | state[3]) == 0)
                 throw new ArgumentException("State must not be all zeros: the generator would only produce zeros.", nameof(state));
-            return new SimRandom(state[0], state[1], state[2], state[3]);
         }
 
         /// <summary>

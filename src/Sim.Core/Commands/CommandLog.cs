@@ -20,6 +20,9 @@ namespace Sim.Core.Commands
 
         public int Count => _count;
 
+        /// <summary>Every command, in order. A view of the log, not a copy.</summary>
+        public ReadOnlySpan<Command> All => new ReadOnlySpan<Command>(_commands, 0, _count);
+
         /// <summary>
         /// Appends a command. It must come after the last one in (tick, slot, sequence) order:
         /// the host orders commands before they are logged. Grows the log if needed, so call

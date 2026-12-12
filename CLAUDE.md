@@ -29,7 +29,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - [x] 5. Tick scheduler with staggered buckets (`SimTick.Run`; synthetic jobs in `Systems/SyntheticLoad.cs`, SG-005). First benchmark: mean 0.16 ms, max 1.3 ms per tick, 0 bytes allocated, 0.058 s per game year (synthetic work only)
 - [x] 6. Commands (`src/Sim.Core/Commands/`): one fixed-size `Command` struct, `CommandProcessor` validate/apply at the start of `SimTick.Run`, caller-owned `CommandLog`. Debug command is SG-006
 - [x] 7. Determinism test (`tests/Sim.Tests/DeterminismTests.cs`): 10 years, same seed and command log twice, hashes compared every 30 ticks; catches hidden static state
-- [ ] 8. Save and load
+- [x] 8. Save and load (`src/Sim.Core/Persistence/`): `SaveGame` (state, v1.0, gzip files) and `CommandLogFile`, both through the shared field list `SimStateFields.Visit`; loads are checked by `SimStateLayout`. Save is 3.5 MB raw, 1.2 MB gzip
 - [ ] 9. 10-year benchmark (Release build; report max tick time)
 
 **Phase 0 decisions** (agreed 2026-12-12):
@@ -41,7 +41,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - **Saves:** a hand-written, versioned binary dump, with optional `GZipStream` compression, rather than MessagePack for now.
 - **Save compatibility:** the save version is major.minor. A minor bump (adding a field with a sensible default, small in-place changes) still loads older saves of the same major version, filling new fields with defaults. A major bump (layout changes, removed or reinterpreted fields) refuses older saves with a clear message. No compatibility is promised before the first public release. Multiplayer is stricter: every player must run the identical build, because lockstep needs identical code.
 - **Commands:** `SimTick.Run` receives each tick's commands from the caller, already ordered by player slot then sequence number. The sim keeps no queue of future commands; the caller (tests, Bench, later `Sim.Net`) owns the command log, keyed by scheduled tick. A tick is then a pure function of (state, that tick's commands), and rejoin is "save + log of commands scheduled at or after the save's tick".
-- **Hash and save scope:** the hash and the save both cover every array, the tick counter and the RNG state.
+- **Hash and save scope:** the hash and the save both cover every array, the tick counter and the RNG state, through one shared field list, `SimStateFields.Visit` (agreed 2026-12-12). Command logs are saved too (`CommandLogFile`).
 
 ## Architecture rules
 

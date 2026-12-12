@@ -15,10 +15,10 @@ namespace Sim.Core
     /// process, so they differ between runs.
     /// </para>
     /// <para>
-    /// <b>What goes in:</b> every entity count, the tick, the RNG state, and every array (its
-    /// length, then its raw bytes). Mixing in lengths means data shifting from one array into
-    /// the next still changes the hash. A test fails if a new <see cref="SimState"/> field is
-    /// not covered, so add new fields here.
+    /// <b>What goes in:</b> every field listed in <see cref="SimStateFields.Visit"/>, in that
+    /// order: counts and the tick as 4 bytes each, the RNG state, and each array as its length
+    /// then its raw bytes. Mixing in lengths means data shifting from one array into the next
+    /// still changes the hash.
     /// </para>
     /// <para>
     /// <b>Byte order:</b> arrays are hashed as their raw in-memory bytes, which depend on the
@@ -37,57 +37,33 @@ namespace Sim.Core
             if (!BitConverter.IsLittleEndian)
                 throw new PlatformNotSupportedException("StateHash assumes a little-endian CPU.");
 
-            ulong hash = OffsetBasis;
-
-            hash = AddInt(hash, state.NationCount);
-            hash = AddInt(hash, state.StateCount);
-            hash = AddInt(hash, state.ProvinceCount);
-            hash = AddInt(hash, state.PopCount);
-            hash = AddInt(hash, state.Tick);
-
-            // stackalloc puts the buffer on the stack instead of the heap: no garbage.
-            Span<ulong> rng = stackalloc ulong[SimRandom.StateLength];
-            state.Random.CopyStateTo(rng);
-            hash = AddBytes(hash, MemoryMarshal.AsBytes(rng));
-
-            hash = AddArray(hash, state.StateOwner);
-            hash = AddArray(hash, state.StateProvinceStart);
-            hash = AddArray(hash, state.StateProvinceCount);
-            hash = AddArray(hash, state.StatePopStart);
-            hash = AddArray(hash, state.StatePopCount);
-
-            hash = AddArray(hash, state.ProvinceState);
-            hash = AddArray(hash, state.ProvincePopStart);
-            hash = AddArray(hash, state.ProvincePopCount);
-            hash = AddArray(hash, state.ProvinceScratch); // STOPGAP(SG-005): remove with the field.
-
-            hash = AddArray(hash, state.PopProvince);
-            hash = AddArray(hash, state.PopSize);
-            hash = AddArray(hash, state.PopType);
-            hash = AddArray(hash, state.PopCulture);
-            hash = AddArray(hash, state.PopLanguage);
-            hash = AddArray(hash, state.PopReligion);
-            hash = AddArray(hash, state.PopAgeBand);
-            hash = AddArray(hash, state.PopEducation);
-            hash = AddArray(hash, state.PopWealth);
-            hash = AddArray(hash, state.PopMilitancy);
-            hash = AddArray(hash, state.PopConsciousness);
-
-            return hash;
+            var visitor = new HashVisitor { Hash = OffsetBasis };
+            SimStateFields.Visit(state, ref visitor);
+            return visitor.Hash;
         }
 
-        /// <summary>
-        /// Hashes an array's length, then its contents viewed as raw bytes.
-        /// </summary>
-        /// <remarks>
-        /// <c>where T : struct</c> limits T to value types, so the array holds the values
-        /// themselves and <c>MemoryMarshal.AsBytes</c> can view it as bytes without copying.
-        /// (Java generics can't do this: they only work with objects.)
-        /// </remarks>
-        private static ulong AddArray<T>(ulong hash, T[] array) where T : struct
+        /// <summary>Folds each visited field into the running hash.</summary>
+        private struct HashVisitor : IStateFieldVisitor
         {
-            hash = AddInt(hash, array.Length);
-            return AddBytes(hash, MemoryMarshal.AsBytes(array.AsSpan()));
+            public ulong Hash;
+
+            public void Count(string name, int value) => Hash = AddInt(Hash, value);
+
+            public void Tick(ref int tick) => Hash = AddInt(Hash, tick);
+
+            public void Random(SimRandom random)
+            {
+                // stackalloc puts the buffer on the stack instead of the heap: no garbage.
+                Span<ulong> words = stackalloc ulong[SimRandom.StateLength];
+                random.CopyStateTo(words);
+                Hash = AddBytes(Hash, MemoryMarshal.AsBytes(words));
+            }
+
+            public void Array<T>(string name, T[] array) where T : unmanaged
+            {
+                Hash = AddInt(Hash, array.Length);
+                Hash = AddBytes(Hash, MemoryMarshal.AsBytes(array.AsSpan()));
+            }
         }
 
         /// <summary>The FNV-1a step over a run of bytes: XOR in each byte, then multiply by the prime.</summary>

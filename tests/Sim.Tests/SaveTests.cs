@@ -1,0 +1,264 @@
+using System.Reflection;
+using Sim.Core;
+using Sim.Core.Commands;
+using Sim.Core.Persistence;
+
+namespace Sim.Tests;
+
+public class SaveTests
+{
+    // ---- The shared field list ----
+
+    /// <summary>
+    /// SimStateFields.Visit feeds the hash, the save and the load, so it must list every SimState
+    /// field. A field added to SimState but not to Visit fails here, by name.
+    /// </summary>
+    [Fact]
+    public void Visit_CoversEverySimStateField()
+    {
+        var state = TestWorldGenerator.Generate(2037);
+        var visitor = new NameCollector { Names = new List<string>() };
+        SimStateFields.Visit(state, ref visitor);
+
+        var fields = typeof(SimState)
+            .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Select(f => f.Name)
+            .OrderBy(n => n)
+            .ToList();
+
+        Assert.Equal(fields, visitor.Names.OrderBy(n => n).ToList());
+        Assert.Equal(visitor.Names.Count, visitor.Names.Distinct().Count()); // nothing visited twice
+    }
+
+    private struct NameCollector : IStateFieldVisitor
+    {
+        public List<string> Names;
+        public void Count(string name, int value) => Names.Add(name);
+        public void Tick(ref int tick) => Names.Add(nameof(SimState.Tick));
+        public void Random(SimRandom random) => Names.Add(nameof(SimState.Random));
+        public void Array<T>(string name, T[] array) where T : unmanaged => Names.Add(name);
+    }
+
+    // ---- Round trips ----
+
+    [Fact]
+    public void RoundTrip_AfterRunning_RestoresIdenticalState()
+    {
+        var state = RunWithTraffic(ticks: 400);
+        AssertEveryArrayHasNonZeroData(state); // otherwise a field missing from the save could load as zero unnoticed
+
+        var loaded = SaveGame.Read(ToStream(s => SaveGame.Write(state, s)));
+
+        Assert.Equal(StateHash.Compute(state), StateHash.Compute(loaded));
+        Assert.Equal(state.Tick, loaded.Tick);
+    }
+
+    [Fact]
+    public void SaveLoadAndContinue_MatchesUninterruptedRun()
+    {
+        var log = TrafficLog();
+        const int saveAt = 365, end = 730;
+
+        var uninterrupted = TestWorldGenerator.Generate(2037);
+        RunTo(uninterrupted, end, log);
+
+        var beforeSave = TestWorldGenerator.Generate(2037);
+        RunTo(beforeSave, saveAt, log);
+        string path = Path.Combine(Path.GetTempPath(), $"aeh-test-{Guid.NewGuid():N}.save");
+        try
+        {
+            SaveGame.WriteFile(beforeSave, path); // gzip-compressed file
+            var resumed = SaveGame.ReadFile(path);
+            RunTo(resumed, end, log);
+
+            Assert.Equal(StateHash.Compute(uninterrupted), StateHash.Compute(resumed));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    // ---- Bad files ----
+
+    [Fact]
+    public void Read_RejectsAFileOfAnotherKind()
+    {
+        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+        bytes[0] = (byte)'X';
+        var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(bytes)));
+        Assert.Contains("Not a save", error.Message);
+    }
+
+    [Fact]
+    public void Read_RejectsOtherMajorAndNewerMinorVersions()
+    {
+        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+
+        var otherMajor = (byte[])bytes.Clone();
+        otherMajor[4] = (byte)(SaveGame.MajorVersion + 1); // major version, low byte
+        Assert.Contains("different major version",
+            Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(otherMajor))).Message);
+
+        var newerMinor = (byte[])bytes.Clone();
+        newerMinor[6] = (byte)(SaveGame.MinorVersion + 1); // minor version, low byte
+        Assert.Contains("newer than this build",
+            Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(newerMinor))).Message);
+    }
+
+    [Fact]
+    public void CheckVersion_AcceptsOlderMinorOfTheSameMajor()
+    {
+        BinaryIO.CheckVersion(major: 3, minor: 1, currentMajor: 3, currentMinor: 4, "save"); // no throw
+        Assert.Throws<InvalidDataException>(() => BinaryIO.CheckVersion(3, 5, 3, 4, "save"));
+        Assert.Throws<InvalidDataException>(() => BinaryIO.CheckVersion(2, 9, 3, 4, "save"));
+    }
+
+    [Fact]
+    public void Read_RejectsTruncatedFiles()
+    {
+        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+        foreach (int length in new[] { 0, 3, 10, 30, bytes.Length / 2, bytes.Length - 1 })
+        {
+            var cut = bytes.AsSpan(0, length).ToArray();
+            Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(cut)));
+        }
+    }
+
+    [Fact]
+    public void Read_RejectsAbsurdCounts()
+    {
+        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+        BitConverter.GetBytes(int.MaxValue).CopyTo(bytes, 20); // pop count in the header
+        Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(bytes)));
+    }
+
+    [Fact]
+    public void Read_RejectsInconsistentLayout()
+    {
+        var state = TestWorldGenerator.Generate(2037);
+        state.PopProvince[10] = state.ProvinceCount - 1; // a pop claiming the wrong province
+
+        var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
+        Assert.Contains("pop 10", error.Message);
+    }
+
+    [Fact]
+    public void Layout_OfGeneratedWorlds_IsConsistent()
+    {
+        Assert.Null(SimStateLayout.FindProblem(TestWorldGenerator.Generate(2037)));
+        Assert.Null(SimStateLayout.FindProblem(TestWorldGenerator.Generate(1, new TestWorldConfig { ProvinceCount = 10 })));
+    }
+
+    // ---- Command logs ----
+
+    [Fact]
+    public void CommandLog_RoundTripsAndReplaysIdentically()
+    {
+        var log = TrafficLog();
+        var loaded = CommandLogFile.Read(ToStream(s => CommandLogFile.Write(log, s)));
+
+        Assert.Equal(log.Count, loaded.Count);
+        for (int i = 0; i < log.Count; i++)
+            Assert.Equal(Describe(log.All[i]), Describe(loaded.All[i]));
+
+        var a = TestWorldGenerator.Generate(2037);
+        var b = TestWorldGenerator.Generate(2037);
+        RunTo(a, 400, log);
+        RunTo(b, 400, loaded);
+        Assert.Equal(StateHash.Compute(a), StateHash.Compute(b));
+    }
+
+    [Fact]
+    public void CommandLog_FileRoundTrip()
+    {
+        var log = TrafficLog();
+        string path = Path.Combine(Path.GetTempPath(), $"aeh-test-{Guid.NewGuid():N}.log");
+        try
+        {
+            CommandLogFile.WriteFile(log, path);
+            Assert.Equal(log.Count, CommandLogFile.ReadFile(path).Count);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void CommandLog_RejectsTruncatedAndOutOfOrderFiles()
+    {
+        var log = new CommandLog();
+        log.Add(Command.DebugSetPopWealth(5, 0, 0, 1, Fixed.One));
+        log.Add(Command.DebugSetPopWealth(9, 0, 0, 2, Fixed.One));
+        var bytes = ToStream(s => CommandLogFile.Write(log, s)).ToArray();
+
+        Assert.Throws<InvalidDataException>(() => CommandLogFile.Read(new MemoryStream(bytes.AsSpan(0, bytes.Length - 1).ToArray())));
+
+        // Header is 4 + 2 + 2 + 4 = 12 bytes; each command is 35. Set the second command's tick to 1.
+        BitConverter.GetBytes(1).CopyTo(bytes, 12 + 35);
+        Assert.Contains("out of", Assert.Throws<InvalidDataException>(() => CommandLogFile.Read(new MemoryStream(bytes))).Message);
+    }
+
+    // ---- Helpers ----
+
+    /// <summary>Commands from two slots on every fifth tick, including some that validation rejects.</summary>
+    private static CommandLog TrafficLog()
+    {
+        var log = new CommandLog();
+        for (int tick = 0; tick < 730; tick += 5)
+        {
+            log.Add(Command.DebugSetPopWealth(tick, 0, 0, pop: tick * 7, Fixed.FromRatio(tick % 10, 1)));
+            log.Add(Command.DebugSetPopWealth(tick, 1, 0, pop: -1, Fixed.One)); // rejected
+            log.Add(new Command(tick, 1, 1, (CommandType)500, 1, 2, 3, 4));      // rejected
+        }
+        return log;
+    }
+
+    private static SimState RunWithTraffic(int ticks)
+    {
+        var state = TestWorldGenerator.Generate(2037);
+        RunTo(state, ticks, TrafficLog());
+        return state;
+    }
+
+    private static void RunTo(SimState state, int tick, CommandLog log)
+    {
+        while (state.Tick < tick)
+            SimTick.Run(state, log.ForTick(state.Tick));
+    }
+
+    private static MemoryStream ToStream(Action<Stream> write)
+    {
+        var stream = new MemoryStream();
+        write(stream);
+        stream.Position = 0;
+        return stream;
+    }
+
+    private static byte[] SaveBytes(SimState state) => ToStream(s => SaveGame.Write(state, s)).ToArray();
+
+    private static string Describe(in Command c) =>
+        $"{c.Tick}/{c.PlayerSlot}/{c.Sequence}/{c.Type}/{c.Target0}/{c.Target1}/{c.Value0}/{c.Value1}";
+
+    private static void AssertEveryArrayHasNonZeroData(SimState state)
+    {
+        var visitor = new NonZeroChecker { Empty = new List<string>() };
+        SimStateFields.Visit(state, ref visitor);
+        Assert.True(visitor.Empty.Count == 0, "All-zero after running: " + string.Join(", ", visitor.Empty));
+    }
+
+    private struct NonZeroChecker : IStateFieldVisitor
+    {
+        public List<string> Empty;
+        public void Count(string name, int value) { if (value == 0) Empty.Add(name); }
+        public void Tick(ref int tick) { if (tick == 0) Empty.Add(nameof(SimState.Tick)); }
+        public void Random(SimRandom random) { }
+        public void Array<T>(string name, T[] array) where T : unmanaged
+        {
+            var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(array.AsSpan());
+            if (bytes.IndexOfAnyExcept((byte)0) < 0)
+                Empty.Add(name);
+        }
+    }
+}

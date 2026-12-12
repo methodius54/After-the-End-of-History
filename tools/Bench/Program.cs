@@ -3,7 +3,9 @@
 //
 // This is a tool, not the sim, so it may use double and Stopwatch for measuring.
 using System.Diagnostics;
+using System.IO.Compression;
 using Sim.Core;
+using Sim.Core.Persistence;
 
 int years = args.Length > 0 ? int.Parse(args[0]) : 10;
 ulong seed = args.Length > 1 ? ulong.Parse(args[1]) : 2037;
@@ -56,6 +58,7 @@ Console.WriteLine($"Max tick:  {maxAll:F3} ms overall; first tick (with JIT) {fi
                   $"max after first {maxAfterFirst:F3} ms (tick {slowestTick})");
 Console.WriteLine($"Allocated during ticks: {allocated} bytes");
 Console.WriteLine($"Final state hash: 0x{StateHash.Compute(state):X16}");
+PrintSaveCost(state);
 Console.WriteLine();
 double secondsPerYear = totalSeconds / years;
 bool tickOk = maxAll < BudgetMs;
@@ -76,4 +79,30 @@ static void PrintBucketLoad(SimState state, int buckets, string name)
         pops[s % buckets] += state.StatePopCount[s];
     Console.WriteLine($"{name} buckets: pops per bucket min {pops.Min()}, mean {pops.Average():F0}, max {pops.Max()} " +
                       $"(max/mean {pops.Max() / pops.Average():F2})");
+}
+
+// Save size and timing: what a rejoin or autosave costs. Also checks the loaded state hashes the same.
+static void PrintSaveCost(SimState state)
+{
+    var raw = new MemoryStream();
+    long t0 = Stopwatch.GetTimestamp();
+    SaveGame.Write(state, raw);
+    double writeMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+
+    var compressed = new MemoryStream();
+    t0 = Stopwatch.GetTimestamp();
+    using (var gzip = new GZipStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
+        SaveGame.Write(state, gzip);
+    double gzipWriteMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+
+    raw.Position = 0;
+    t0 = Stopwatch.GetTimestamp();
+    var loaded = SaveGame.Read(raw);
+    double readMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+
+    bool same = StateHash.Compute(loaded) == StateHash.Compute(state);
+    Console.WriteLine($"Save: {raw.Length / 1024} KiB raw (write {writeMs:F1} ms, read {readMs:F1} ms), " +
+                      $"{compressed.Length / 1024} KiB gzip (write {gzipWriteMs:F1} ms); reload hash {(same ? "matches" : "DIFFERS")}");
+    if (!same)
+        throw new InvalidOperationException("Loaded save hashes differently from the original state.");
 }

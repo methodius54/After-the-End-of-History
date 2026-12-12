@@ -5,8 +5,8 @@ namespace Sim.Core
     /// <summary>
     /// The complete simulation state, stored as structure-of-arrays: one array per field,
     /// indexed by entity id (architecture rule 4). Entities refer to each other by index.
-    /// Everything the sim needs to continue lives here, so the state hash and the save cover
-    /// exactly these fields.
+    /// Everything the sim needs to continue lives here. Every field is also listed in
+    /// <see cref="SimStateFields.Visit"/>, which the state hash, the save and the load share.
     /// </summary>
     /// <remarks>
     /// <para>
