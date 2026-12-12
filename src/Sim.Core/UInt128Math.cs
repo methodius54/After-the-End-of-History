@@ -49,10 +49,12 @@ namespace Sim.Core
         /// Precondition: divisor ≤ 2^63 (true for Fixed, which passes the magnitude of a long).
         /// The remainder stays below the divisor, so it is below 2^63 and shifting it left by
         /// one never overflows.
-        /// A larger divisor would need carry handling, which is not implemented.
+        /// A larger divisor would need carry handling, which is not implemented, so it throws.
         /// </remarks>
         internal static ulong Divide128By64(ulong high, ulong low, ulong divisor)
         {
+            if (divisor > 1UL << 63)
+                throw new ArgumentOutOfRangeException(nameof(divisor), "Divisor must be at most 2^63.");
             if (high >= divisor)
                 throw new OverflowException("Fixed-point result out of range.");
 

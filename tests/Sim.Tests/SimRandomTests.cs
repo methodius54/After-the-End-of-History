@@ -4,11 +4,11 @@ using Sim.Core;
 namespace Sim.Tests;
 
 /// <summary>
-/// Expected values come from the reference C code at https://prng.di.unimi.it/
-/// (xoshiro256starstar.c and splitmix64.c, next() copied verbatim). They were compiled into a
-/// small harness that seeds via SplitMix64 and does Lemire's bounded draw with native 128-bit
-/// integers. So these tests check our C# port, and our hand-written 128-bit maths, against
-/// independent code.
+/// Expected values come from tests/Sim.Tests/Reference/simrandom_vectors.c (regenerate with the
+/// command in its header). Seeding and NextUInt64 are checked against the authors' reference
+/// next() functions, copied verbatim. The bounded-draw vectors come from our own C version of
+/// Lemire's method using native 128-bit integers: they verify the C# port and its hand-written
+/// 128-bit maths, but not our reading of the algorithm itself.
 /// </summary>
 public class SimRandomTests
 {
