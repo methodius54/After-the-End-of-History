@@ -1,0 +1,35 @@
+# Runs on every push and pull request: build, all tests (including the determinism
+# guards), the budget benchmark, and a cross-process determinism check.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: Test
+        run: dotnet test -c Release --no-build
+
+      # The benchmark exits non-zero if a tick exceeds 100 ms, a year exceeds the budget,
+      # or the tick allocates. CI runners are slower and noisier than the dev machine,
+      # so treat its timings as a coarse check; compare real numbers locally.
+      - name: Budget benchmark (run 1)
+        run: dotnet run -c Release --no-build --project tools/Bench | tee bench1.txt
+
+      # A second process must reach the same final hash: catches per-process randomness.
+      - name: Cross-process determinism (run 2)
+        run: |
+          dotnet run -c Release --no-build --project tools/Bench | tee bench2.txt
+          diff <(grep "Final state hash" bench1.txt) <(grep "Final state hash" bench2.txt)

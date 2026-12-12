@@ -27,7 +27,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - [x] 3. `SimState` arrays + `TestWorldGenerator` (in `Sim.Core`). Default seed gives 501 states, 3,000 provinces, 89,553 pops, ~3.5 MB
 - [x] 4. State hash (`src/Sim.Core/StateHash.cs`, FNV-1a 64; never `GetHashCode` or `HashCode`). Full state ~3.2 ms per hash in Release (measured 2026-12-12). New `SimState` fields must be added to it; `StateHashTests.EveryField_AffectsTheHash` enforces this
 - [x] 5. Tick scheduler with staggered buckets (`SimTick.Run`; synthetic jobs in `Systems/SyntheticLoad.cs`, SG-005). First benchmark: mean 0.16 ms, max 1.3 ms per tick, 0 bytes allocated, 0.058 s per game year (synthetic work only)
-- [ ] 6. Command queue
+- [ ] 6. Commands: struct, validation, apply at the start of `SimTick.Run` (caller-owned log; see Phase 0 decisions)
 - [ ] 7. Determinism test
 - [ ] 8. Save and load
 - [ ] 9. 10-year benchmark (Release build; report max tick time)
@@ -39,6 +39,8 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - **Layout:** pops are contiguous by province and provinces contiguous by state, with start/count ranges. Pop count is fixed in Phase 0.
 - **Tick work:** jobs are synthetic placeholders (fixed-point maths and RNG draws over pops) so the budget test means something. They are stopgaps, to be deleted in Phase 1.
 - **Saves:** a hand-written, versioned binary dump, with optional `GZipStream` compression, rather than MessagePack for now.
+- **Save compatibility:** the save version is major.minor. A minor bump (adding a field with a sensible default, small in-place changes) still loads older saves of the same major version, filling new fields with defaults. A major bump (layout changes, removed or reinterpreted fields) refuses older saves with a clear message. No compatibility is promised before the first public release. Multiplayer is stricter: every player must run the identical build, because lockstep needs identical code.
+- **Commands:** `SimTick.Run` receives each tick's commands from the caller, already ordered by player slot then sequence number. The sim keeps no queue of future commands; the caller (tests, Bench, later `Sim.Net`) owns the command log, keyed by scheduled tick. A tick is then a pure function of (state, that tick's commands), and rejoin is "save + log of commands scheduled at or after the save's tick".
 - **Hash and save scope:** the hash and the save both cover every array, the tick counter and the RNG state.
 
 ## Architecture rules
@@ -60,12 +62,14 @@ These are non-negotiable, because lockstep multiplayer depends on them.
 
 Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 
+**Minimum spec:** a roughly 5-year-old mid-range laptop (about 2021, 4 to 6 mobile cores) must run the full game well. Optimisation is a major focus. The dev machine (i7-12700K desktop) is roughly twice as fast single-threaded, so keep the slowest tick under **50 ms on the dev machine**; `tools/Bench` warns above that.
+
 - **Structure of arrays** for pops, provinces and states. Hot loops walk contiguous arrays by index.
 - **No allocations in tick loops.** Preallocate and reuse buffers. In hot paths, avoid LINQ, boxing (e.g. structs passed as `object` or interfaces), closures and lambdas, `string` building, and `new` of classes.
 - **Structs for hot data.** Small value types; pass large ones by `ref` or `in`. Use `Span<T>` for slices.
 - **Tiered, staggered ticks.** Only cheap work runs daily. Weekly and monthly jobs are spread across days by state id so no single day spikes.
 - **Profile before optimising.** Use the Unity Profiler for the game and BenchmarkDotNet or `tools/Bench` for the sim. State what the measurement showed before and after an optimisation.
-- **Standing budget benchmark.** One simulated year at about 3,000 provinces and 90,000 pops must finish under TODO seconds. It must not regress; if a change makes it slower, say so and why.
+- **Standing budget benchmark.** One simulated year at about 3,000 provinces and 90,000 pops must finish under 10 seconds (set 2026-12-12; revisit once real systems exist). It must not regress; if a change makes it slower, say so and why. `tools/Bench` fails if it is exceeded.
 - **Single-threaded correctness first.** Add Unity Jobs or Burst only after profiling shows a hotspot, and only with deterministic partitioning (architecture rule 2).
 - **Rendering:** one map mesh with a province-ID texture. Map modes are a shader lookup into a per-province colour buffer, never per-province GameObjects or meshes.
 
@@ -125,6 +129,8 @@ dotnet test                       # run all sim tests
 dotnet run -c Release --project tools/Bench           # 10-year budget benchmark (always Release)
 dotnet run -c Release --project tools/Bench -- 1 42   # 1 year, seed 42
 ```
+
+CI (`.github/workflows/ci.yml`) runs the build, the tests, the benchmark and a cross-process hash comparison on every push and pull request.
 
 Toolchain: .NET 10 SDK. csharp-ls is pinned to 0.28.0 (stopgap SG-001).
 

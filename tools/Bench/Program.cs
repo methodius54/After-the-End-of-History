@@ -8,7 +8,9 @@ using Sim.Core;
 int years = args.Length > 0 ? int.Parse(args[0]) : 10;
 ulong seed = args.Length > 1 ? ulong.Parse(args[1]) : 2037;
 const int DaysPerYear = 365;
-const double BudgetMs = 100.0;
+const double BudgetMs = 100.0;          // hard limit per tick (Phase 0 exit test)
+const double DevMachineTargetMs = 50.0; // per tick on the dev machine: 2x headroom for the minimum-spec laptop
+const double YearBudgetSeconds = 10.0;  // standing budget per simulated year (CLAUDE.md)
 
 #if DEBUG
 Console.WriteLine("WARNING: Debug build. Timings are meaningless; use -c Release.");
@@ -55,10 +57,16 @@ Console.WriteLine($"Max tick:  {maxAll:F3} ms overall; first tick (with JIT) {fi
 Console.WriteLine($"Allocated during ticks: {allocated} bytes");
 Console.WriteLine($"Final state hash: 0x{StateHash.Compute(state):X16}");
 Console.WriteLine();
-Console.WriteLine(maxAll < BudgetMs
-    ? $"PASS: every tick under {BudgetMs} ms."
-    : $"FAIL: slowest tick {maxAll:F3} ms exceeds {BudgetMs} ms.");
-return maxAll < BudgetMs && allocated == 0 ? 0 : 1;
+double secondsPerYear = totalSeconds / years;
+bool tickOk = maxAll < BudgetMs;
+bool yearOk = secondsPerYear < YearBudgetSeconds;
+bool allocationOk = allocated == 0;
+Console.WriteLine(tickOk ? $"PASS: every tick under {BudgetMs} ms." : $"FAIL: slowest tick {maxAll:F3} ms exceeds {BudgetMs} ms.");
+Console.WriteLine(yearOk ? $"PASS: {secondsPerYear:F3} s per year, under {YearBudgetSeconds} s." : $"FAIL: {secondsPerYear:F3} s per year exceeds {YearBudgetSeconds} s.");
+Console.WriteLine(allocationOk ? "PASS: no allocation during ticks." : $"FAIL: {allocated} bytes allocated during ticks.");
+if (maxAll >= DevMachineTargetMs)
+    Console.WriteLine($"WARNING: slowest tick {maxAll:F3} ms is over the {DevMachineTargetMs} ms dev-machine target (headroom for minimum spec).");
+return tickOk && yearOk && allocationOk ? 0 : 1;
 
 // Pops per bucket: staggering balances states, not pops, so this shows the busiest day's load.
 static void PrintBucketLoad(SimState state, int buckets, string name)
