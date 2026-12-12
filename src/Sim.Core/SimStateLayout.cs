@@ -22,9 +22,11 @@ namespace Sim.Core
                 if (state.StatePopStart[s] != nextPop)
                     return $"state {s}'s pops don't start right after the previous state's.";
 
-                int provinceEnd = nextProvince + state.StateProvinceCount[s];
-                if (provinceEnd > state.ProvinceCount)
+                // Compare against the space left rather than adding first: a crafted count near
+                // int.MaxValue would overflow the addition.
+                if (state.StateProvinceCount[s] > state.ProvinceCount - nextProvince)
                     return $"state {s}'s provinces run past the last province.";
+                int provinceEnd = nextProvince + state.StateProvinceCount[s];
 
                 for (int p = nextProvince; p < provinceEnd; p++)
                 {
@@ -33,9 +35,9 @@ namespace Sim.Core
                     if (state.ProvincePopStart[p] != nextPop || state.ProvincePopCount[p] <= 0)
                         return $"province {p}'s pops don't start right after the previous province's, or it has none.";
 
-                    int popEnd = nextPop + state.ProvincePopCount[p];
-                    if (popEnd > state.PopCount)
+                    if (state.ProvincePopCount[p] > state.PopCount - nextPop)
                         return $"province {p}'s pops run past the last pop.";
+                    int popEnd = nextPop + state.ProvincePopCount[p];
                     for (int i = nextPop; i < popEnd; i++)
                     {
                         if (state.PopProvince[i] != p)

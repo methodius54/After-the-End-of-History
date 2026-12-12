@@ -73,7 +73,9 @@ namespace Sim.Core.Persistence
             if (count < 0 || count > MaxCommandCount)
                 throw new InvalidDataException($"The command log declares {count} commands, outside 0 to {MaxCommandCount}.");
 
-            var log = new CommandLog(count);
+            // Start small and let the log grow as commands actually arrive: the count comes from an
+            // unverified header, and trusting it up front would let a corrupt file allocate gigabytes.
+            var log = new CommandLog(Math.Min(count, 65_536));
             for (int i = 0; i < count; i++)
             {
                 int tick = BinaryIO.ReadInt32(stream);

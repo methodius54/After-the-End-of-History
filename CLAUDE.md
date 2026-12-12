@@ -8,7 +8,7 @@ A multiplayer grand strategy and economic simulation set from 2037 to 2150. A Un
 
 ## Current phase
 
-**Phase 0: technical spike.** Build only:
+**Phase 0: technical spike. COMPLETE (2026-12-12).** Exit test passed on the dev machine, on placeholder (SG-005) work: 10 years at max 1.8 ms per tick (4x world: 4.6 ms), 0 bytes allocated, identical hashes across runs and processes. Open stopgaps: SG-001, 002, 004, 005, 006. **Phase 1 is blocked on SPEC-001 to SPEC-009** (`docs/open-specs.md`) and needs the user's go-ahead. Phase 0 scope was:
 
 - The simulation core: structure-of-arrays state for provinces, states and pops.
 - A daily tick with tiered updates: daily, weekly and monthly jobs, with weekly and monthly work staggered across days by state id.
@@ -30,7 +30,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - [x] 6. Commands (`src/Sim.Core/Commands/`): one fixed-size `Command` struct, `CommandProcessor` validate/apply at the start of `SimTick.Run`, caller-owned `CommandLog`. Debug command is SG-006
 - [x] 7. Determinism test (`tests/Sim.Tests/DeterminismTests.cs`): 10 years, same seed and command log twice, hashes compared every 30 ticks; catches hidden static state
 - [x] 8. Save and load (`src/Sim.Core/Persistence/`): `SaveGame` (state, v1.0, gzip files) and `CommandLogFile`, both through the shared field list `SimStateFields.Visit`; loads are checked by `SimStateLayout`. Save is 3.5 MB raw, 1.2 MB gzip
-- [ ] 9. 10-year benchmark (Release build; report max tick time)
+- [x] 9. 10-year benchmark (`tools/Bench`, args: years seed scale). Also reports hash time (3.2 ms; 12.7 ms at 4x) and save cost
 
 **Phase 0 decisions** (agreed 2026-12-12):
 
@@ -62,7 +62,7 @@ These are non-negotiable, because lockstep multiplayer depends on them.
 
 Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 
-**Minimum spec:** a roughly 5-year-old mid-range laptop (about 2021, 4 to 6 mobile cores) must run the full game well. Optimisation is a major focus. The dev machine (i7-12700K desktop) is roughly twice as fast single-threaded, so keep the slowest tick under **50 ms on the dev machine**; `tools/Bench` warns above that.
+**Minimum spec:** a roughly 5-year-old mid-range laptop (about 2021, 4 to 6 mobile cores) must run the full game well. Optimisation is a major focus. The dev machine (i7-12700K desktop) is estimated (not measured) to be roughly twice as fast single-threaded, so keep the slowest tick under **50 ms on the dev machine**; `tools/Bench` warns above that.
 
 - **Structure of arrays** for pops, provinces and states. Hot loops walk contiguous arrays by index.
 - **No allocations in tick loops.** Preallocate and reuse buffers. In hot paths, avoid LINQ, boxing (e.g. structs passed as `object` or interfaces), closures and lambdas, `string` building, and `new` of classes.

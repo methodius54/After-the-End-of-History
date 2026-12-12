@@ -144,6 +144,27 @@ public class SaveTests
     }
 
     [Fact]
+    public void Read_RejectsCountsThatWouldOverflow()
+    {
+        var state = TestWorldGenerator.Generate(2037);
+        state.StateProvinceCount[3] = int.MaxValue;
+        Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
+
+        state = TestWorldGenerator.Generate(2037);
+        state.ProvincePopCount[3] = int.MaxValue;
+        Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
+    }
+
+    [Fact]
+    public void CommandLog_HugeDeclaredCountWithNoData_FailsCleanly()
+    {
+        var log = new CommandLog();
+        var bytes = ToStream(s => CommandLogFile.Write(log, s)).ToArray();
+        BitConverter.GetBytes(CommandLogFile.MaxCommandCount).CopyTo(bytes, 8); // count field
+        Assert.Throws<InvalidDataException>(() => CommandLogFile.Read(new MemoryStream(bytes)));
+    }
+
+    [Fact]
     public void Layout_OfGeneratedWorlds_IsConsistent()
     {
         Assert.Null(SimStateLayout.FindProblem(TestWorldGenerator.Generate(2037)));

@@ -1,5 +1,6 @@
 // Headless budget benchmark: generates the test world and runs it for N game years,
-// timing every tick. Run in Release:  dotnet run -c Release --project tools/Bench [-- years seed]
+// timing every tick. Run in Release:  dotnet run -c Release --project tools/Bench [-- years seed scale]
+// scale multiplies the world size (provinces, hence states and pops) to test how the sim scales.
 //
 // This is a tool, not the sim, so it may use double and Stopwatch for measuring.
 using System.Diagnostics;
@@ -9,6 +10,7 @@ using Sim.Core.Persistence;
 
 int years = args.Length > 0 ? int.Parse(args[0]) : 10;
 ulong seed = args.Length > 1 ? ulong.Parse(args[1]) : 2037;
+int scale = args.Length > 2 ? int.Parse(args[2]) : 1;
 const int DaysPerYear = 365;
 const double BudgetMs = 100.0;          // hard limit per tick (Phase 0 exit test)
 const double DevMachineTargetMs = 50.0; // per tick on the dev machine: 2x headroom for the minimum-spec laptop
@@ -18,8 +20,9 @@ const double YearBudgetSeconds = 10.0;  // standing budget per simulated year (C
 Console.WriteLine("WARNING: Debug build. Timings are meaningless; use -c Release.");
 #endif
 
-var state = TestWorldGenerator.Generate(seed);
-Console.WriteLine($"World (seed {seed}): {state.NationCount} nations, {state.StateCount} states, " +
+var config = new TestWorldConfig { ProvinceCount = 3_000 * scale };
+var state = TestWorldGenerator.Generate(seed, config);
+Console.WriteLine($"World (seed {seed}, scale {scale}x): {state.NationCount} nations, {state.StateCount} states, " +
                   $"{state.ProvinceCount} provinces, {state.PopCount} pops");
 PrintBucketLoad(state, SimTick.WeeklyBuckets, "Weekly");
 PrintBucketLoad(state, SimTick.MonthlyBuckets, "Monthly");
@@ -58,6 +61,7 @@ Console.WriteLine($"Max tick:  {maxAll:F3} ms overall; first tick (with JIT) {fi
                   $"max after first {maxAfterFirst:F3} ms (tick {slowestTick})");
 Console.WriteLine($"Allocated during ticks: {allocated} bytes");
 Console.WriteLine($"Final state hash: 0x{StateHash.Compute(state):X16}");
+PrintHashCost(state);
 PrintSaveCost(state);
 Console.WriteLine();
 double secondsPerYear = totalSeconds / years;
@@ -105,4 +109,20 @@ static void PrintSaveCost(SimState state)
                       $"{compressed.Length / 1024} KiB gzip (write {gzipWriteMs:F1} ms); reload hash {(same ? "matches" : "DIFFERS")}");
     if (!same)
         throw new InvalidOperationException("Loaded save hashes differently from the original state.");
+}
+
+// Full-state hash time (median of 21): the cost of a desync check.
+static void PrintHashCost(SimState state)
+{
+    var times = new double[21];
+    ulong hash = 0;
+    for (int i = 0; i < times.Length; i++)
+    {
+        long t0 = Stopwatch.GetTimestamp();
+        hash ^= StateHash.Compute(state);
+        times[i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+    }
+    Array.Sort(times);
+    Console.WriteLine($"State hash: median {times[times.Length / 2]:F2} ms, max {times[^1]:F2} ms");
+    GC.KeepAlive(hash);
 }

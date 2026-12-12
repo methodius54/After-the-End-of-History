@@ -56,6 +56,8 @@ These aren't stopgaps (nothing to remove), but they limit how far the current de
 - **Hash cost grows with state size.** About 3.2 ms for the Phase 0 state (~3.5 MB). Hashing every tick for desync checks may need a cheaper or partial hash later.
 - **One RNG stream.** Every system draws from the one `SimRandom`, so a new system that draws shifts all later draws. The same seed won't give the same game across code versions, only within one version. Never pin a test to a literal state hash; compare two runs instead.
 - **Late commands are the caller's problem.** `CommandLog.Add` accepts any command in (tick, slot, sequence) order, including one stamped for a tick the sim has already run, which would never be applied. Phase 0 callers (tests, Bench) don't do that. `Sim.Net` must stamp commands for a future tick (the input delay) and reject late ones before logging them.
+- **Loads check structure, not value ranges.** `SimStateLayout` rejects saves whose ranges or references are inconsistent, but a save with an absurd value (say militancy at the maximum `Fixed`) loads and then throws inside a tick. Saves come from our own code or the host, so this is acceptable for now. Add per-field range checks when saves can come from untrusted sources.
+- **A compressed save takes about 50 ms.** That's half a tick's budget (raw: about 4 ms each way). Autosaves and hotjoin saves must run outside the tick, or on another thread working from a copy of the state.
 - **Stagger balances states, not pops.** Weekly and monthly buckets each hold a fixed share of states, but states have different pop counts, so some days do more work than others.
 
 ## Resolved
