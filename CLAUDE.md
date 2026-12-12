@@ -148,4 +148,4 @@ Toolchain: .NET 10 SDK. csharp-ls is pinned to 0.28.0 (stopgap SG-001).
 - Keep the design pillars in mind:
   - **Player agency:** every mechanic offers a real choice, shows its effect and rewards or punishes it.
   - **Verisimilitude:** outcomes should be plausible, and the simulation itself prevents absurd results.
-- When a design question comes up mid-implementation, ask rather than invent new mechanics.
+- When a design question comes up mid-implementation, ask rather than invent new mechanics. If it's a specific the design doc doesn't pin down (a number, rule, list or formula), add a blocking entry to `docs/open-specs.md` and stop that piece of work. The user settles specs in separate design sessions and records the answers in `docs/design.md`.
