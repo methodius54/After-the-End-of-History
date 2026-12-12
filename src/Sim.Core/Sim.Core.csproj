@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- netstandard2.1 so Unity can load the compiled DLL. -->
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <!-- C# 9 matches what Unity's compiler supports, so code here also compiles inside Unity. -->
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

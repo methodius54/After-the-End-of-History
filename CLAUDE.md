@@ -1,0 +1,99 @@
+# After the End of History
+
+A multiplayer grand strategy and economic simulation set from 2037 to 2150. A United States in hard times faces rising challengers in a world where automation, AI and space reshape economies and warfare. Players negotiate spheres of influence, run 21st-century economies and manage domestic power blocs; war is occasional and political. Touchstones: Victoria II, Terra Invicta, Solar Nations. The game itself is original.
+
+- Full design: `docs/design.md` (exported from the design document).
+- Research notes and sources: `docs/research.md`.
+- **Before implementing any system, read its section in `docs/design.md`.** If the design is unclear or seems to conflict with these rules, ask before guessing.
+
+## Current phase
+
+**Phase 0: technical spike.** Build only:
+
+- The simulation core: structure-of-arrays state for provinces, states and pops.
+- A daily tick with tiered updates: daily, weekly and monthly jobs, with weekly and monthly work staggered across days by state id.
+- Save and load of the full sim state.
+- A generated test map (about 3,000 provinces, 90,000 pops).
+
+Exit test: 10 game years run at under 100 ms per tick, and two runs with the same seed and commands produce identical state hashes.
+
+Do not build later-phase systems (economy detail, politics, war, space, multiplayer networking, UI) unless asked. Stubs and interfaces are fine when Phase 0 needs them.
+
+## Architecture rules
+
+These are non-negotiable, because lockstep multiplayer depends on them.
+
+1. **The sim is a plain C# library.** `Sim.Core` has no reference to Unity. No `MonoBehaviour`, `Vector3`, `Mathf`, `UnityEngine.Random` or anything from `UnityEngine`.
+2. **Deterministic.**
+   - No `float` or `double` in the sim. Use the fixed-point type (`long`-based) for all fractional values.
+   - One seeded RNG owned by the sim, advanced in a fixed order. Never `System.Random`, time or GUIDs.
+   - Stable iteration order: loop over arrays by index. Never iterate a `Dictionary` or `HashSet` in sim logic.
+   - Any parallel work uses fixed partitions and combines results in a fixed order.
+3. **Headless-capable.** The sim runs in tests and command-line tools with no rendering.
+4. **Data-oriented.** Structure of arrays (`int[] popSize`, `short[] popCulture`, ...), entities referenced by integer index, no per-entity objects, no allocations inside the tick.
+5. **Command-based input.** The only way to change sim state from outside is a command (a small serialisable struct) applied at a given tick. UI and AI both issue commands. This is what multiplayer will send over the network.
+6. **Unity is only for rendering, UI and input.** `Game.Unity` reads a snapshot of sim state and sends commands. It never writes sim state directly.
+
+## Performance rules
+
+Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
+
+- **Structure of arrays** for pops, provinces and states. Hot loops walk contiguous arrays by index.
+- **No allocations in tick loops.** Preallocate and reuse buffers. In hot paths, avoid LINQ, boxing (e.g. structs passed as `object` or interfaces), closures and lambdas, `string` building, and `new` of classes.
+- **Structs for hot data.** Small value types; pass large ones by `ref` or `in`. Use `Span<T>` for slices.
+- **Tiered, staggered ticks.** Only cheap work runs daily. Weekly and monthly jobs are spread across days by state id so no single day spikes.
+- **Profile before optimising.** Use the Unity Profiler for the game and BenchmarkDotNet or `tools/Bench` for the sim. State what the measurement showed before and after an optimisation.
+- **Standing budget benchmark.** One simulated year at about 3,000 provinces and 90,000 pops must finish under TODO seconds. It must not regress; if a change makes it slower, say so and why.
+- **Single-threaded correctness first.** Add Unity Jobs or Burst only after profiling shows a hotspot, and only with deterministic partitioning (architecture rule 2).
+- **Rendering:** one map mesh with a province-ID texture. Map modes are a shader lookup into a per-province colour buffer, never per-province GameObjects or meshes.
+
+## How to work
+
+- **Plan before large changes.** For anything touching more than a couple of files or a core data structure, outline the plan and wait for my OK.
+- **Small, testable steps.** One change at a time, each with its test, each leaving the build green.
+- **After any sim change,** run `dotnet test` (including the determinism test) and the budget benchmark, and report the results.
+- **Keep this file current.** Update "Current phase" when a phase item is done or the scope changes, and fill in TODOs as they're resolved.
+
+## Project layout (proposed)
+
+```
+/src/Sim.Core        plain C# class library: state, tick, rules, commands
+/src/Sim.Scenario    data files + compiler that builds the start state
+/src/Sim.Net         lockstep protocol (later phase)
+/tests/Sim.Tests     unit and determinism tests (plain .NET, no Unity)
+/tools               benchmarks, map tools
+/game                Unity project (references Sim.Core as a compiled DLL)
+/docs                design.md, research.md
+```
+
+Solution: `AfterTheEndOfHistory.sln`, in the classic `.sln` format rather than `.slnx`, so csharp-ls can load it. Exists so far: `src/Sim.Core`, `tests/Sim.Tests`, `tools/Bench`. TODO: confirm the rest of the layout once the Unity project is created.
+
+**Target frameworks:**
+- `Sim.Core` targets `netstandard2.1` with `LangVersion` 9.0, so the compiled DLL loads in Unity and its code also compiles there. Keep every project Unity will load on these settings.
+- Tests and tools target `net10.0`. They never run inside Unity.
+
+## Commands
+
+```
+dotnet build                      # build the solution
+dotnet test                       # run all sim tests
+dotnet run --project tools/Bench  # headless benchmark (placeholder until the tick exists)
+```
+
+Toolchain: .NET 10 SDK, with csharp-ls pinned to 0.28.0 (0.29+ needs the .NET 11 SDK).
+
+## Conventions
+
+- **Naming:** standard C# style. PascalCase for types and methods, camelCase for locals, `_camelCase` for private fields.
+- **Tests:** every piece of sim logic gets a unit test in `Sim.Tests`.
+- **Determinism test:** run the same scenario twice with the same seed and command log, hash the full state every N ticks, and assert the hashes match. This must pass before any merge.
+- **Saves:** MessagePack serialisation of the state arrays, versioned. TODO: confirm when implemented.
+
+## Working with me
+
+- I'm a solo developer learning C# and Unity, with some Java background. Explain non-obvious C# or Unity code, and point out where C# differs from Java (structs, `Span<T>`, properties, LINQ allocation costs).
+- Prefer simple, readable solutions over clever ones. Don't add frameworks or abstractions until they're needed.
+- Keep the design pillars in mind:
+  - **Player agency:** every mechanic offers a real choice, shows its effect and rewards or punishes it.
+  - **Verisimilitude:** outcomes should be plausible, and the simulation itself prevents absurd results.
+- When a design question comes up mid-implementation, ask rather than invent new mechanics.
