@@ -47,6 +47,16 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** Phase 1 adds real daily, weekly and monthly systems.
 - **How:** delete the synthetic jobs and the `ProvinceScratch` field. Remove them from the state hash and the save, bumping the save version. Then re-run the budget benchmark, which will now measure real systems.
 
+## Known limits
+
+These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
+
+- **Fixed pop count.** Pops are stored contiguously by province with start/count ranges, so creating or removing pops (migration, births of new groups, assimilation splits) needs a layout decision: spare capacity per province, periodic compaction, or something else.
+- **Hand-registered fields.** Each `SimState` field is listed in its declaration, its allocation and `StateHash.Compute`, and soon in save and load too. Only the hash has a guard test so far (`EveryField_AffectsTheHash`). Whether the hash and the save should share one field list is a step 8 question.
+- **Hash cost grows with state size.** About 3.2 ms for the Phase 0 state (~3.5 MB). Hashing every tick for desync checks may need a cheaper or partial hash later.
+- **One RNG stream.** Every system draws from the one `SimRandom`, so a new system that draws shifts all later draws. The same seed won't give the same game across code versions, only within one version. Never pin a test to a literal state hash; compare two runs instead.
+- **Stagger balances states, not pops.** Weekly and monthly buckets each hold a fixed share of states, but states have different pop counts, so some days do more work than others.
+
 ## Resolved
 
 None yet.

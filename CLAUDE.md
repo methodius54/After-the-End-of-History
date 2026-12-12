@@ -73,9 +73,32 @@ Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 
 - **Plan before large changes.** For anything touching more than a couple of files or a core data structure, outline the plan and wait for my OK.
 - **Small, testable steps.** One change at a time, each with its test, each leaving the build green.
+- **Standing approval to merge (given 2026-12-12).** When a step's build and tests are green, fast-forward merge its branch into `main` and push without asking. Still stop and ask for design questions, any new or changed `SimState` field, and anything beyond the current phase. Finishing a phase does not authorise starting the next.
+- **Build for scalability and plug-and-play.** Development happens across many sessions and features get added piecemeal, so each system must be self-contained and easy to add or remove (see "Adding a system" below). When a change creates a scalability limit or couples systems together, say so and record it under "Known limits" in `docs/stopgaps.md`.
 - **After any sim change,** run `dotnet test` (including the determinism test) and the budget benchmark, and report the results.
 - **Record every stopgap.** Any workaround, placeholder, pinned version or temporary shortcut gets an entry in `docs/stopgaps.md` and a `STOPGAP(SG-###)` tag at each code site, so it can be found and removed later without relying on memory. See the rules at the top of that file.
 - **Keep this file current.** Update "Current phase" when a phase item is done or the scope changes, and fill in TODOs as they're resolved.
+
+## Adding a system
+
+A system is one static class in its own file under `src/Sim.Core/Systems/`, for example `Systems/Migration.cs`. Systems hold no state of their own: everything persistent lives in `SimState`. To add one:
+
+1. **Data:** add its arrays to `SimState` (declaration, allocation, and a comment naming the system that writes them). This is a layout change, so get approval first.
+2. **Hash:** add the arrays to `StateHash.Compute`. `StateHashTests.EveryField_AffectsTheHash` fails until you do.
+3. **Save:** add them to the save and load code (step 8), and bump the save version.
+4. **Wire it in:** add its call to `Tick.Run` (`src/Sim.Core/Tick.cs`), in the daily, weekly or monthly section. That is the only place systems are called, so the order is visible in one file.
+5. **Tests:** `tests/Sim.Tests/Systems/<Name>Tests.cs`.
+6. **Benchmark:** run the budget benchmark and report the before and after tick times.
+
+Systems are called directly, not through interfaces or delegates. Removing a system means undoing these steps.
+
+**Tick order (fixed; the hash, the save and commands depend on it).** Each call to `Tick.Run` processes day `Tick`:
+
+1. Apply the commands scheduled for this tick (step 6).
+2. Daily systems.
+3. Weekly systems, for the states where `stateId % 7 == Tick % 7`, in ascending state id.
+4. Monthly systems, for the states where `stateId % 30 == Tick % 30`, in ascending state id.
+5. `Tick` increases by 1.
 
 ## Project layout (proposed)
 
