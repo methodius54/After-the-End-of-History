@@ -33,6 +33,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** Phase 0 step 9 (the 10-year benchmark) lands.
 - **How:** replace the file's contents with the real benchmark.
 
+### SG-004: hand-written 128-bit multiply and divide in `Fixed`
+
+- **Where:** the 128-bit helpers section of `src/Sim.Core/Fixed.cs` (`Multiply64x64`, `Divide128By32`, `Divide128By64`, used by `operator *` and `operator /`).
+- **Why:** `Sim.Core` targets `netstandard2.1` so Unity can load it, and that framework has no `UInt128` and no 64-bit `Math.BigMul`. Fixed-point `Mul` and `Div` need a 128-bit intermediate.
+- **Remove when:** `Sim.Core` can target a framework with `System.UInt128` (.NET 7+). That depends on Unity's runtime supporting it.
+- **How:** replace the helpers with `UInt128` arithmetic (`(UInt128)x * y / Scale` and `(UInt128)x * Scale / y`), keeping the overflow checks in `ApplySign`. `FixedTests` already checks against BigInteger, so it verifies the swap.
+
 ## Resolved
 
 None yet.

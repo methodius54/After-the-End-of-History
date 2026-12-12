@@ -94,6 +94,20 @@ public class FixedTests
     }
 
     [Fact]
+    public void MinValueEdges_AreExact()
+    {
+        // long.MinValue has magnitude exactly 2^63, the largest divisor the slow path sees.
+        Assert.Equal(Fixed.One, Fixed.MinValue / Fixed.MinValue);
+        Assert.Equal(R(-9_999), Fixed.MaxValue / Fixed.MinValue); // 0.99999... → -0.9999 toward zero
+        // A negative result of magnitude 2^63 fits and must not throw.
+        Assert.Equal(Fixed.MinValue, Fixed.MinValue * Fixed.One);
+        Assert.Equal(Fixed.MinValue, Fixed.MinValue / Fixed.One);
+        // Its positive counterpart does not fit.
+        Assert.Throws<OverflowException>(() => Fixed.MinValue * -Fixed.One);
+        Assert.Throws<OverflowException>(() => Fixed.MinValue / -Fixed.One);
+    }
+
+    [Fact]
     public void DivideByZero_Throws()
     {
         Assert.Throws<DivideByZeroException>(() => Fixed.One / Fixed.Zero);

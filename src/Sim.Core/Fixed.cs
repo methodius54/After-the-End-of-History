@@ -167,6 +167,7 @@ namespace Sim.Core
         public int CompareTo(Fixed other) => Raw.CompareTo(other.Raw);
 
         // ---- 128-bit helpers (netstandard2.1 has no Int128 or 64-bit Math.BigMul) ----
+        // STOPGAP(SG-004): hand-written 128-bit maths until Sim.Core can use UInt128. See docs/stopgaps.md.
 
         /// <summary>|value| as unsigned. Works for long.MinValue, whose magnitude is 2^63.</summary>
         private static ulong Magnitude(long value) => value < 0 ? unchecked((ulong)-value) : (ulong)value;
