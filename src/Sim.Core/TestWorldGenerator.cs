@@ -36,6 +36,7 @@ namespace Sim.Core
 
         public static SimState Generate(ulong seed, TestWorldConfig config)
         {
+            Validate(config);
             var random = SimRandom.FromSeed(seed);
 
             // Pass 1: structure. Group provinces into states and give each province a pop count.
@@ -108,6 +109,31 @@ namespace Sim.Core
             }
 
             return state;
+        }
+
+        /// <summary>
+        /// Rejects configs that would generate nonsense, including values that would silently
+        /// wrap when cast to the byte and short pop arrays.
+        /// </summary>
+        private static void Validate(TestWorldConfig c)
+        {
+            Require(c.ProvinceCount >= 1, "ProvinceCount must be at least 1.");
+            Require(c.NationCount >= 1, "NationCount must be at least 1.");
+            Require(c.MinProvincesPerState >= 1 && c.MinProvincesPerState <= c.MaxProvincesPerState,
+                "Provinces per state need 1 <= Min <= Max.");
+            Require(c.MinPopsPerProvince >= 1 && c.MinPopsPerProvince <= c.MaxPopsPerProvince,
+                "Pops per province need 1 <= Min <= Max.");
+            Require(c.MinPopSize >= 0 && c.MinPopSize <= c.MaxPopSize, "Pop size needs 0 <= Min <= Max.");
+            Require(c.PopTypeCount >= 1 && c.PopTypeCount <= byte.MaxValue + 1, "PopTypeCount must fit a byte (1 to 256).");
+            Require(c.ReligionCount >= 1 && c.ReligionCount <= byte.MaxValue + 1, "ReligionCount must fit a byte (1 to 256).");
+            Require(c.CultureCount >= 1 && c.CultureCount <= short.MaxValue + 1, "CultureCount must fit a short (1 to 32,768).");
+            Require(c.LanguageCount >= 1 && c.LanguageCount <= short.MaxValue + 1, "LanguageCount must fit a short (1 to 32,768).");
+        }
+
+        private static void Require(bool condition, string message)
+        {
+            if (!condition)
+                throw new System.ArgumentException(message, "config");
         }
 
         /// <summary>Uniform integer in [min, max], both inclusive.</summary>
