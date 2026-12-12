@@ -13,7 +13,8 @@ public class TestWorldGeneratorTests
         var a = TestWorldGenerator.Generate(seed: 2037);
         var b = TestWorldGenerator.Generate(seed: 2037);
 
-        AssertSameState(a, b);
+        // The hash covers every field (StateHashTests.EveryField_AffectsTheHash checks that).
+        Assert.Equal(StateHash.Compute(a), StateHash.Compute(b));
     }
 
     [Fact]
@@ -158,31 +159,5 @@ public class TestWorldGeneratorTests
         // The sim continues from the generator's RNG, so it must be in the same place.
         Assert.Equal(a.Random.NextUInt64(), b.Random.NextUInt64());
         Assert.Equal(0, a.Tick);
-    }
-
-    private static void AssertSameState(SimState a, SimState b)
-    {
-        Assert.Equal(a.StateCount, b.StateCount);
-        Assert.Equal(a.PopCount, b.PopCount);
-        Assert.Equal(a.StateOwner, b.StateOwner);
-        Assert.Equal(a.StateProvinceStart, b.StateProvinceStart);
-        Assert.Equal(a.StateProvinceCount, b.StateProvinceCount);
-        Assert.Equal(a.StatePopStart, b.StatePopStart);
-        Assert.Equal(a.StatePopCount, b.StatePopCount);
-        Assert.Equal(a.ProvinceState, b.ProvinceState);
-        Assert.Equal(a.ProvincePopStart, b.ProvincePopStart);
-        Assert.Equal(a.ProvincePopCount, b.ProvincePopCount);
-        Assert.Equal(a.ProvinceScratch, b.ProvinceScratch);
-        Assert.Equal(a.PopProvince, b.PopProvince);
-        Assert.Equal(a.PopSize, b.PopSize);
-        Assert.Equal(a.PopType, b.PopType);
-        Assert.Equal(a.PopCulture, b.PopCulture);
-        Assert.Equal(a.PopLanguage, b.PopLanguage);
-        Assert.Equal(a.PopReligion, b.PopReligion);
-        Assert.Equal(a.PopAgeBand, b.PopAgeBand);
-        Assert.Equal(a.PopEducation, b.PopEducation);
-        Assert.Equal(a.PopWealth, b.PopWealth);
-        Assert.Equal(a.PopMilitancy, b.PopMilitancy);
-        Assert.Equal(a.PopConsciousness, b.PopConsciousness);
     }
 }

@@ -25,7 +25,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - [x] 1. `Fixed`: fixed-point struct (`src/Sim.Core/Fixed.cs`)
 - [x] 2. `SimRandom`: seeded xoshiro256** RNG (`src/Sim.Core/SimRandom.cs`; a class, so it can never be copied by accident)
 - [x] 3. `SimState` arrays + `TestWorldGenerator` (in `Sim.Core`). Default seed gives 501 states, 3,000 provinces, 89,553 pops, ~3.5 MB
-- [ ] 4. State hash (own FNV-1a; never `GetHashCode` or `HashCode`)
+- [x] 4. State hash (`src/Sim.Core/StateHash.cs`, FNV-1a 64; never `GetHashCode` or `HashCode`). Full state ~3.2 ms per hash in Release (measured 2026-12-12). New `SimState` fields must be added to it; `StateHashTests.EveryField_AffectsTheHash` enforces this
 - [ ] 5. Tick scheduler with staggered buckets
 - [ ] 6. Command queue
 - [ ] 7. Determinism test
