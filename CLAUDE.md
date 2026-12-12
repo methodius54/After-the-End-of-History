@@ -28,7 +28,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - [x] 4. State hash (`src/Sim.Core/StateHash.cs`, FNV-1a 64; never `GetHashCode` or `HashCode`). Full state ~3.2 ms per hash in Release (measured 2026-12-12). New `SimState` fields must be added to it; `StateHashTests.EveryField_AffectsTheHash` enforces this
 - [x] 5. Tick scheduler with staggered buckets (`SimTick.Run`; synthetic jobs in `Systems/SyntheticLoad.cs`, SG-005). First benchmark: mean 0.16 ms, max 1.3 ms per tick, 0 bytes allocated, 0.058 s per game year (synthetic work only)
 - [x] 6. Commands (`src/Sim.Core/Commands/`): one fixed-size `Command` struct, `CommandProcessor` validate/apply at the start of `SimTick.Run`, caller-owned `CommandLog`. Debug command is SG-006
-- [ ] 7. Determinism test
+- [x] 7. Determinism test (`tests/Sim.Tests/DeterminismTests.cs`): 10 years, same seed and command log twice, hashes compared every 30 ticks; catches hidden static state
 - [ ] 8. Save and load
 - [ ] 9. 10-year benchmark (Release build; report max tick time)
 
