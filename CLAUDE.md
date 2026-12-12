@@ -21,7 +21,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 
 **Phase 0 steps** (one feature branch each, merged to `main` when green):
 
-- [ ] 0. Guards: stopgaps register; banned-API analyzer (no `float`, `double`, `System.Random`, clock or GUIDs in `Sim.Core`)
+- [x] 0. Guards: stopgaps register; banned-API analyzer for named APIs (`System.Random`, clock, GUIDs, `GetHashCode`) plus an IL-scan test (`DeterminismGuardTests`) for `float`/`double` and `Dictionary`/`HashSet` iteration
 - [ ] 1. `Fixed`: fixed-point struct
 - [ ] 2. `SimRandom`: seeded xoshiro256** RNG
 - [ ] 3. `SimState` arrays + `TestWorldGenerator` (in `Sim.Core`)

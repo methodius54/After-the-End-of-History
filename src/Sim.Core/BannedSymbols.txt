@@ -1,0 +1,21 @@
+# Determinism guard for Sim.Core (architecture rule 2), enforced at build time by
+# Microsoft.CodeAnalysis.BannedApiAnalyzers. Format: <documentation-id>;<message>
+# (T: = type, M: = method, P: = property).
+#
+# The analyzer only sees named API uses. It does NOT catch the float/double keywords,
+# float literals, or foreach over a Dictionary/HashSet. Those are caught by
+# tests/Sim.Tests/DeterminismGuardTests.cs, which scans Sim.Core's compiled IL.
+T:System.Random;Use the sim-owned SimRandom (architecture rule 2)
+P:System.DateTime.Now;No clock time in the sim
+P:System.DateTime.UtcNow;No clock time in the sim
+P:System.DateTime.Today;No clock time in the sim
+P:System.DateTimeOffset.Now;No clock time in the sim
+P:System.DateTimeOffset.UtcNow;No clock time in the sim
+P:System.Environment.TickCount;No clock time in the sim
+P:System.Environment.TickCount64;No clock time in the sim
+T:System.Diagnostics.Stopwatch;No clock time in the sim: time things in tools/Bench
+M:System.Guid.NewGuid;No GUIDs in the sim
+M:System.Object.GetHashCode;GetHashCode is randomised per process: use the sim's own hash
+T:System.HashCode;HashCode is randomised per process: use the sim's own hash
+P:System.Collections.Generic.Dictionary`2.Keys;Never iterate a Dictionary in the sim: loop over arrays by index
+P:System.Collections.Generic.Dictionary`2.Values;Never iterate a Dictionary in the sim: loop over arrays by index

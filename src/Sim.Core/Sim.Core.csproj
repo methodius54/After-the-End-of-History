@@ -6,6 +6,14 @@
     <!-- C# 9 matches what Unity's compiler supports, so code here also compiles inside Unity. -->
     <LangVersion>9.0</LangVersion>
     <Nullable>enable</Nullable>
+    <!-- RS0030: use of a banned API (see BannedSymbols.txt). Make it a build error, not a warning. -->
+    <WarningsAsErrors>$(WarningsAsErrors);RS0030</WarningsAsErrors>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Build-time only: bans float, double, System.Random, clock time etc. in the sim. Ships nothing. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <AdditionalFiles Include="BannedSymbols.txt" />
+  </ItemGroup>
 
 </Project>
