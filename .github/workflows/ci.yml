@@ -6,6 +6,12 @@ on:
   push:
   pull_request:
 
+# Explicit `bash` runs steps with `-eo pipefail`. Without it, `bench | tee` takes tee's
+# exit code and a failing benchmark would pass.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   test:
     runs-on: ubuntu-latest

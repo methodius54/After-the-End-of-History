@@ -206,7 +206,9 @@ public class CommandTests
     [Fact]
     public void Command_IsAPlainFixedSizeValue()
     {
-        // No references inside, so a command array can be copied and serialised as plain data.
+        // No references inside, so a command array is plain data the GC never scans. The 40 bytes
+        // include padding with unspecified contents, so any log format or hash must write the
+        // fields one by one, never dump the raw bytes.
         Assert.False(System.Runtime.CompilerServices.RuntimeHelpers.IsReferenceOrContainsReferences<Command>());
         Assert.Equal(40, Marshal.SizeOf<Command>());
     }
