@@ -28,6 +28,7 @@ public class DeterminismGuardTests
         Assert.Contains(violations, v => v.Contains("conv.r8"));
         Assert.Contains(violations, v => v.Contains("field of floating-point type"));
         Assert.Contains(violations, v => v.Contains("System.Math.Sqrt"));
+        Assert.Contains(violations, v => v.Contains("System.Decimal"));
     }
 
     [Fact]
@@ -56,6 +57,8 @@ public class DeterminismGuardTests
             double d = x * 0.5;
             return (long)(Math.Sqrt(d) + _scale);
         }
+
+        public static decimal Price(long x) => x / 3m;
     }
 
     private static class UnorderedIterationProbe

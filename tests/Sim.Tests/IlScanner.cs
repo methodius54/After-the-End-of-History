@@ -5,11 +5,16 @@ namespace Sim.Tests;
 
 /// <summary>
 /// Scans compiled IL (the .NET equivalent of Java bytecode) for determinism violations that
-/// the banned-API analyzer cannot see: any floating-point type or instruction, and any
-/// foreach over a Dictionary or HashSet (whose iteration order is not guaranteed).
+/// the banned-API analyzer cannot see: any float, double or decimal type or float instruction,
+/// and any foreach over a Dictionary or HashSet (whose iteration order is not guaranteed).
 /// </summary>
 /// <remarks>
 /// Test-only code. It uses reflection freely, because it runs outside the sim.
+///
+/// Known limit: unordered iteration is caught only when GetEnumerator is called on the
+/// concrete Dictionary/HashSet type. Enumerating one through IEnumerable&lt;T&gt;, LINQ,
+/// CopyTo or a constructor such as new List&lt;T&gt;(dictionary) is NOT caught. Don't pass
+/// these collections anywhere they could be enumerated; code review must cover this.
 /// </remarks>
 internal static class IlScanner
 {
@@ -130,6 +135,10 @@ internal static class IlScanner
             byte first = il[i++];
             OpCode op = first == 0xFE ? TwoByteOps[il[i++]] : OneByteOps[first];
 
+            // An opcode missing from the table would make us misread every following byte.
+            if (op.Name == null)
+                throw new InvalidOperationException($"{where}: unknown IL opcode 0x{first:X2} at offset {i - 1}");
+
             if (FloatOps.Contains(op.Value))
                 violations.Add($"{where}: floating-point instruction {op.Name}");
 
@@ -202,12 +211,13 @@ internal static class IlScanner
         }
     }
 
-    /// <summary>True if the type is float or double, or is built from one (array, pointer, ref, generic argument).</summary>
+    /// <summary>True if the type is float, double or decimal, or is built from one (array, pointer, ref, generic argument).</summary>
     private static bool IsFloating(Type type)
     {
         if (type.HasElementType)
             return IsFloating(type.GetElementType()!);
-        if (type == typeof(float) || type == typeof(double))
+        // decimal is deterministic but still banned: all fractional values use Fixed (architecture rule 2).
+        if (type == typeof(float) || type == typeof(double) || type == typeof(decimal))
             return true;
         if (type.IsGenericType && !type.IsGenericTypeDefinition)
         {

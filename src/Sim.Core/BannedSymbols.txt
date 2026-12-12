@@ -12,7 +12,6 @@ P:System.DateTime.Today;No clock time in the sim
 P:System.DateTimeOffset.Now;No clock time in the sim
 P:System.DateTimeOffset.UtcNow;No clock time in the sim
 P:System.Environment.TickCount;No clock time in the sim
-P:System.Environment.TickCount64;No clock time in the sim
 T:System.Diagnostics.Stopwatch;No clock time in the sim: time things in tools/Bench
 M:System.Guid.NewGuid;No GUIDs in the sim
 M:System.Object.GetHashCode;GetHashCode is randomised per process: use the sim's own hash
