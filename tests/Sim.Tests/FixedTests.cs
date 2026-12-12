@@ -125,6 +125,9 @@ public class FixedTests
         Assert.Equal(R(-5), Fixed.Min(R(-5), R(5)));
         Assert.Equal(R(5), Fixed.Max(R(-5), R(5)));
         Assert.Equal(R(5), Fixed.Abs(R(-5)));
+        Assert.Equal(R(0), Fixed.Clamp(R(-3), R(0), R(10)));
+        Assert.Equal(R(10), Fixed.Clamp(R(12), R(0), R(10)));
+        Assert.Equal(R(7), Fixed.Clamp(R(7), R(0), R(10)));
         Assert.True(R(7).Equals(R(7)));
         Assert.Equal(R(7).GetHashCode(), R(7).GetHashCode());
         Assert.True(R(1).CompareTo(R(2)) < 0);

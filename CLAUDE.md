@@ -26,7 +26,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - [x] 2. `SimRandom`: seeded xoshiro256** RNG (`src/Sim.Core/SimRandom.cs`; a class, so it can never be copied by accident)
 - [x] 3. `SimState` arrays + `TestWorldGenerator` (in `Sim.Core`). Default seed gives 501 states, 3,000 provinces, 89,553 pops, ~3.5 MB
 - [x] 4. State hash (`src/Sim.Core/StateHash.cs`, FNV-1a 64; never `GetHashCode` or `HashCode`). Full state ~3.2 ms per hash in Release (measured 2026-12-12). New `SimState` fields must be added to it; `StateHashTests.EveryField_AffectsTheHash` enforces this
-- [ ] 5. Tick scheduler with staggered buckets
+- [x] 5. Tick scheduler with staggered buckets (`SimTick.Run`; synthetic jobs in `Systems/SyntheticLoad.cs`, SG-005). First benchmark: mean 0.16 ms, max 1.3 ms per tick, 0 bytes allocated, 0.058 s per game year (synthetic work only)
 - [ ] 6. Command queue
 - [ ] 7. Determinism test
 - [ ] 8. Save and load
@@ -86,13 +86,13 @@ A system is one static class in its own file under `src/Sim.Core/Systems/`, for 
 1. **Data:** add its arrays to `SimState` (declaration, allocation, and a comment naming the system that writes them). This is a layout change, so get approval first.
 2. **Hash:** add the arrays to `StateHash.Compute`. `StateHashTests.EveryField_AffectsTheHash` fails until you do.
 3. **Save:** add them to the save and load code (step 8), and bump the save version.
-4. **Wire it in:** add its call to `Tick.Run` (`src/Sim.Core/Tick.cs`), in the daily, weekly or monthly section. That is the only place systems are called, so the order is visible in one file.
+4. **Wire it in:** add its call to `SimTick.Run` (`src/Sim.Core/SimTick.cs`), in the daily, weekly or monthly section. That is the only place systems are called, so the order is visible in one file.
 5. **Tests:** `tests/Sim.Tests/Systems/<Name>Tests.cs`.
 6. **Benchmark:** run the budget benchmark and report the before and after tick times.
 
 Systems are called directly, not through interfaces or delegates. Removing a system means undoing these steps.
 
-**Tick order (fixed; the hash, the save and commands depend on it).** Each call to `Tick.Run` processes day `Tick`:
+**Tick order (fixed; the hash, the save and commands depend on it).** Each call to `SimTick.Run` processes day `Tick`:
 
 1. Apply the commands scheduled for this tick (step 6).
 2. Daily systems.
@@ -123,7 +123,8 @@ Solution: `AfterTheEndOfHistory.sln`, in the classic `.sln` format rather than `
 ```
 dotnet build                      # build the solution
 dotnet test                       # run all sim tests
-dotnet run --project tools/Bench  # headless benchmark (placeholder until the tick exists)
+dotnet run -c Release --project tools/Bench           # 10-year budget benchmark (always Release)
+dotnet run -c Release --project tools/Bench -- 1 42   # 1 year, seed 42
 ```
 
 Toolchain: .NET 10 SDK. csharp-ls is pinned to 0.28.0 (stopgap SG-001).

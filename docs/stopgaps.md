@@ -26,13 +26,6 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** csharp-ls (or the editor in use) is confirmed to load `.slnx`, and there's a reason to switch.
 - **How:** run `dotnet sln migrate`, delete the `.sln`, and update `CLAUDE.md`.
 
-### SG-003: placeholder benchmark
-
-- **Where:** `tools/Bench/Program.cs`.
-- **Why:** there is no tick loop yet.
-- **Remove when:** Phase 0 step 9 (the 10-year benchmark) lands.
-- **How:** replace the file's contents with the real benchmark.
-
 ### SG-004: hand-written 128-bit multiply and divide in `Fixed`
 
 - **Where:** `src/Sim.Core/UInt128Math.cs` (`Multiply64x64`, `Divide128By32`, `Divide128By64`). Used by `Fixed`'s `operator *` and `operator /`, and by `SimRandom.NextBelow`.
@@ -42,7 +35,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ### SG-005: synthetic tick workload
 
-- **Where:** `SimState.ProvinceScratch` in `src/Sim.Core/SimState.cs`, and its line in `src/Sim.Core/StateHash.cs`. The synthetic daily, weekly and monthly jobs (Phase 0 step 5) will be tagged here too.
+- **Where:** `src/Sim.Core/Systems/SyntheticLoad.cs` (the jobs), its three call lines in `src/Sim.Core/SimTick.cs`, `SimState.ProvinceScratch` in `src/Sim.Core/SimState.cs` and its line in `src/Sim.Core/StateHash.cs`, and `tests/Sim.Tests/Systems/SyntheticLoadTests.cs`. All tagged.
 - **Why:** the Phase 0 exit test (under 100 ms per tick) means nothing with an empty tick, but real economy rules belong to Phase 1. The synthetic jobs do placeholder fixed-point maths and RNG draws over provinces and pops, so the budget measures something like real work. They have no game meaning.
 - **Remove when:** Phase 1 adds real daily, weekly and monthly systems.
 - **How:** delete the synthetic jobs and the `ProvinceScratch` field. Remove them from the state hash and the save, bumping the save version. Then re-run the budget benchmark, which will now measure real systems.
@@ -59,4 +52,7 @@ These aren't stopgaps (nothing to remove), but they limit how far the current de
 
 ## Resolved
 
-None yet.
+### SG-003: placeholder benchmark (resolved 2026-12-12)
+
+- **Was:** `tools/Bench/Program.cs` printed a placeholder line because there was no tick loop.
+- **Replaced by:** the real budget benchmark (Phase 0 step 5), which runs N game years and reports tick times, allocation and bucket load.

@@ -144,6 +144,10 @@ namespace Sim.Core
 
         public static Fixed Max(Fixed a, Fixed b) => a.Raw >= b.Raw ? a : b;
 
+        /// <summary><paramref name="value"/> limited to [<paramref name="min"/>, <paramref name="max"/>].</summary>
+        public static Fixed Clamp(Fixed value, Fixed min, Fixed max) =>
+            value.Raw < min.Raw ? min : value.Raw > max.Raw ? max : value;
+
         // ---- Comparison and equality ----
 
         public static bool operator ==(Fixed a, Fixed b) => a.Raw == b.Raw;
