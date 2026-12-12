@@ -16,4 +16,9 @@
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Lets Sim.Tests call `internal` helpers (like Java package-private, across assemblies). -->
+    <InternalsVisibleTo Include="Sim.Tests" />
+  </ItemGroup>
+
 </Project>

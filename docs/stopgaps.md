@@ -35,10 +35,10 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ### SG-004: hand-written 128-bit multiply and divide in `Fixed`
 
-- **Where:** the 128-bit helpers section of `src/Sim.Core/Fixed.cs` (`Multiply64x64`, `Divide128By32`, `Divide128By64`, used by `operator *` and `operator /`).
+- **Where:** `src/Sim.Core/UInt128Math.cs` (`Multiply64x64`, `Divide128By32`, `Divide128By64`). Used by `Fixed`'s `operator *` and `operator /`, and by `SimRandom.NextBelow`.
 - **Why:** `Sim.Core` targets `netstandard2.1` so Unity can load it, and that framework has no `UInt128` and no 64-bit `Math.BigMul`. Fixed-point `Mul` and `Div` need a 128-bit intermediate.
 - **Remove when:** `Sim.Core` can target a framework with `System.UInt128` (.NET 7+). That depends on Unity's runtime supporting it.
-- **How:** replace the helpers with `UInt128` arithmetic (`(UInt128)x * y / Scale` and `(UInt128)x * Scale / y`), keeping the overflow checks in `ApplySign`. `FixedTests` already checks against BigInteger, so it verifies the swap.
+- **How:** replace the callers with `UInt128` arithmetic (`(UInt128)x * y / Scale`, `(UInt128)x * Scale / y` and the high half of `(UInt128)r * bound`) and delete `UInt128Math.cs`. Keep the overflow checks in `Fixed.ApplySign`. `FixedTests` (checked against BigInteger) and `SimRandomTests` (checked against reference vectors) verify the swap.
 
 ## Resolved
 

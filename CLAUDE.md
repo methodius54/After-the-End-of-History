@@ -23,7 +23,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 
 - [x] 0. Guards: stopgaps register; banned-API analyzer for named APIs (`System.Random`, clock, GUIDs, `GetHashCode`) plus an IL-scan test (`DeterminismGuardTests`) for `float`/`double`/`decimal` and `foreach` over `Dictionary`/`HashSet` (not caught: enumeration via `IEnumerable`, LINQ or `CopyTo`)
 - [x] 1. `Fixed`: fixed-point struct (`src/Sim.Core/Fixed.cs`)
-- [ ] 2. `SimRandom`: seeded xoshiro256** RNG
+- [x] 2. `SimRandom`: seeded xoshiro256** RNG (`src/Sim.Core/SimRandom.cs`; a class, so it can never be copied by accident)
 - [ ] 3. `SimState` arrays + `TestWorldGenerator` (in `Sim.Core`)
 - [ ] 4. State hash (own FNV-1a; never `GetHashCode` or `HashCode`)
 - [ ] 5. Tick scheduler with staggered buckets
