@@ -35,7 +35,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ### SG-005: synthetic tick workload
 
-- **Where:** `src/Sim.Core/Systems/SyntheticLoad.cs` (the jobs), its three call lines in `src/Sim.Core/SimTick.cs`, `SimState.ProvinceScratch` in `src/Sim.Core/SimState.cs` and its line in `src/Sim.Core/StateHash.cs`, and `tests/Sim.Tests/Systems/SyntheticLoadTests.cs`. All tagged.
+- **Where:** `src/Sim.Core/Systems/SyntheticLoad.cs` (the jobs), its three call lines in `src/Sim.Core/SimTick.cs`, `SimTickTests.Run_MatchesNaiveSchedule`, `SimState.ProvinceScratch` in `src/Sim.Core/SimState.cs` and its line in `src/Sim.Core/StateHash.cs`, and `tests/Sim.Tests/Systems/SyntheticLoadTests.cs`. All tagged.
 - **Why:** the Phase 0 exit test (under 100 ms per tick) means nothing with an empty tick, but real economy rules belong to Phase 1. The synthetic jobs do placeholder fixed-point maths and RNG draws over provinces and pops, so the budget measures something like real work. They have no game meaning.
 - **Remove when:** Phase 1 adds real daily, weekly and monthly systems.
 - **How:** delete the synthetic jobs and the `ProvinceScratch` field. Remove them from the state hash and the save, bumping the save version. Then re-run the budget benchmark, which will now measure real systems.

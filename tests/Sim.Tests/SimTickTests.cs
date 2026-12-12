@@ -64,6 +64,40 @@ public class SimTickTests
         Assert.False(ChangedInRange(militancyBefore, state.PopMilitancy, state, stateId: 1), "state 1 ran monthly work on the wrong day");
     }
 
+    /// <summary>
+    /// Checks Run's bucket loops against the simplest possible schedule: visit every state and
+    /// keep the ones whose id matches today's bucket. Any wrong stride or start shows up as a
+    /// hash mismatch within one 30-day cycle.
+    /// </summary>
+    // STOPGAP(SG-005): calls SyntheticLoad directly; rewrite against real systems when it's removed.
+    [Fact]
+    public void Run_MatchesNaiveSchedule()
+    {
+        var viaRun = TestWorldGenerator.Generate(2037);
+        var naive = TestWorldGenerator.Generate(2037);
+
+        for (int day = 0; day < 60; day++)
+        {
+            SimTick.Run(viaRun);
+
+            int tick = naive.Tick;
+            Sim.Core.Systems.SyntheticLoad.Daily(naive);
+            for (int s = 0; s < naive.StateCount; s++)
+            {
+                if (s % 7 == tick % 7)
+                    Sim.Core.Systems.SyntheticLoad.WeeklyState(naive, s);
+            }
+            for (int s = 0; s < naive.StateCount; s++)
+            {
+                if (s % 30 == tick % 30)
+                    Sim.Core.Systems.SyntheticLoad.MonthlyState(naive, s);
+            }
+            naive.Tick = tick + 1;
+
+            Assert.True(StateHash.Compute(viaRun) == StateHash.Compute(naive), $"Run diverged from the naive schedule on day {day}");
+        }
+    }
+
     [Fact]
     public void Run_AllocatesNothing()
     {
