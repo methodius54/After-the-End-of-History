@@ -1,0 +1,38 @@
+# Stopgaps register
+
+Temporary workarounds, placeholders and pinned versions: things we chose to do for now and expect to replace. Each entry says where the stopgap lives, why it exists, what should trigger its removal and how to remove it.
+
+**Rules**
+
+- Every stopgap gets an entry here with the next free id (`SG-###`). Ids are never reused.
+- Every code site that is part of a stopgap carries a comment tag: `// STOPGAP(SG-###): <one line>`. Find them all with `grep -rn "STOPGAP(" src tests tools`.
+- Config files get the same tag in their own comment syntax (`<!-- STOPGAP(SG-###) -->` in XML).
+- When a stopgap is removed, delete its tags and move its entry to "Resolved" with the date and what replaced it.
+- A stopgap without an entry here, or an entry whose tags no longer exist, is a bug in this file. Fix it.
+
+## Open
+
+### SG-001: csharp-ls pinned to 0.28.0
+
+- **Where:** the global .NET tool on the dev machine (`dotnet tool list -g`). Noted under "Commands" in `CLAUDE.md`.
+- **Why:** csharp-ls 0.29.0 and later ship only for .NET 11. The installed SDK is .NET 10, so they fail to install with a misleading "DotnetToolSettings.xml was not found" error.
+- **Remove when:** the dev machine moves to the .NET 11 SDK.
+- **How:** run `dotnet tool update -g csharp-ls`. Then delete the pin note in `CLAUDE.md`.
+
+### SG-002: classic `.sln` instead of `.slnx`
+
+- **Where:** `AfterTheEndOfHistory.sln`. Noted under "Project layout" in `CLAUDE.md`.
+- **Why:** the .NET 10 SDK defaults to `.slnx`. It wasn't confirmed that csharp-ls 0.28.0 can load `.slnx`, so the classic format was used to be safe.
+- **Remove when:** csharp-ls (or the editor in use) is confirmed to load `.slnx`, and there's a reason to switch.
+- **How:** run `dotnet sln migrate`, delete the `.sln`, and update `CLAUDE.md`.
+
+### SG-003: placeholder benchmark
+
+- **Where:** `tools/Bench/Program.cs`.
+- **Why:** there is no tick loop yet.
+- **Remove when:** Phase 0 step 9 (the 10-year benchmark) lands.
+- **How:** replace the file's contents with the real benchmark.
+
+## Resolved
+
+None yet.

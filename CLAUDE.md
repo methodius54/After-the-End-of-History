@@ -19,6 +19,28 @@ Exit test: 10 game years run at under 100 ms per tick, and two runs with the sam
 
 Do not build later-phase systems (economy detail, politics, war, space, multiplayer networking, UI) unless asked. Stubs and interfaces are fine when Phase 0 needs them.
 
+**Phase 0 steps** (one feature branch each, merged to `main` when green):
+
+- [ ] 0. Guards: stopgaps register; banned-API analyzer (no `float`, `double`, `System.Random`, clock or GUIDs in `Sim.Core`)
+- [ ] 1. `Fixed`: fixed-point struct
+- [ ] 2. `SimRandom`: seeded xoshiro256** RNG
+- [ ] 3. `SimState` arrays + `TestWorldGenerator` (in `Sim.Core`)
+- [ ] 4. State hash (own FNV-1a; never `GetHashCode` or `HashCode`)
+- [ ] 5. Tick scheduler with staggered buckets
+- [ ] 6. Command queue
+- [ ] 7. Determinism test
+- [ ] 8. Save and load
+- [ ] 9. 10-year benchmark (Release build; report max tick time)
+
+**Phase 0 decisions** (agreed 2026-12-12):
+
+- **Fixed-point:** a `long` with a scale of 10,000 (4 decimal places). `Mul` and `Div` use a hand-written 128-bit intermediate, throw if the result overflows, and round toward zero.
+- **Tick stagger:** "weekly" means `stateId % 7 == tick % 7`, and "monthly" means `stateId % 30 == tick % 30`. Calendar dates are for display only.
+- **Layout:** pops are contiguous by province and provinces contiguous by state, with start/count ranges. Pop count is fixed in Phase 0.
+- **Tick work:** jobs are synthetic placeholders (fixed-point maths and RNG draws over pops) so the budget test means something. They are stopgaps, to be deleted in Phase 1.
+- **Saves:** a hand-written, versioned binary dump, with optional `GZipStream` compression, rather than MessagePack for now.
+- **Hash and save scope:** the hash and the save both cover every array, the tick counter and the RNG state.
+
 ## Architecture rules
 
 These are non-negotiable, because lockstep multiplayer depends on them.
@@ -52,6 +74,7 @@ Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 - **Plan before large changes.** For anything touching more than a couple of files or a core data structure, outline the plan and wait for my OK.
 - **Small, testable steps.** One change at a time, each with its test, each leaving the build green.
 - **After any sim change,** run `dotnet test` (including the determinism test) and the budget benchmark, and report the results.
+- **Record every stopgap.** Any workaround, placeholder, pinned version or temporary shortcut gets an entry in `docs/stopgaps.md` and a `STOPGAP(SG-###)` tag at each code site, so it can be found and removed later without relying on memory. See the rules at the top of that file.
 - **Keep this file current.** Update "Current phase" when a phase item is done or the scope changes, and fill in TODOs as they're resolved.
 
 ## Project layout (proposed)
@@ -66,7 +89,7 @@ Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 /docs                design.md, research.md
 ```
 
-Solution: `AfterTheEndOfHistory.sln`, in the classic `.sln` format rather than `.slnx`, so csharp-ls can load it. Exists so far: `src/Sim.Core`, `tests/Sim.Tests`, `tools/Bench`. TODO: confirm the rest of the layout once the Unity project is created.
+Solution: `AfterTheEndOfHistory.sln`, in the classic `.sln` format rather than `.slnx`, so csharp-ls can load it (stopgap SG-002). Exists so far: `src/Sim.Core`, `tests/Sim.Tests`, `tools/Bench`. TODO: confirm the rest of the layout once the Unity project is created.
 
 **Target frameworks:**
 - `Sim.Core` targets `netstandard2.1` with `LangVersion` 9.0, so the compiled DLL loads in Unity and its code also compiles there. Keep every project Unity will load on these settings.
@@ -80,14 +103,14 @@ dotnet test                       # run all sim tests
 dotnet run --project tools/Bench  # headless benchmark (placeholder until the tick exists)
 ```
 
-Toolchain: .NET 10 SDK, with csharp-ls pinned to 0.28.0 (0.29+ needs the .NET 11 SDK).
+Toolchain: .NET 10 SDK. csharp-ls is pinned to 0.28.0 (stopgap SG-001).
 
 ## Conventions
 
 - **Naming:** standard C# style. PascalCase for types and methods, camelCase for locals, `_camelCase` for private fields.
 - **Tests:** every piece of sim logic gets a unit test in `Sim.Tests`.
 - **Determinism test:** run the same scenario twice with the same seed and command log, hash the full state every N ticks, and assert the hashes match. This must pass before any merge.
-- **Saves:** MessagePack serialisation of the state arrays, versioned. TODO: confirm when implemented.
+- **Saves:** a hand-written versioned binary format for Phase 0, not MessagePack (see Phase 0 decisions). Revisit if it stops being enough.
 
 ## Working with me
 
