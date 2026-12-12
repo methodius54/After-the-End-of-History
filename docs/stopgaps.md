@@ -40,6 +40,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** Phase 1 adds real daily, weekly and monthly systems.
 - **How:** delete the synthetic jobs and the `ProvinceScratch` field. Remove them from the state hash and the save, bumping the save version. Then re-run the budget benchmark, which will now measure real systems.
 
+### SG-006: debug command
+
+- **Where:** `CommandType.DebugSetPopWealth` in `src/Sim.Core/Commands/CommandType.cs`, its factory in `Command.cs`, its cases in `CommandProcessor.cs`, and `tests/Sim.Tests/CommandTests.cs`, which uses it to test the command path. All tagged.
+- **Why:** Phase 0 has no real player actions, but the command path (validation, ordering, apply, replay) needs a command to test with. It skips command authority (SPEC-010).
+- **Remove when:** the first real command lands (Phase 1). Possibly keep it later as a developer console command, if that becomes a feature.
+- **How:** rewrite `CommandTests` against the real command, then delete the enum value (leave its number unused, never reuse it), the factory and the processor cases.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.

@@ -27,7 +27,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 - [x] 3. `SimState` arrays + `TestWorldGenerator` (in `Sim.Core`). Default seed gives 501 states, 3,000 provinces, 89,553 pops, ~3.5 MB
 - [x] 4. State hash (`src/Sim.Core/StateHash.cs`, FNV-1a 64; never `GetHashCode` or `HashCode`). Full state ~3.2 ms per hash in Release (measured 2026-12-12). New `SimState` fields must be added to it; `StateHashTests.EveryField_AffectsTheHash` enforces this
 - [x] 5. Tick scheduler with staggered buckets (`SimTick.Run`; synthetic jobs in `Systems/SyntheticLoad.cs`, SG-005). First benchmark: mean 0.16 ms, max 1.3 ms per tick, 0 bytes allocated, 0.058 s per game year (synthetic work only)
-- [ ] 6. Commands: struct, validation, apply at the start of `SimTick.Run` (caller-owned log; see Phase 0 decisions)
+- [x] 6. Commands (`src/Sim.Core/Commands/`): one fixed-size `Command` struct, `CommandProcessor` validate/apply at the start of `SimTick.Run`, caller-owned `CommandLog`. Debug command is SG-006
 - [ ] 7. Determinism test
 - [ ] 8. Save and load
 - [ ] 9. 10-year benchmark (Release build; report max tick time)

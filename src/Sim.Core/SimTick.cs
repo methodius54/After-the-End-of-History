@@ -1,3 +1,5 @@
+using System;
+using Sim.Core.Commands;
 using Sim.Core.Systems;
 
 namespace Sim.Core
@@ -19,12 +21,23 @@ namespace Sim.Core
         /// <summary>Monthly work is split into this many buckets, one per day.</summary>
         public const int MonthlyBuckets = 30;
 
-        /// <summary>Runs day <c>state.Tick</c>, then increments <c>state.Tick</c>.</summary>
-        public static void Run(SimState state)
+        /// <summary>Runs day <c>state.Tick</c> with no commands, then increments <c>state.Tick</c>.</summary>
+        public static void Run(SimState state) => Run(state, ReadOnlySpan<Command>.Empty);
+
+        /// <summary>
+        /// Runs day <c>state.Tick</c>, then increments <c>state.Tick</c>. A tick is a pure
+        /// function of the state and this tick's commands.
+        /// </summary>
+        /// <param name="commands">
+        /// This tick's commands in (player slot, sequence) order, e.g. <c>log.ForTick(state.Tick)</c>.
+        /// </param>
+        /// <param name="results">Optional: each command's validation result. Pass <c>default</c> to skip.</param>
+        public static void Run(SimState state, ReadOnlySpan<Command> commands, Span<CommandResult> results = default)
         {
             int tick = state.Tick;
 
-            // 1. Commands for this tick: Phase 0 step 6.
+            // 1. This tick's commands, before any system runs.
+            CommandProcessor.ApplyAll(state, commands, results);
 
             // 2. Daily systems.
             SyntheticLoad.Daily(state); // STOPGAP(SG-005)
