@@ -49,13 +49,13 @@ namespace Sim.Core
             SyntheticLoad.Daily(state); // STOPGAP(SG-005)
 
             // 3. Weekly systems: today's 1/7 of the states, in ascending id.
-            for (int s = FirstStateInBucket(tick, WeeklyBuckets); s < state.StateCount; s += WeeklyBuckets)
+            for (int s = FirstStateInBucket(tick, WeeklyBuckets); s < state.States.Count; s += WeeklyBuckets)
             {
                 SyntheticLoad.WeeklyState(state, s); // STOPGAP(SG-005)
             }
 
             // 4. Monthly systems: today's 1/30 of the states, in ascending id.
-            for (int s = FirstStateInBucket(tick, MonthlyBuckets); s < state.StateCount; s += MonthlyBuckets)
+            for (int s = FirstStateInBucket(tick, MonthlyBuckets); s < state.States.Count; s += MonthlyBuckets)
             {
                 SyntheticLoad.MonthlyState(state, s); // STOPGAP(SG-005)
             }

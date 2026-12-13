@@ -63,15 +63,15 @@ public class SimTickTests
     {
         // On tick 0 the weekly and monthly buckets both contain state 0 but not state 1.
         var state = TestWorldGenerator.Generate(2037);
-        var wealthBefore = (Fixed[])state.PopWealth.Clone();
-        var militancyBefore = (Fixed[])state.PopMilitancy.Clone();
+        var wealthBefore = (Fixed[])state.Pops.Wealth.Clone();
+        var militancyBefore = (Fixed[])state.Pops.Militancy.Clone();
 
         SimTick.Run(state);
 
-        Assert.True(ChangedInRange(wealthBefore, state.PopWealth, state, stateId: 0), "state 0 weekly work didn't run");
-        Assert.True(ChangedInRange(militancyBefore, state.PopMilitancy, state, stateId: 0), "state 0 monthly work didn't run");
-        Assert.False(ChangedInRange(wealthBefore, state.PopWealth, state, stateId: 1), "state 1 ran weekly work on the wrong day");
-        Assert.False(ChangedInRange(militancyBefore, state.PopMilitancy, state, stateId: 1), "state 1 ran monthly work on the wrong day");
+        Assert.True(ChangedInRange(wealthBefore, state.Pops.Wealth, state, stateId: 0), "state 0 weekly work didn't run");
+        Assert.True(ChangedInRange(militancyBefore, state.Pops.Militancy, state, stateId: 0), "state 0 monthly work didn't run");
+        Assert.False(ChangedInRange(wealthBefore, state.Pops.Wealth, state, stateId: 1), "state 1 ran weekly work on the wrong day");
+        Assert.False(ChangedInRange(militancyBefore, state.Pops.Militancy, state, stateId: 1), "state 1 ran monthly work on the wrong day");
     }
 
     /// <summary>
@@ -92,12 +92,12 @@ public class SimTickTests
 
             int tick = naive.Tick;
             Sim.Core.Systems.SyntheticLoad.Daily(naive);
-            for (int s = 0; s < naive.StateCount; s++)
+            for (int s = 0; s < naive.States.Count; s++)
             {
                 if (s % 7 == tick % 7)
                     Sim.Core.Systems.SyntheticLoad.WeeklyState(naive, s);
             }
-            for (int s = 0; s < naive.StateCount; s++)
+            for (int s = 0; s < naive.States.Count; s++)
             {
                 if (s % 30 == tick % 30)
                     Sim.Core.Systems.SyntheticLoad.MonthlyState(naive, s);
@@ -139,8 +139,8 @@ public class SimTickTests
 
     private static bool ChangedInRange(Fixed[] before, Fixed[] after, SimState state, int stateId)
     {
-        int start = state.StatePopStart[stateId];
-        for (int i = start; i < start + state.StatePopCount[stateId]; i++)
+        int start = state.States.PopStart[stateId];
+        for (int i = start; i < start + state.States.PopCount[stateId]; i++)
         {
             if (before[i] != after[i])
                 return true;

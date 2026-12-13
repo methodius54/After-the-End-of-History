@@ -83,8 +83,8 @@ Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 - **Plan before large changes.** For anything touching more than a couple of files or a core data structure, outline the plan and wait for my OK.
 - **Small, testable steps.** One change at a time, each with its test, each leaving the build green.
 - **Changes reach `main` through pull requests (agreed 2026-12-13).** One feature branch per step. Push it, open a PR into `main` with `gh pr create`, wait for CI with `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`. Never push to `main` directly, and never merge a PR whose CI is red or still running. GitHub can't enforce this on a private repo without Pro (SG-007), so it is a working rule. No qa/prod branches; tagged releases come once there is something to release.
-- **Standing approval to merge (given 2026-12-12, kept for PRs 2026-12-13).** When a step's local build and tests and its PR's CI are green, merge the PR without asking. Still stop and ask for design questions and anything beyond the current phase.
-- **`SimState` fields (agreed 2026-12-13).** A field the Phase 1 spec defines (its data shapes or rules name it) is approved without asking. Any other new or changed `SimState` field is a blocker: tell the user, add an entry to `docs/open-specs.md`, and stop the work that needs it. Buffers kept outside `SimState` (scratch, caches rebuilt from state) are not fields. Finishing a phase does not authorise starting the next.
+- **Standing approval to merge (given 2026-12-12, kept for PRs 2026-12-13).** When a step's local build and tests and its PR's CI are green, merge the PR without asking. Still stop and ask for design questions and anything beyond the current phase. Finishing a phase does not authorise starting the next.
+- **`SimState` fields (agreed 2026-12-13).** A field the Phase 1 spec defines (its data shapes or rules name it) is approved without asking. Any other new or changed `SimState` field is a blocker: tell the user, add an entry to `docs/open-specs.md`, and stop the work that needs it. Buffers kept outside `SimState` (scratch, caches rebuilt from state) are not fields.
 - **Build for scalability and plug-and-play.** Development happens across many sessions and features get added piecemeal, so each system must be self-contained and easy to add or remove (see the `new-sim-system` skill). When a change creates a scalability limit or couples systems together, say so and record it under "Known limits" in `docs/stopgaps.md`.
 - **After any sim change,** run `dotnet test` (including the determinism test) and the budget benchmark, and report the results.
 - **Record every stopgap.** Any workaround, placeholder, pinned version or temporary shortcut gets an entry in `docs/stopgaps.md` and a `STOPGAP(SG-###)` tag at each code site, so it can be found and removed later without relying on memory. See the rules at the top of that file.
@@ -100,7 +100,7 @@ Procedures live in `.claude/skills/` as Claude Code skills, so each has one sour
 - `perf-pass`: a tick over budget, or before any optimisation.
 - `add-good`: a new trade good (Phase 1 onward).
 
-Systems are static classes in `src/Sim.Core/Systems/`, called only from `SimTick.Run`, holding no state of their own.
+Systems are static classes in `src/Sim.Core/Systems/`, called only from `SimTick.Run`, holding no state of their own. Their state lives in stores (`src/Sim.Core/Stores/`): one class per entity kind or system, held by `SimState` (`state.Pops.Size[i]`), each listing its arrays in its own `VisitArrays`, which `SimStateFields.Visit` calls in a fixed order.
 
 **Tick order (fixed; the hash, the save and commands depend on it).** Each call to `SimTick.Run` processes day `Tick`:
 

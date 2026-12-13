@@ -63,9 +63,9 @@ namespace Sim.Core.Persistence
             BinaryIO.WriteUInt16(stream, MajorVersion);
             BinaryIO.WriteUInt16(stream, MinorVersion);
             BinaryIO.WriteInt32(stream, state.NationCount);
-            BinaryIO.WriteInt32(stream, state.StateCount);
-            BinaryIO.WriteInt32(stream, state.ProvinceCount);
-            BinaryIO.WriteInt32(stream, state.PopCount);
+            BinaryIO.WriteInt32(stream, state.States.Count);
+            BinaryIO.WriteInt32(stream, state.Provinces.Count);
+            BinaryIO.WriteInt32(stream, state.Pops.Count);
 
             var visitor = new WriteVisitor(stream);
             SimStateFields.Visit(state, ref visitor);

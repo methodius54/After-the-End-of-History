@@ -26,7 +26,7 @@ public class CommandTests
         var state = TestWorldGenerator.Generate(2037);
 
         Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: -1, Three)));
-        Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: state.PopCount, Three)));
+        Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: state.Pops.Count, Three)));
         Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: int.MinValue, Three)));
         Assert.Equal(CommandResult.ValueOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: 5, Fixed.FromRaw(-1))));
         Assert.Equal(CommandResult.ValueOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: 5, Fixed.FromRaw(10 * Fixed.Scale + 1))));
@@ -45,7 +45,7 @@ public class CommandTests
         var byHand = TestWorldGenerator.Generate(2037);
 
         SimTick.Run(viaCommand, new[] { Command.DebugSetPopWealth(0, 0, 0, pop: 5, Three) });
-        byHand.PopWealth[5] = Three;
+        byHand.Pops.Wealth[5] = Three;
         SimTick.Run(byHand);
 
         Assert.Equal(StateHash.Compute(byHand), StateHash.Compute(viaCommand));
@@ -89,8 +89,8 @@ public class CommandTests
             Command.DebugSetPopWealth(0, 0, 1, pop: 5, Three),
         });
 
-        Assert.Equal(Seven, threeThenSeven.PopWealth[5]);
-        Assert.Equal(Three, sevenThenThree.PopWealth[5]);
+        Assert.Equal(Seven, threeThenSeven.Pops.Wealth[5]);
+        Assert.Equal(Three, sevenThenThree.Pops.Wealth[5]);
         Assert.NotEqual(StateHash.Compute(threeThenSeven), StateHash.Compute(sevenThenThree));
     }
 

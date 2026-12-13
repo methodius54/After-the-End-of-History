@@ -29,10 +29,11 @@ namespace Sim.Core
     }
 
     /// <summary>
-    /// The single list of every <see cref="SimState"/> field, in a fixed order. The state hash,
-    /// the save and the load all go through <see cref="Visit"/>, so a field added here is hashed,
-    /// saved and loaded, and a field missing here is missing from all three (which
-    /// <c>SimStateFieldsTests</c> catches).
+    /// The single list of every <see cref="SimState"/> field, in a fixed order: the scalars here,
+    /// the arrays through each store's <c>VisitArrays</c>. The state hash, the save and the load
+    /// all go through <see cref="Visit"/>, so a field listed is hashed, saved and loaded, and a
+    /// field missing is missing from all three (which <c>SaveTests.Visit_CoversEverySimStateField</c>
+    /// catches).
     /// </summary>
     /// <remarks>
     /// The order is part of the save format and the hash: append new fields at the end of
@@ -43,35 +44,19 @@ namespace Sim.Core
     {
         public static void Visit<TVisitor>(SimState state, ref TVisitor visitor) where TVisitor : struct, IStateFieldVisitor
         {
+            // Counts, tick and RNG first, then each store's arrays. The order is part of the
+            // save format and the hash: a new store goes at the end, and a new array at the end
+            // of its store's VisitArrays, with a save version bump.
             visitor.Count(nameof(SimState.NationCount), state.NationCount);
-            visitor.Count(nameof(SimState.StateCount), state.StateCount);
-            visitor.Count(nameof(SimState.ProvinceCount), state.ProvinceCount);
-            visitor.Count(nameof(SimState.PopCount), state.PopCount);
+            visitor.Count("States.Count", state.States.Count);
+            visitor.Count("Provinces.Count", state.Provinces.Count);
+            visitor.Count("Pops.Count", state.Pops.Count);
             visitor.Tick(ref state.Tick);
             visitor.Random(state.Random);
 
-            visitor.Array(nameof(SimState.StateOwner), state.StateOwner);
-            visitor.Array(nameof(SimState.StateProvinceStart), state.StateProvinceStart);
-            visitor.Array(nameof(SimState.StateProvinceCount), state.StateProvinceCount);
-            visitor.Array(nameof(SimState.StatePopStart), state.StatePopStart);
-            visitor.Array(nameof(SimState.StatePopCount), state.StatePopCount);
-
-            visitor.Array(nameof(SimState.ProvinceState), state.ProvinceState);
-            visitor.Array(nameof(SimState.ProvincePopStart), state.ProvincePopStart);
-            visitor.Array(nameof(SimState.ProvincePopCount), state.ProvincePopCount);
-            visitor.Array(nameof(SimState.ProvinceScratch), state.ProvinceScratch); // STOPGAP(SG-005): remove with the field.
-
-            visitor.Array(nameof(SimState.PopProvince), state.PopProvince);
-            visitor.Array(nameof(SimState.PopSize), state.PopSize);
-            visitor.Array(nameof(SimState.PopType), state.PopType);
-            visitor.Array(nameof(SimState.PopCulture), state.PopCulture);
-            visitor.Array(nameof(SimState.PopLanguage), state.PopLanguage);
-            visitor.Array(nameof(SimState.PopReligion), state.PopReligion);
-            visitor.Array(nameof(SimState.PopAgeBand), state.PopAgeBand);
-            visitor.Array(nameof(SimState.PopEducation), state.PopEducation);
-            visitor.Array(nameof(SimState.PopWealth), state.PopWealth);
-            visitor.Array(nameof(SimState.PopMilitancy), state.PopMilitancy);
-            visitor.Array(nameof(SimState.PopConsciousness), state.PopConsciousness);
+            state.States.VisitArrays(ref visitor);
+            state.Provinces.VisitArrays(ref visitor);
+            state.Pops.VisitArrays(ref visitor);
         }
     }
 }

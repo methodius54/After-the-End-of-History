@@ -67,45 +67,45 @@ namespace Sim.Core
             // Pass 2: fill ranges. Provinces and pops are laid out contiguously in state order.
             int province = 0;
             int pop = 0;
-            for (int s = 0; s < state.StateCount; s++)
+            for (int s = 0; s < state.States.Count; s++)
             {
-                state.StateOwner[s] = stateOwners[s];
-                state.StateProvinceStart[s] = province;
-                state.StateProvinceCount[s] = provincesPerState[s];
-                state.StatePopStart[s] = pop;
+                state.States.Owner[s] = stateOwners[s];
+                state.States.ProvinceStart[s] = province;
+                state.States.ProvinceCount[s] = provincesPerState[s];
+                state.States.PopStart[s] = pop;
 
                 for (int i = 0; i < provincesPerState[s]; i++, province++)
                 {
-                    state.ProvinceState[province] = s;
-                    state.ProvincePopStart[province] = pop;
-                    state.ProvincePopCount[province] = popsPerProvince[province];
+                    state.Provinces.State[province] = s;
+                    state.Provinces.PopStart[province] = pop;
+                    state.Provinces.PopCount[province] = popsPerProvince[province];
 
                     for (int j = 0; j < popsPerProvince[province]; j++, pop++)
-                        state.PopProvince[pop] = province;
+                        state.Pops.Province[pop] = province;
                 }
 
-                state.StatePopCount[s] = pop - state.StatePopStart[s];
+                state.States.PopCount[s] = pop - state.States.PopStart[s];
             }
 
             // Pass 3: pop attributes, in pop order.
             for (int i = 0; i < popCount; i++)
             {
-                int nation = state.StateOwner[state.ProvinceState[state.PopProvince[i]]];
+                int nation = state.States.Owner[state.Provinces.State[state.Pops.Province[i]]];
 
-                state.PopSize[i] = RandomBetween(random, config.MinPopSize, config.MaxPopSize);
-                state.PopType[i] = (byte)random.NextInt(config.PopTypeCount);
-                state.PopCulture[i] = (short)(random.Chance(config.NativeShare)
+                state.Pops.Size[i] = RandomBetween(random, config.MinPopSize, config.MaxPopSize);
+                state.Pops.Type[i] = (byte)random.NextInt(config.PopTypeCount);
+                state.Pops.Culture[i] = (short)(random.Chance(config.NativeShare)
                     ? nation % config.CultureCount
                     : random.NextInt(config.CultureCount));
-                state.PopLanguage[i] = (short)(random.Chance(config.NativeShare)
+                state.Pops.Language[i] = (short)(random.Chance(config.NativeShare)
                     ? nation % config.LanguageCount
                     : random.NextInt(config.LanguageCount));
-                state.PopReligion[i] = (byte)random.NextInt(config.ReligionCount);
-                state.PopAgeBand[i] = (byte)random.NextInt(3);
-                state.PopEducation[i] = (byte)random.NextInt(3);
-                state.PopWealth[i] = RandomScale(random);
-                state.PopMilitancy[i] = RandomScale(random);
-                state.PopConsciousness[i] = RandomScale(random);
+                state.Pops.Religion[i] = (byte)random.NextInt(config.ReligionCount);
+                state.Pops.AgeBand[i] = (byte)random.NextInt(3);
+                state.Pops.Education[i] = (byte)random.NextInt(3);
+                state.Pops.Wealth[i] = RandomScale(random);
+                state.Pops.Militancy[i] = RandomScale(random);
+                state.Pops.Consciousness[i] = RandomScale(random);
             }
 
             return state;

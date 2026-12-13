@@ -68,15 +68,15 @@ public class StateHashTests
     {
         var state = TestWorldGenerator.Generate(2037);
         ulong original = StateHash.Compute(state);
-        var fields = typeof(SimState).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        var fields = SimStateReflection.AllFields(state).ToList();
         Assert.NotEmpty(fields);
 
-        foreach (var field in fields)
+        foreach (var (name, owner, field) in fields)
         {
-            object? value = field.GetValue(state);
-            Action restore = Mutate(field, state, value);
+            object? value = field.GetValue(owner);
+            Action restore = Mutate(field, owner, name, value);
 
-            Assert.True(StateHash.Compute(state) != original, $"Changing SimState.{field.Name} did not change the hash.");
+            Assert.True(StateHash.Compute(state) != original, $"Changing SimState.{name} did not change the hash.");
 
             restore();
             Assert.Equal(original, StateHash.Compute(state));
@@ -84,20 +84,20 @@ public class StateHashTests
     }
 
     /// <summary>Changes one field (or one array element) and returns how to undo it.</summary>
-    private static Action Mutate(FieldInfo field, SimState state, object? value)
+    private static Action Mutate(FieldInfo field, object owner, string name, object? value)
     {
         switch (value)
         {
             case int number:
                 // Includes readonly counts: reflection may set readonly instance fields.
-                field.SetValue(state, number + 1);
-                return () => field.SetValue(state, number);
+                field.SetValue(owner, number + 1);
+                return () => field.SetValue(owner, number);
 
             case SimRandom random:
                 var saved = new ulong[SimRandom.StateLength];
                 random.CopyStateTo(saved);
                 random.NextUInt64();
-                return () => field.SetValue(state, SimRandom.FromState(saved));
+                return () => field.SetValue(owner, SimRandom.FromState(saved));
 
             case int[] a: { int i = a.Length / 2, old = a[i]; a[i]++; return () => a[i] = old; }
             case short[] a: { int i = a.Length / 2; short old = a[i]; a[i]++; return () => a[i] = old; }
@@ -106,7 +106,7 @@ public class StateHashTests
 
             default:
                 throw new Xunit.Sdk.XunitException(
-                    $"SimState.{field.Name} has type {field.FieldType}, which this test can't mutate. " +
+                    $"SimState.{name} has type {field.FieldType}, which this test can't mutate. " +
                     "Add it to StateHash.Compute (and the save), then teach this test to change it.");
         }
     }

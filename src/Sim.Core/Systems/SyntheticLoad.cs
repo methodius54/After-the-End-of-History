@@ -28,9 +28,9 @@ namespace Sim.Core.Systems
         /// <summary>Every province: move ProvinceScratch 10% of the way toward its pop count.</summary>
         public static void Daily(SimState state)
         {
-            var scratch = state.ProvinceScratch;
-            var popCount = state.ProvincePopCount;
-            for (int p = 0; p < state.ProvinceCount; p++)
+            var scratch = state.Provinces.Scratch;
+            var popCount = state.Provinces.PopCount;
+            for (int p = 0; p < state.Provinces.Count; p++)
             {
                 scratch[p] = scratch[p] * NinetyPercent + Fixed.FromInt(popCount[p]) * TenPercent;
             }
@@ -42,11 +42,11 @@ namespace Sim.Core.Systems
         /// </summary>
         public static void WeeklyState(SimState state, int stateId)
         {
-            int start = state.StatePopStart[stateId];
-            int end = start + state.StatePopCount[stateId];
-            var wealth = state.PopWealth;
-            var militancy = state.PopMilitancy;
-            var consciousness = state.PopConsciousness;
+            int start = state.States.PopStart[stateId];
+            int end = start + state.States.PopCount[stateId];
+            var wealth = state.Pops.Wealth;
+            var militancy = state.Pops.Militancy;
+            var consciousness = state.Pops.Consciousness;
 
             for (int i = start; i < end; i++)
             {
@@ -61,13 +61,13 @@ namespace Sim.Core.Systems
         /// </summary>
         public static void MonthlyState(SimState state, int stateId)
         {
-            int start = state.StatePopStart[stateId];
-            int end = start + state.StatePopCount[stateId];
+            int start = state.States.PopStart[stateId];
+            int end = start + state.States.PopCount[stateId];
             var random = state.Random;
-            var size = state.PopSize;
-            var wealth = state.PopWealth;
-            var militancy = state.PopMilitancy;
-            var consciousness = state.PopConsciousness;
+            var size = state.Pops.Size;
+            var wealth = state.Pops.Wealth;
+            var militancy = state.Pops.Militancy;
+            var consciousness = state.Pops.Consciousness;
 
             for (int i = start; i < end; i++)
             {
