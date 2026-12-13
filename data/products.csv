@@ -1,0 +1,68 @@
+# Products: the 49 traded goods (48 physical plus housing), the 3 networks and the 9 service
+# categories. Phase 1 spec sections 4.1, 4.2 and 9.1; Appendices A (reference prices) and D (batches, rates).
+# reference_price: money units (1 unit = $1,000) per unit. batch: units per stored price.
+# daily_rate: the gap-rule k. pricing: benchmark | network | markup | rent | service.
+# Telecoms (SPEC-014): price 1.00 follows from the level definition (2,740 units of output a day
+# at reference price = 2,740 money units); batch 10 by the batch rule; rate 2% as for compute (guess).
+id,name,kind,tier,unit,reference_price,batch,daily_rate,pricing,strategic,made_to_order,lead_time_months
+grain,Grain,good,raw,t,0.3,100,0.02,benchmark,yes,no,0
+livestock,Livestock,good,raw,t meat-eq,4.2,10,0.02,benchmark,no,no,0
+cotton,Cotton and fibres,good,raw,t,2.4,10,0.02,benchmark,no,no,0
+timber,Timber,good,raw,m3,0.11,100,0.02,benchmark,no,no,0
+crude_oil,Crude oil,good,raw,bbl,0.105,100,0.02,benchmark,yes,no,0
+natural_gas,Natural gas,good,raw,MMBtu,0.009,10000,0.02,benchmark,yes,no,0
+coal,Coal,good,raw,t,0.16,100,0.02,benchmark,no,no,0
+uranium,Uranium,good,raw,kg U3O8,0.24,100,0.02,benchmark,yes,no,0
+iron_ore,Iron ore,good,raw,t,0.14,100,0.02,benchmark,no,no,0
+copper,Copper,good,raw,t,13,1,0.02,benchmark,no,no,0
+bauxite,Bauxite,good,raw,t,0.07,1000,0.02,benchmark,no,no,0
+rare_earths,Rare earths,good,raw,t REO,7,10,0.02,benchmark,yes,no,0
+lithium,Lithium,good,raw,t LCE,20,1,0.02,benchmark,yes,no,0
+potash,Potash and phosphate,good,raw,t,0.3,100,0.02,benchmark,yes,no,0
+steel,Steel,good,intermediate,t,0.95,100,0.01,benchmark,no,no,0
+aluminium,Aluminium,good,intermediate,t,3.3,10,0.01,benchmark,no,no,0
+refined_fuel,Refined fuel,good,intermediate,bbl,0.14,100,0.01,benchmark,yes,no,0
+chemicals,Chemicals,good,intermediate,t,1.4,10,0.01,benchmark,no,no,0
+plastics,Plastics,good,intermediate,t,1.9,10,0.01,benchmark,no,no,0
+fertiliser,Fertiliser,good,intermediate,t,0.55,100,0.01,benchmark,no,no,0
+cement,Cement,good,intermediate,t,0.16,100,0.01,benchmark,no,no,0
+lumber,Lumber,good,intermediate,m3,0.55,100,0.01,benchmark,no,no,0
+textiles,Textiles,good,intermediate,t,10,1,0.01,markup,no,no,0
+glass,Glass,good,intermediate,t,1,10,0.01,markup,no,no,0
+batteries,Batteries,good,intermediate,MWh,90,1,0.01,markup,yes,no,0
+magnets,Processed rare earths and magnets,good,intermediate,t,80,1,0.01,markup,yes,no,0
+nuclear_fuel,Nuclear fuel,good,intermediate,kg,4,10,0.01,markup,yes,no,0
+commodity_chips,Commodity semiconductors,good,advanced,wafer,4,10,0.01,markup,yes,no,0
+advanced_chips,Advanced chips,good,advanced,wafer,40,1,0.01,markup,yes,no,0
+components,Electronic components,good,advanced,lot,1,10,0.01,markup,no,no,0
+machinery,Industrial machinery,good,advanced,lot,1,10,0.01,markup,no,no,0
+robots,Industrial robots,good,advanced,robot,90,1,0.01,markup,no,no,0
+vehicles,Vehicles,good,advanced,vehicle,150,1,0.01,markup,no,no,0
+aircraft,Aircraft,good,advanced,narrowbody-eq,70000,1,0.01,markup,no,yes,12
+ships,Ships,good,advanced,1000 CGT,2500,1,0.01,markup,no,yes,24
+chip_tools,Chip-making tools,good,advanced,lot,1,10,0.01,markup,yes,yes,9
+staple_food,Staple food,good,consumer,t,0.9,100,0.005,markup,no,no,0
+processed_food,Processed and premium food,good,consumer,t,5.5,10,0.005,markup,no,no,0
+clothing,Clothing,good,consumer,1000 garments,11,1,0.005,markup,no,no,0
+household_goods,Furniture and household goods,good,consumer,t,5,10,0.005,markup,no,no,0
+pharmaceuticals,Pharmaceuticals,good,consumer,lot,1,10,0.005,markup,no,no,0
+consumer_electronics,Consumer electronics,good,consumer,device,0.35,100,0.005,markup,no,no,0
+cars,Cars,good,consumer,car,40,1,0.005,markup,no,no,0
+munitions,Small arms and munitions,good,military,t,100,1,0.005,markup,yes,no,0
+armoured_vehicles,Armoured vehicles,good,military,IFV-eq,10000,1,0.005,markup,no,yes,9
+military_aircraft,Military aircraft and drones,good,military,fighter-eq,120000,1,0.005,markup,no,yes,18
+missiles,Guided missiles,good,military,missile-eq,2000,1,0.005,markup,yes,yes,6
+naval_vessels,Naval vessels,good,military,1000 t displ.,300000,1,0.005,markup,no,yes,36
+housing,Housing,good,housing,lot,1,10,0.0025,rent,no,no,0
+electricity,Electricity,network,none,MWh,0.1,100,0.05,network,no,no,0
+compute,Compute,network,none,CU,2,10,0.02,network,no,no,0
+telecoms,Telecoms,network,none,unit,1,10,0.02,network,no,no,0
+retail_logistics,Retail and logistics,service,none,lot,1,10,0.005,service,no,no,0
+business_services,Business and professional services,service,none,lot,1,10,0.005,service,no,no,0
+finance,Finance,service,none,lot,1,10,0.005,service,no,no,0
+software_digital,Software and digital,service,none,lot,1,10,0.005,service,no,no,0
+healthcare,Healthcare,service,none,lot,1,10,0.005,service,no,no,0
+education,Education,service,none,lot,1,10,0.005,service,no,no,0
+leisure,Leisure and hospitality,service,none,lot,1,10,0.005,service,no,no,0
+construction,Construction,service,none,lot,1,10,0.005,service,no,no,0
+administration,Administration,service,none,lot,1,10,0.005,service,no,no,0

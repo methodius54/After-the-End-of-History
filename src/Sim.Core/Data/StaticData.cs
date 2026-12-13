@@ -1,0 +1,224 @@
+namespace Sim.Core.Data
+{
+    /// <summary>
+    /// Read-only game data: products, buildings, production lines, generations, learning
+    /// groups and the needs basket. Built once by <c>Sim.Scenario</c> from the files in
+    /// <c>data/</c> and never changed by the sim, so it is not part of <see cref="SimState"/>.
+    /// Like the stores, each table is structure-of-arrays indexed by id.
+    /// </summary>
+    /// <remarks>
+    /// The arrays are public for speed, so nothing stops code writing to them. Don't: the sim
+    /// treats this data as constant, and <see cref="StaticDataHash"/> lets saves and multiplayer
+    /// peers check that everyone has the same data.
+    /// </remarks>
+    public sealed class StaticData
+    {
+        public readonly ProductTable Products;
+        public readonly BuildingTable Buildings;
+        public readonly LineTable Lines;
+        public readonly GenerationTable Generations;
+        public readonly NeedsTable Needs;
+
+        public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
+            GenerationTable generations, NeedsTable needs)
+        {
+            Products = products;
+            Buildings = buildings;
+            Lines = lines;
+            Generations = generations;
+            Needs = needs;
+        }
+    }
+
+    /// <summary>Goods, networks and service categories (Phase 1 spec 4.1, 4.2, Appendices A and D).</summary>
+    public sealed class ProductTable
+    {
+        public readonly int Count;
+        /// <summary>Data-file id, e.g. "crude_oil". For lookup while compiling and for display.</summary>
+        public readonly string[] Id;
+        public readonly string[] Name;
+        public readonly string[] Unit;
+        public readonly ProductKind[] Kind;
+        public readonly GoodTier[] Tier;
+        public readonly PricingRegime[] Pricing;
+        /// <summary>Money units (1 = $1,000) per unit of the product.</summary>
+        public readonly Fixed[] ReferencePrice;
+        /// <summary>Units per stored price (Phase 1 spec 2.2).</summary>
+        public readonly Fixed[] Batch;
+        /// <summary>The gap rule's k per day (Phase 1 spec 9.2).</summary>
+        public readonly Fixed[] DailyRate;
+        public readonly bool[] IsStrategic;
+        public readonly bool[] IsMadeToOrder;
+        public readonly int[] LeadTimeMonths;
+
+        public ProductTable(int count)
+        {
+            Count = count;
+            Id = new string[count];
+            Name = new string[count];
+            Unit = new string[count];
+            Kind = new ProductKind[count];
+            Tier = new GoodTier[count];
+            Pricing = new PricingRegime[count];
+            ReferencePrice = new Fixed[count];
+            Batch = new Fixed[count];
+            DailyRate = new Fixed[count];
+            IsStrategic = new bool[count];
+            IsMadeToOrder = new bool[count];
+            LeadTimeMonths = new int[count];
+        }
+    }
+
+    /// <summary>Building types (Phase 1 spec 5.1). Each owns a contiguous range of lines.</summary>
+    public sealed class BuildingTable
+    {
+        public readonly int Count;
+        public readonly string[] Id;
+        public readonly string[] Name;
+        /// <summary>Grouping only: extraction, processing, advanced, consumer, defence, energy, services.</summary>
+        public readonly string[] Category;
+        public readonly bool[] StateOwnedOnly;
+        public readonly int[] LineStart;
+        public readonly int[] LineCount;
+
+        public BuildingTable(int count)
+        {
+            Count = count;
+            Id = new string[count];
+            Name = new string[count];
+            Category = new string[count];
+            StateOwnedOnly = new bool[count];
+            LineStart = new int[count];
+            LineCount = new int[count];
+        }
+    }
+
+    /// <summary>
+    /// Production lines: one recipe each, per level per day at 0% automation (Phase 1 spec
+    /// Appendices B and C). Inputs and generations are contiguous ranges into flat arrays.
+    /// </summary>
+    public sealed class LineTable
+    {
+        public readonly int Count;
+        /// <summary>"building/line", e.g. "steel_mill/direct_reduction".</summary>
+        public readonly string[] Id;
+        public readonly int[] Building;
+        public readonly int[] Output;
+        public readonly Fixed[] OutputQty;
+        /// <summary>MWh a day at 0% automation.</summary>
+        public readonly Fixed[] ElectricityAt0;
+        public readonly AutomationPath[] Path;
+        public readonly Fixed[] StaffAt0;
+        public readonly Fixed[] StaffAt100;
+        /// <summary>Occupation shares (0 to 1) at 0% automation: [line × <see cref="DataCounts.Occupations"/> + occupation].</summary>
+        public readonly Fixed[] MixAt0;
+        /// <summary>Occupation shares at 100% automation, laid out like <see cref="MixAt0"/>.</summary>
+        public readonly Fixed[] MixAt100;
+        /// <summary>The product paid as upkeep: industrial machinery, or chip-making tools for fabs.</summary>
+        public readonly int[] UpkeepProduct;
+        public readonly Fixed[] UpkeepAt0;
+        public readonly Fixed[] UpkeepAt100;
+        /// <summary>Robots a day at 100% automation, scaled by max(0, 2a − 1).</summary>
+        public readonly Fixed[] RobotsAt100;
+        /// <summary>2037 displacement automation: [line × <see cref="DataCounts.Majors"/> + major].</summary>
+        public readonly Fixed[] BaseAutomation2037;
+
+        public readonly int[] InputStart;
+        public readonly int[] InputCount;
+        public readonly int[] GenerationStart;
+        public readonly int[] GenerationCount;
+
+        /// <summary>Flat input list: the product and quantity per level per day.</summary>
+        public readonly int[] InputProduct;
+        public readonly Fixed[] InputQty;
+
+        public LineTable(int count, int inputCount)
+        {
+            Count = count;
+            Id = new string[count];
+            Building = new int[count];
+            Output = new int[count];
+            OutputQty = new Fixed[count];
+            ElectricityAt0 = new Fixed[count];
+            Path = new AutomationPath[count];
+            StaffAt0 = new Fixed[count];
+            StaffAt100 = new Fixed[count];
+            MixAt0 = new Fixed[count * DataCounts.Occupations];
+            MixAt100 = new Fixed[count * DataCounts.Occupations];
+            UpkeepProduct = new int[count];
+            UpkeepAt0 = new Fixed[count];
+            UpkeepAt100 = new Fixed[count];
+            RobotsAt100 = new Fixed[count];
+            BaseAutomation2037 = new Fixed[count * DataCounts.Majors];
+            InputStart = new int[count];
+            InputCount = new int[count];
+            GenerationStart = new int[count];
+            GenerationCount = new int[count];
+            InputProduct = new int[inputCount];
+            InputQty = new Fixed[inputCount];
+        }
+    }
+
+    /// <summary>
+    /// Technology generations (Phase 1 spec 5.2, 5.8). Every line has at least one; lines
+    /// without listed generations get one implicit base generation. A generation's recipe is
+    /// its line's base recipe changed by its modifiers.
+    /// </summary>
+    public sealed class GenerationTable
+    {
+        public readonly int Count;
+        public readonly int[] Line;
+        /// <summary>1-based generation number within the line.</summary>
+        public readonly byte[] Number;
+        public readonly string[] Name;
+        public readonly TechUnlock[] Unlock;
+        /// <summary>True for the generation whose recipe is the line's base recipe.</summary>
+        public readonly bool[] IsBase;
+        public readonly Fixed[] AutomationCeiling;
+        public readonly Fixed[] LearningRate;
+        public readonly Fixed[] LearningFloor;
+        public readonly int[] ModifierStart;
+        public readonly int[] ModifierCount;
+
+        /// <summary>Flat modifier list.</summary>
+        public readonly ModifierTarget[] ModifierTargetKind;
+        /// <summary>The input product for <see cref="ModifierTarget.Input"/>, otherwise -1.</summary>
+        public readonly int[] ModifierProduct;
+        public readonly ModifierOp[] ModifierOperation;
+        public readonly Fixed[] ModifierValue;
+
+        public GenerationTable(int count, int modifierCount)
+        {
+            Count = count;
+            Line = new int[count];
+            Number = new byte[count];
+            Name = new string[count];
+            Unlock = new TechUnlock[count];
+            IsBase = new bool[count];
+            AutomationCeiling = new Fixed[count];
+            LearningRate = new Fixed[count];
+            LearningFloor = new Fixed[count];
+            ModifierStart = new int[count];
+            ModifierCount = new int[count];
+            ModifierTargetKind = new ModifierTarget[modifierCount];
+            ModifierProduct = new int[modifierCount];
+            ModifierOperation = new ModifierOp[modifierCount];
+            ModifierValue = new Fixed[modifierCount];
+        }
+    }
+
+    /// <summary>The needs basket (Phase 1 spec Appendix E).</summary>
+    public sealed class NeedsTable
+    {
+        public readonly int Count;
+        public readonly int[] Product;
+        public readonly Fixed[] QtyPerPersonYear;
+
+        public NeedsTable(int count)
+        {
+            Count = count;
+            Product = new int[count];
+            QtyPerPersonYear = new Fixed[count];
+        }
+    }
+}

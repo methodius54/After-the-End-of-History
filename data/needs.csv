@@ -1,0 +1,10 @@
+# Needs basket per person per year (Phase 1 spec Appendix E). The 35% retail margin on goods
+# is a rule (section 7.2), not a basket item.
+product,qty_per_person_year
+staple_food,0.2
+clothing,0.008
+refined_fuel,0.5
+electricity,0.5
+healthcare,0.3
+education,0.25
+housing,0.4

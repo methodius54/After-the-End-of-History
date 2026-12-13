@@ -54,6 +54,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** the account moves to GitHub Pro, or the repo becomes public.
 - **How:** create a ruleset on the default branch that blocks deletion and force pushes, requires linear history, requires a pull request (0 approvals) and requires the `test` status check, up to date with `main`. Then drop the "can't enforce" sentence in `CLAUDE.md`.
 
+### SG-008: borrowed values for the three new service buildings
+
+- **Where:** `data/lines.csv`, the rows for `software_studio`, `financial_services_office` and `telecoms_operator` (tagged in the file's header comment).
+- **Why:** the Phase 1 spec (section 4.2) gives these buildings' outputs, inputs, staffing and mixes, but no machinery upkeep, robots or 2037 base automation, and no electricity for the two offices. They borrow `business_services_office`'s values (electricity 137 MWh, upkeep 27 → 82, no robots, base automation 36/30/9/9%); the telecoms operator borrows `data_centre`'s upkeep, robots and base automation.
+- **Remove when:** a design session gives these buildings their own numbers, or playtests tune them.
+- **How:** replace the values in `data/lines.csv` and drop the tag from its header comment.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.

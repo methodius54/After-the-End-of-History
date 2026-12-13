@@ -1,0 +1,55 @@
+# Building types (53). Phase 1 spec section 5.1 and 4.2. category is for grouping and checks only.
+id,name,category,state_owned_only
+farm,Farm,extraction,no
+ranch,Ranch,extraction,no
+plantation,Plantation,extraction,no
+logging_camp,Logging camp,extraction,no
+oil_field,Oil field,extraction,no
+gas_field,Gas field,extraction,no
+coal_mine,Coal mine,extraction,no
+uranium_mine,Uranium mine,extraction,no
+metal_mine,Metal mine,extraction,no
+rare_earth_mine,Rare earth mine,extraction,no
+lithium_operation,Lithium operation,extraction,no
+potash_mine,Potash and phosphate mine,extraction,no
+steel_mill,Steel mill,processing,no
+aluminium_smelter,Aluminium smelter,processing,no
+refinery,Refinery,processing,no
+chemical_plant,Chemical plant,processing,no
+plastics_plant,Plastics plant,processing,no
+fertiliser_plant,Fertiliser plant,processing,no
+cement_works,Cement works,processing,no
+sawmill,Sawmill,processing,no
+textile_mill,Textile mill,processing,no
+glassworks,Glassworks,processing,no
+battery_plant,Battery plant,processing,no
+magnet_refinery,Magnet and rare earth refinery,processing,no
+nuclear_fuel_plant,Nuclear fuel plant,processing,no
+commodity_fab,Commodity chip fab,advanced,no
+advanced_fab,Advanced fab,advanced,no
+chip_tool_works,Chip tool works,advanced,no
+electronics_plant,Electronics plant,advanced,no
+machinery_works,Machinery works,advanced,no
+robotics_plant,Robotics plant,advanced,no
+vehicle_plant,Vehicle plant,advanced,no
+aerospace_shipyard,Aerospace and shipyard,advanced,no
+food_processor,Food processor,consumer,no
+garment_factory,Garment factory,consumer,no
+household_goods_factory,Household goods factory,consumer,no
+pharma_plant,Pharma plant,consumer,no
+arms_plant,Arms plant,defence,no
+armour_works,Armour works,defence,no
+military_yard,Military aerospace and naval yard,defence,no
+power_plant,Power plant,energy,no
+data_centre,Data centre,energy,no
+telecoms_operator,Telecoms operator,energy,no
+retail_hub,Retail and logistics hub,services,no
+business_services_office,Business services office,services,no
+financial_services_office,Financial services office,services,no
+software_studio,Software and digital studio,services,no
+hospital,Hospital and care home,services,no
+school,School and university,services,no
+hospitality_venue,Hospitality and leisure venue,services,no
+government_office,Government office,services,yes
+residential_housing,Residential housing,services,no
+construction_company,Construction company,services,no

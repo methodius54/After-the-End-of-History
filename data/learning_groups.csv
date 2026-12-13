@@ -1,0 +1,6 @@
+# Learning curves (Phase 1 spec section 5.8): each doubling of cumulative world output cuts
+# capital cost and non-energy inputs by rate, down to floor (share of the 2037 cost).
+id,rate,floor
+fast,0.2,0.3
+medium,0.1,0.5
+standard,0.05,0.7
