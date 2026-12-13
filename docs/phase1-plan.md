@@ -49,7 +49,7 @@ Each milestone lists its main new state (all named in the spec, so approved) and
 
 0.1 **Calendar.** Quarterly (`id % 90`) and yearly (`id % 360`) tiers in `SimTick.Run`, staggering by state id or corporation id; Bench, the determinism test and save tests move to 360-tick years. Tick order in CLAUDE.md updated.
 0.2 **Maths helpers** in `Sim.Core`: fixed-point `Sqrt` (integer Newton), `Ln`, `Exp`, `Pow` (lookup tables with linear interpolation), with clamped inputs and tests against known values.
-0.3 **Stores (D3)** and save v2.0, with the existing Phase 0 arrays moved into stores. No behaviour change: hashes before and after match.
+0.3 **Stores (D3)**, with the existing Phase 0 arrays moved into stores. No behaviour change: hashes before and after match. *Done 2026-12-13:* the visit order is unchanged, so the save bytes are identical and the save stays v1.0.
 0.4 **`Sim.Scenario` and static data (D2):** goods, building types, lines, generations, reference prices, batches, needs basket and the parameters in the spec's tables. Tests check the spec's counts (49 goods, 53 building types, 68 lines) and spot-check recipe values.
 0.5 **Test world v2:** nations (the four majors plus AI nations), the 26 regions, states assigned to both, the pop layout from D1, and the `Slot` table (slot → nation).
 

@@ -23,16 +23,16 @@ public class TestWorldGeneratorTests
         var a = TestWorldGenerator.Generate(seed: 1);
         var b = TestWorldGenerator.Generate(seed: 2);
 
-        Assert.NotEqual(a.PopSize, b.PopSize);
+        Assert.NotEqual(a.Pops.Size, b.Pops.Size);
     }
 
     [Fact]
     public void Counts_MatchPhase0Target()
     {
-        Assert.Equal(3_000, DefaultWorld.ProvinceCount);
+        Assert.Equal(3_000, DefaultWorld.Provinces.Count);
         Assert.Equal(50, DefaultWorld.NationCount);
-        Assert.InRange(DefaultWorld.StateCount, 400, 600);   // ~3,000 / 6
-        Assert.InRange(DefaultWorld.PopCount, 85_000, 95_000); // ~3,000 × 30
+        Assert.InRange(DefaultWorld.States.Count, 400, 600);   // ~3,000 / 6
+        Assert.InRange(DefaultWorld.Pops.Count, 85_000, 95_000); // ~3,000 × 30
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ public class TestWorldGeneratorTests
     public void TinyWorld_HasShortLastState()
     {
         var tiny = Make("tiny");
-        Assert.Equal(new[] { 3, 3, 3, 1 }, tiny.StateProvinceCount);
+        Assert.Equal(new[] { 3, 3, 3, 1 }, tiny.States.ProvinceCount);
     }
 
     [Theory]
@@ -58,15 +58,15 @@ public class TestWorldGeneratorTests
     {
         var world = Make(name);
         int expectedStart = 0;
-        for (int s = 0; s < world.StateCount; s++)
+        for (int s = 0; s < world.States.Count; s++)
         {
-            Assert.Equal(expectedStart, world.StateProvinceStart[s]);
-            Assert.True(world.StateProvinceCount[s] > 0, $"state {s} has no provinces");
-            for (int p = expectedStart; p < expectedStart + world.StateProvinceCount[s]; p++)
-                Assert.Equal(s, world.ProvinceState[p]);
-            expectedStart += world.StateProvinceCount[s];
+            Assert.Equal(expectedStart, world.States.ProvinceStart[s]);
+            Assert.True(world.States.ProvinceCount[s] > 0, $"state {s} has no provinces");
+            for (int p = expectedStart; p < expectedStart + world.States.ProvinceCount[s]; p++)
+                Assert.Equal(s, world.Provinces.State[p]);
+            expectedStart += world.States.ProvinceCount[s];
         }
-        Assert.Equal(world.ProvinceCount, expectedStart);
+        Assert.Equal(world.Provinces.Count, expectedStart);
     }
 
     [Theory]
@@ -75,15 +75,15 @@ public class TestWorldGeneratorTests
     {
         var world = Make(name);
         int expectedStart = 0;
-        for (int p = 0; p < world.ProvinceCount; p++)
+        for (int p = 0; p < world.Provinces.Count; p++)
         {
-            Assert.Equal(expectedStart, world.ProvincePopStart[p]);
-            Assert.True(world.ProvincePopCount[p] > 0, $"province {p} has no pops");
-            for (int i = expectedStart; i < expectedStart + world.ProvincePopCount[p]; i++)
-                Assert.Equal(p, world.PopProvince[i]);
-            expectedStart += world.ProvincePopCount[p];
+            Assert.Equal(expectedStart, world.Provinces.PopStart[p]);
+            Assert.True(world.Provinces.PopCount[p] > 0, $"province {p} has no pops");
+            for (int i = expectedStart; i < expectedStart + world.Provinces.PopCount[p]; i++)
+                Assert.Equal(p, world.Pops.Province[i]);
+            expectedStart += world.Provinces.PopCount[p];
         }
-        Assert.Equal(world.PopCount, expectedStart);
+        Assert.Equal(world.Pops.Count, expectedStart);
     }
 
     [Theory]
@@ -91,15 +91,15 @@ public class TestWorldGeneratorTests
     public void StatePopRanges_AgreeWithProvinceRanges(string name)
     {
         var world = Make(name);
-        for (int s = 0; s < world.StateCount; s++)
+        for (int s = 0; s < world.States.Count; s++)
         {
-            int firstProvince = world.StateProvinceStart[s];
-            int lastProvince = firstProvince + world.StateProvinceCount[s] - 1;
-            int expectedStart = world.ProvincePopStart[firstProvince];
-            int expectedEnd = world.ProvincePopStart[lastProvince] + world.ProvincePopCount[lastProvince];
+            int firstProvince = world.States.ProvinceStart[s];
+            int lastProvince = firstProvince + world.States.ProvinceCount[s] - 1;
+            int expectedStart = world.Provinces.PopStart[firstProvince];
+            int expectedEnd = world.Provinces.PopStart[lastProvince] + world.Provinces.PopCount[lastProvince];
 
-            Assert.Equal(expectedStart, world.StatePopStart[s]);
-            Assert.Equal(expectedEnd - expectedStart, world.StatePopCount[s]);
+            Assert.Equal(expectedStart, world.States.PopStart[s]);
+            Assert.Equal(expectedEnd - expectedStart, world.States.PopCount[s]);
         }
     }
 
@@ -118,21 +118,21 @@ public class TestWorldGeneratorTests
     {
         var config = new TestWorldConfig();
         var ten = Fixed.FromInt(10);
-        for (int s = 0; s < DefaultWorld.StateCount; s++)
-            Assert.InRange(DefaultWorld.StateOwner[s], 0, DefaultWorld.NationCount - 1);
+        for (int s = 0; s < DefaultWorld.States.Count; s++)
+            Assert.InRange(DefaultWorld.States.Owner[s], 0, DefaultWorld.NationCount - 1);
 
-        for (int i = 0; i < DefaultWorld.PopCount; i++)
+        for (int i = 0; i < DefaultWorld.Pops.Count; i++)
         {
-            Assert.InRange(DefaultWorld.PopSize[i], config.MinPopSize, config.MaxPopSize);
-            Assert.InRange(DefaultWorld.PopType[i], 0, config.PopTypeCount - 1);
-            Assert.InRange(DefaultWorld.PopCulture[i], 0, config.CultureCount - 1);
-            Assert.InRange(DefaultWorld.PopLanguage[i], 0, config.LanguageCount - 1);
-            Assert.InRange(DefaultWorld.PopReligion[i], 0, config.ReligionCount - 1);
-            Assert.InRange(DefaultWorld.PopAgeBand[i], 0, 2);
-            Assert.InRange(DefaultWorld.PopEducation[i], 0, 2);
-            Assert.InRange(DefaultWorld.PopWealth[i].Raw, 0, ten.Raw);
-            Assert.InRange(DefaultWorld.PopMilitancy[i].Raw, 0, ten.Raw);
-            Assert.InRange(DefaultWorld.PopConsciousness[i].Raw, 0, ten.Raw);
+            Assert.InRange(DefaultWorld.Pops.Size[i], config.MinPopSize, config.MaxPopSize);
+            Assert.InRange(DefaultWorld.Pops.Type[i], 0, config.PopTypeCount - 1);
+            Assert.InRange(DefaultWorld.Pops.Culture[i], 0, config.CultureCount - 1);
+            Assert.InRange(DefaultWorld.Pops.Language[i], 0, config.LanguageCount - 1);
+            Assert.InRange(DefaultWorld.Pops.Religion[i], 0, config.ReligionCount - 1);
+            Assert.InRange(DefaultWorld.Pops.AgeBand[i], 0, 2);
+            Assert.InRange(DefaultWorld.Pops.Education[i], 0, 2);
+            Assert.InRange(DefaultWorld.Pops.Wealth[i].Raw, 0, ten.Raw);
+            Assert.InRange(DefaultWorld.Pops.Militancy[i].Raw, 0, ten.Raw);
+            Assert.InRange(DefaultWorld.Pops.Consciousness[i].Raw, 0, ten.Raw);
         }
     }
 
@@ -140,14 +140,14 @@ public class TestWorldGeneratorTests
     public void MostPops_ShareTheirNationsCulture()
     {
         int native = 0;
-        for (int i = 0; i < DefaultWorld.PopCount; i++)
+        for (int i = 0; i < DefaultWorld.Pops.Count; i++)
         {
-            int nation = DefaultWorld.StateOwner[DefaultWorld.ProvinceState[DefaultWorld.PopProvince[i]]];
-            if (DefaultWorld.PopCulture[i] == nation)
+            int nation = DefaultWorld.States.Owner[DefaultWorld.Provinces.State[DefaultWorld.Pops.Province[i]]];
+            if (DefaultWorld.Pops.Culture[i] == nation)
                 native++;
         }
         // 90% native by config, plus a few random draws that happen to match.
-        Assert.InRange(native * 100 / DefaultWorld.PopCount, 88, 93);
+        Assert.InRange(native * 100 / DefaultWorld.Pops.Count, 88, 93);
     }
 
     [Fact]

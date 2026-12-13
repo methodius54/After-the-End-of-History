@@ -21,7 +21,7 @@ namespace Sim.Core.Commands
             switch (command.Type)
             {
                 case CommandType.DebugSetPopWealth: // STOPGAP(SG-006)
-                    if (!IsIndex(command.Target0, state.PopCount))
+                    if (!IsIndex(command.Target0, state.Pops.Count))
                         return CommandResult.TargetOutOfRange;
                     if (command.Value0 < 0 || command.Value0 > 10 * Fixed.Scale)
                         return CommandResult.ValueOutOfRange;
@@ -66,7 +66,7 @@ namespace Sim.Core.Commands
             switch (command.Type)
             {
                 case CommandType.DebugSetPopWealth: // STOPGAP(SG-006)
-                    state.PopWealth[command.Target0] = Fixed.FromRaw(command.Value0);
+                    state.Pops.Wealth[command.Target0] = Fixed.FromRaw(command.Value0);
                     break;
             }
         }

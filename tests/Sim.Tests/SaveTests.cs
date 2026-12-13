@@ -11,7 +11,8 @@ public class SaveTests
 
     /// <summary>
     /// SimStateFields.Visit feeds the hash, the save and the load, so it must list every SimState
-    /// field. A field added to SimState but not to Visit fails here, by name.
+    /// field, including every field of every store. A field added but not visited fails here, by
+    /// name ("Pops.Size").
     /// </summary>
     [Fact]
     public void Visit_CoversEverySimStateField()
@@ -20,8 +21,7 @@ public class SaveTests
         var visitor = new NameCollector { Names = new List<string>() };
         SimStateFields.Visit(state, ref visitor);
 
-        var fields = typeof(SimState)
-            .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+        var fields = SimStateReflection.AllFields(state)
             .Select(f => f.Name)
             .OrderBy(n => n)
             .ToList();
@@ -137,7 +137,7 @@ public class SaveTests
     public void Read_RejectsInconsistentLayout()
     {
         var state = TestWorldGenerator.Generate(2037);
-        state.PopProvince[10] = state.ProvinceCount - 1; // a pop claiming the wrong province
+        state.Pops.Province[10] = state.Provinces.Count - 1; // a pop claiming the wrong province
 
         var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
         Assert.Contains("pop 10", error.Message);
@@ -147,11 +147,11 @@ public class SaveTests
     public void Read_RejectsCountsThatWouldOverflow()
     {
         var state = TestWorldGenerator.Generate(2037);
-        state.StateProvinceCount[3] = int.MaxValue;
+        state.States.ProvinceCount[3] = int.MaxValue;
         Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
 
         state = TestWorldGenerator.Generate(2037);
-        state.ProvincePopCount[3] = int.MaxValue;
+        state.Provinces.PopCount[3] = int.MaxValue;
         Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
     }
 

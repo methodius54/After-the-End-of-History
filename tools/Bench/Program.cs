@@ -22,8 +22,8 @@ Console.WriteLine("WARNING: Debug build. Timings are meaningless; use -c Release
 
 var config = new TestWorldConfig { ProvinceCount = 3_000 * scale };
 var state = TestWorldGenerator.Generate(seed, config);
-Console.WriteLine($"World (seed {seed}, scale {scale}x): {state.NationCount} nations, {state.StateCount} states, " +
-                  $"{state.ProvinceCount} provinces, {state.PopCount} pops");
+Console.WriteLine($"World (seed {seed}, scale {scale}x): {state.NationCount} nations, {state.States.Count} states, " +
+                  $"{state.Provinces.Count} provinces, {state.Pops.Count} pops");
 PrintBucketLoad(state, SimTick.WeeklyBuckets, "Weekly");
 PrintBucketLoad(state, SimTick.MonthlyBuckets, "Monthly");
 
@@ -79,8 +79,8 @@ return tickOk && yearOk && allocationOk ? 0 : 1;
 static void PrintBucketLoad(SimState state, int buckets, string name)
 {
     var pops = new long[buckets];
-    for (int s = 0; s < state.StateCount; s++)
-        pops[s % buckets] += state.StatePopCount[s];
+    for (int s = 0; s < state.States.Count; s++)
+        pops[s % buckets] += state.States.PopCount[s];
     Console.WriteLine($"{name} buckets: pops per bucket min {pops.Min()}, mean {pops.Average():F0}, max {pops.Max()} " +
                       $"(max/mean {pops.Max() / pops.Average():F2})");
 }
