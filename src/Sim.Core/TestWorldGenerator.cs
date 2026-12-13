@@ -213,8 +213,36 @@ namespace Sim.Core
                 state.Pops.Size[first + (int)Occupation.ServiceWorkers] += (int)(groupSize - placed);
             }
 
+            GenerateWages(state, random);
             GenerateEstablishments(state, random, config);
             return state;
+        }
+
+        /// <summary>
+        /// Relative wages by occupation, skilled workers = 100 (spec 8.4). Capitalists own rather
+        /// than work, so they have no wage.
+        /// </summary>
+        private static readonly int[] WageRelativity = { 60, 75, 65, 100, 100, 120, 160, 200, 0 };
+
+        /// <summary>A skilled worker's 2037 yearly wage in money units ($1,000) for each major: test values.</summary>
+        private static readonly int[] MajorSkilledWage = { 85, 60, 28, 20 };
+
+        /// <summary>
+        /// Yearly wages: a skilled wage per nation (the majors' from <see cref="MajorSkilledWage"/>,
+        /// others 4–40), ±10% per state, times the occupation relativities.
+        /// </summary>
+        private static void GenerateWages(SimState state, SimRandom random)
+        {
+            var skilled = new int[state.NationCount];
+            for (int n = 0; n < state.NationCount; n++)
+                skilled[n] = n < DataCounts.Majors ? MajorSkilledWage[n] : RandomBetween(random, 4, 40);
+
+            for (int s = 0; s < state.States.Count; s++)
+            {
+                Fixed stateWage = Fixed.FromInt(skilled[state.States.Owner[s]]) * Fixed.FromRatio(RandomBetween(random, 90, 110), 100);
+                for (int o = 0; o < DataCounts.Occupations; o++)
+                    state.States.Wage[s * DataCounts.Occupations + o] = stateWage * Fixed.FromRatio(WageRelativity[o], 100);
+            }
         }
 
         /// <summary>Chance (percent) that a state has a given line, by building category.</summary>

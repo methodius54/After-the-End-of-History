@@ -92,6 +92,7 @@ public class SimTickTests
 
             int tick = naive.Tick;
             Sim.Core.Systems.SyntheticLoad.Daily(naive);
+            Sim.Core.Systems.Production.Daily(naive);
             for (int s = 0; s < naive.States.Count; s++)
             {
                 if (s % 7 == tick % 7)

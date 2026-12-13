@@ -33,10 +33,19 @@ namespace Sim.Core.Data
         public readonly Fixed[] UpkeepAt0;
         public readonly Fixed[] UpkeepAt100;
         public readonly Fixed[] RobotsAt100;
+        /// <summary>
+        /// How much the electricity draw rises with automation a: draw = ElectricityAt0 × (1 +
+        /// this × a). 0.3 (1.0× to 1.3×, spec 5.3), except data centres, whose draw is fixed (0).
+        /// </summary>
+        public readonly Fixed[] ElectricityAutomationRise;
         /// <summary>Multiplies the compute draw (spec 5.3: 0.5% or 3% of output value at full automation).</summary>
         public readonly Fixed[] ComputeMultiplier;
         /// <summary>Multiplies the state's wind potential for this generation (used when potentials arrive).</summary>
         public readonly Fixed[] WindPotentialMultiplier;
+        /// <summary>The products every line draws on for running costs (spec 5.3), or -1 if the data lacks them.</summary>
+        public int ElectricityProduct { get; private set; } = -1;
+        public int ComputeProduct { get; private set; } = -1;
+        public int RobotsProduct { get; private set; } = -1;
         public readonly int[] InputStart;
         public readonly int[] InputCount;
         public readonly int[] InputProduct;
@@ -51,6 +60,7 @@ namespace Sim.Core.Data
             LnStaffAt0 = new Fixed[count];
             LnStaffAt100 = new Fixed[count];
             ElectricityAt0 = new Fixed[count];
+            ElectricityAutomationRise = new Fixed[count];
             UpkeepAt0 = new Fixed[count];
             UpkeepAt100 = new Fixed[count];
             RobotsAt100 = new Fixed[count];
@@ -64,9 +74,10 @@ namespace Sim.Core.Data
 
         /// <summary>Resolves every generation's recipe. Runs once when the data is built; may allocate.</summary>
         /// <param name="businessServices">The business services product, which <c>inputs</c> modifiers skip.</param>
-        public static GenerationRecipeTable Build(LineTable lines, GenerationTable generations, int businessServices)
+        public static GenerationRecipeTable Build(LineTable lines, GenerationTable generations, ProductTable products)
         {
-            var products = new List<int>();
+            int businessServices = Array.IndexOf(products.Id, "business_services");
+            var inputProducts = new List<int>();
             var quantities = new List<Fixed>();
             var inputStart = new int[generations.Count];
             var inputCount = new int[generations.Count];
@@ -133,23 +144,26 @@ namespace Sim.Core.Data
                     }
                 }
 
-                inputStart[g] = products.Count;
+                inputStart[g] = inputProducts.Count;
                 for (int i = 0; i < genQty.Count; i++)
                 {
                     if (genQty[i] < Fixed.Zero)
                         throw new ArgumentException($"Generation {g}: an input modifier makes a quantity negative.");
                     if (genQty[i] == Fixed.Zero)
                         continue;
-                    products.Add(genProducts[i]);
+                    inputProducts.Add(genProducts[i]);
                     quantities.Add(genQty[i]);
                 }
-                inputCount[g] = products.Count - inputStart[g];
+                inputCount[g] = inputProducts.Count - inputStart[g];
                 scalars[g, Up0] = lines.UpkeepAt0[line] * scalars[g, UpkeepK];
                 scalars[g, Up100] = lines.UpkeepAt100[line] * scalars[g, UpkeepK];
                 scalars[g, Robots] = lines.RobotsAt100[line] * scalars[g, UpkeepK];
             }
 
-            var table = new GenerationRecipeTable(generations.Count, products.Count);
+            var table = new GenerationRecipeTable(generations.Count, inputProducts.Count);
+            table.ElectricityProduct = Array.IndexOf(products.Id, "electricity");
+            table.ComputeProduct = Array.IndexOf(products.Id, "compute");
+            table.RobotsProduct = Array.IndexOf(products.Id, "robots");
             for (int g = 0; g < generations.Count; g++)
             {
                 int line = generations.Line[g];
@@ -159,6 +173,9 @@ namespace Sim.Core.Data
                 table.LnStaffAt0[g] = FixedMath.Ln(table.StaffAt0[g]);
                 table.LnStaffAt100[g] = FixedMath.Ln(table.StaffAt100[g]);
                 table.ElectricityAt0[g] = scalars[g, Electricity];
+                table.ElectricityAutomationRise[g] = lines.Id[line].StartsWith(DataCentrePrefix, StringComparison.Ordinal)
+                    ? Fixed.Zero
+                    : Fixed.FromRatio(3, 10);
                 table.UpkeepAt0[g] = scalars[g, Up0];
                 table.UpkeepAt100[g] = scalars[g, Up100];
                 table.RobotsAt100[g] = scalars[g, Robots];
@@ -167,13 +184,16 @@ namespace Sim.Core.Data
                 table.InputStart[g] = inputStart[g];
                 table.InputCount[g] = inputCount[g];
             }
-            for (int i = 0; i < products.Count; i++) // List indexing: ordered, no enumeration
+            for (int i = 0; i < inputProducts.Count; i++) // List indexing: ordered, no enumeration
             {
-                table.InputProduct[i] = products[i];
+                table.InputProduct[i] = inputProducts[i];
                 table.InputQty[i] = quantities[i];
             }
             return table;
         }
+
+        /// <summary>Data centres' electricity draw doesn't rise with automation (spec 5.3).</summary>
+        private const string DataCentrePrefix = "data_centre/";
 
         private static Fixed Apply(Fixed current, ModifierOp op, Fixed value)
         {

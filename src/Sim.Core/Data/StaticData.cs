@@ -31,7 +31,7 @@ namespace Sim.Core.Data
             Lines = lines;
             Generations = generations;
             Needs = needs;
-            Recipes = GenerationRecipeTable.Build(lines, generations, System.Array.IndexOf(products.Id, "business_services"));
+            Recipes = GenerationRecipeTable.Build(lines, generations, products);
         }
     }
 
