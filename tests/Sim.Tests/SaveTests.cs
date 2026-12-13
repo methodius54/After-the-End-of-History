@@ -1,5 +1,6 @@
 using System.Reflection;
 using Sim.Core;
+using Sim.Core.Data;
 using Sim.Core.Commands;
 using Sim.Core.Persistence;
 
@@ -143,7 +144,7 @@ public class SaveTests
         Assert.Contains("pop 10", error.Message);
     }
 
-    public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot" };
+    public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot", "is human", "region kind", "identity", "education" };
 
     [Theory]
     [MemberData(nameof(PhaseOneLayoutBreaks))]
@@ -157,6 +158,10 @@ public class SaveTests
             case "negative": state.Pops.Size[3] = -1; break;
             case "slot": state.Slots.Nation[2] = state.NationCount; break;
             case "corporation slot": state.Slots.Corporation[2] = 0; break;
+            case "is human": state.Slots.IsHuman[1] = 2; break;
+            case "region kind": state.Regions.Kind[5] = (Sim.Core.Stores.RegionKind)1; break;
+            case "identity": state.Pops.Culture[state.Provinces.PopStart[0] + 4]++; break;
+            case "education": state.Pops.EducationShare[3 * DataCounts.EducationLevels] += Fixed.FromRaw(1); break;
         }
         Assert.NotNull(SimStateLayout.FindProblem(state));
     }

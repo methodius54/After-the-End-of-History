@@ -11,5 +11,7 @@ namespace Sim.Core.Commands
         UnknownType = 1,
         TargetOutOfRange = 2,
         ValueOutOfRange = 3,
+        /// <summary>The command's player slot doesn't exist (Phase 1 spec section 18).</summary>
+        UnknownSlot = 4,
     }
 }

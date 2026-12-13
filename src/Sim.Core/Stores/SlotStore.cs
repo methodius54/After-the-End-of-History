@@ -15,15 +15,18 @@ namespace Sim.Core.Stores
         public readonly int[] Nation;
         /// <summary>The corporation the slot controls, or -1. Always -1 in Phase 1 (a hook for chartered corporations).</summary>
         public readonly int[] Corporation;
-        /// <summary>True while a human plays the slot; false while the AI runs it.</summary>
-        public readonly bool[] IsHuman;
+        /// <summary>
+        /// 1 while a human plays the slot, 0 while the AI runs it. A byte rather than a bool, so
+        /// a save can only hold the two values the layout check accepts.
+        /// </summary>
+        public readonly byte[] IsHuman;
 
         public SlotStore(int count)
         {
             Count = count;
             Nation = new int[count];
             Corporation = new int[count];
-            IsHuman = new bool[count];
+            IsHuman = new byte[count];
         }
 
         /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>

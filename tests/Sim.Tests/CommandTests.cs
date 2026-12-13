@@ -220,4 +220,12 @@ public class CommandTests
             targets[i] = commands[i].Target0;
         return targets;
     }
+
+    [Fact]
+    public void Validate_RejectsASlotThatDoesNotExist()
+    {
+        var state = TestWorldGenerator.Generate(7, new TestWorldConfig { ProvinceCount = 10 });
+        var command = Command.DebugSetPopWealth(0, (byte)state.Slots.Count, 0, pop: 5, Fixed.FromInt(3));
+        Assert.Equal(CommandResult.UnknownSlot, CommandProcessor.Validate(state, command));
+    }
 }

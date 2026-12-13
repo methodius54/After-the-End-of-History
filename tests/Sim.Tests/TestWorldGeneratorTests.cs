@@ -232,7 +232,7 @@ public class TestWorldGeneratorTests
         {
             Assert.Equal(slot, DefaultWorld.Slots.Nation[slot]);
             Assert.Equal(-1, DefaultWorld.Slots.Corporation[slot]);
-            Assert.Equal(slot == 0, DefaultWorld.Slots.IsHuman[slot]);
+            Assert.Equal(slot == 0 ? 1 : 0, DefaultWorld.Slots.IsHuman[slot]);
         }
         Assert.All(DefaultWorld.Regions.Kind, k => Assert.Equal(Sim.Core.Stores.RegionKind.Earth, k));
     }

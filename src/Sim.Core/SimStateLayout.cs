@@ -74,6 +74,32 @@ namespace Sim.Core
                     return $"slot {slot} controls nation {state.Slots.Nation[slot]}, but there are {state.NationCount} nations.";
                 if (state.Slots.Corporation[slot] != -1)
                     return $"slot {slot} controls corporation {state.Slots.Corporation[slot]}, but corporations can't be slots yet.";
+                if (state.Slots.IsHuman[slot] > 1)
+                    return $"slot {slot} has IsHuman {state.Slots.IsHuman[slot]}, not 0 or 1.";
+            }
+
+            for (int r = 0; r < state.Regions.Count; r++)
+            {
+                if (state.Regions.Kind[r] != Stores.RegionKind.Earth)
+                    return $"region {r} has kind {(int)state.Regions.Kind[r]}, but only Earth regions exist in Phase 1.";
+            }
+
+            for (int i = 0; i < state.Pops.Count; i++)
+            {
+                int first = i - state.Pops.Occupation[i]; // the group's first pop (occupation order is checked above)
+                if (state.Pops.Culture[i] != state.Pops.Culture[first] || state.Pops.Language[i] != state.Pops.Language[first]
+                    || state.Pops.Religion[i] != state.Pops.Religion[first])
+                    return $"pop {i} has a different identity from the rest of its group.";
+                Fixed education = Fixed.Zero;
+                for (int level = 0; level < DataCounts.EducationLevels; level++)
+                {
+                    Fixed share = state.Pops.EducationShare[i * DataCounts.EducationLevels + level];
+                    if (share < Fixed.Zero || share > Fixed.One)
+                        return $"pop {i} has an education share outside 0 to 1.";
+                    education += share;
+                }
+                if (education != Fixed.One)
+                    return $"pop {i}'s education shares add up to {education}, not 1.";
             }
             return null;
         }

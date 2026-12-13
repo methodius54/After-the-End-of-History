@@ -121,7 +121,7 @@ namespace Sim.Core
             {
                 state.Slots.Nation[slot] = slot; // slot i plays major i
                 state.Slots.Corporation[slot] = -1;
-                state.Slots.IsHuman[slot] = slot == 0;
+                state.Slots.IsHuman[slot] = (byte)(slot == 0 ? 1 : 0);
             }
 
             // Pass 2: fill ranges. Provinces and pops are laid out contiguously in state order,
