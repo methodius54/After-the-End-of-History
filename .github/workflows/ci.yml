@@ -1,9 +1,12 @@
-# Runs on every push and pull request: build, all tests (including the determinism
+# Runs on every pull request and every push to main: build, all tests (including the determinism
 # guards), the budget benchmark, and a cross-process determinism check.
 name: CI
 
+# Feature branches are checked by their pull request; running on their pushes too would
+# run CI twice per change.
 on:
   push:
+    branches: [main]
   pull_request:
 
 # Explicit `bash` runs steps with `-eo pipefail`. Without it, `bench | tee` takes tee's
