@@ -4,11 +4,16 @@ A multiplayer grand strategy and economic simulation set from 2037 to 2150. A Un
 
 - Full design: `docs/design.md` (exported from the design document).
 - Research notes and sources: `docs/research.md`.
-- **Before implementing any system, read its section in `docs/design.md`.** If the design is unclear or seems to conflict with these rules, ask before guessing.
+- Phase 1 economy spec: `docs/phase1-economy-spec.md`, with trade detail in `docs/spec-009-trade.md` (both 2026-12-13). Where they differ from `docs/design.md` on Phase 1 economy rules, the spec wins; where the spec says `game/CLAUDE.md`, it means this file.
+- **Before implementing any system, read its section in `docs/design.md`** (and for Phase 1 economy systems, in the Phase 1 spec). If the design is unclear or seems to conflict with these rules, ask before guessing.
 
 ## Current phase
 
-**Phase 0: technical spike. COMPLETE (2026-12-12).** Exit test passed on the dev machine, on placeholder (SG-005) work: 10 years at max 1.8 ms per tick (4x world: 4.6 ms), 0 bytes allocated, identical hashes across runs and processes. Open stopgaps: SG-001, 002, 004, 005, 006. **Phase 1 is blocked on SPEC-001 to SPEC-009** (`docs/open-specs.md`) and needs the user's go-ahead. Phase 0 scope was:
+**Phase 0: technical spike. COMPLETE (2026-12-12).** Exit test passed on the dev machine, on placeholder (SG-005) work: 10 years at max 1.8 ms per tick (4x world: 4.6 ms), 0 bytes allocated, identical hashes across runs and processes. Open stopgaps: SG-001, 002, 004, 005, 006, 007.
+
+**Phase 1: the Earth economy. NOT STARTED.** SPEC-001 to SPEC-011 were resolved on 2026-12-13 (`docs/phase1-economy-spec.md`, `docs/spec-009-trade.md`). Phase 1 still needs the user's go-ahead, an agreed plan, and answers to SPEC-015 (sim calendar) and SPEC-016 (scope, exit test, start-state geography) in `docs/open-specs.md`.
+
+Phase 0 scope was:
 
 - The simulation core: structure-of-arrays state for provinces, states and pops.
 - A daily tick with tiered updates: daily, weekly and monthly jobs, with weekly and monthly work staggered across days by state id.
