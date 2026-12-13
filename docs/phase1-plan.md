@@ -1,6 +1,6 @@
 # Phase 1 plan: the Earth economy
 
-**Status: draft, waiting for the user's OK (2026-12-13).** No Phase 1 code is written until this plan is approved.
+**Status: approved by the user 2026-12-13; M0 started.** D1 is option B, provisional until the user settles its capacity and merge rule (see D1). Steps 0.1 to 0.4 don't depend on D1; step 0.5 waits for it.
 
 The rules come from `docs/phase1-economy-spec.md` (the spec) and `docs/spec-009-trade.md`. The milestones follow the spec's build order (section 19). Each milestone is several small PRs (one per numbered step), each with its tests, each keeping the determinism test and the budget benchmark green. Decided already: everything runs on the generated test world (SPEC-016), the sim year is 360 ticks (SPEC-015), and fields the spec defines are approved (CLAUDE.md).
 
@@ -13,6 +13,8 @@ These are layout and structure choices the spec leaves to implementation. D1 nee
 - **Option A (recommended): province pops, one per occupation, education as shares.** A pop is (province, identity group, occupation), where the identity group is culture, language and religion, as in `design.md`. Every identity group in a province has all 9 occupation pops (size can be zero), so a change of occupation moves size between existing pops. Education becomes 4 shares inside the pop rather than one value; eligibility, retraining and the quality index read the shares. Age structure uses the spec's working and retired shares instead of an age-band attribute. About 3,000 provinces × 3 identity groups × 9 occupations = 81,000 pops, close to today. *Costs:* a pop's wealth is shared across its education levels, and the spec's "median for the pop's occupation and education" comparison uses occupation only. `design.md`'s age band becomes shares.
 - **Option B: province pops, fully split, created as needed.** A pop is (province, identity group, age band, occupation, education). Each province reserves spare pop slots; a move into a new combination takes the lowest free slot, and empty pops are freed. Faithful to both documents, but it adds free-slot management, a fallback when a province runs out of slots, and more pops to hash and save.
 - **Option C: state pops in a fixed grid.** Follow the spec literally: a pop is (state, culture group, occupation, education), 29 valid combinations, about 45,000 pops. The simplest and cheapest, but pops lose their province, which `design.md` needs for migration, assimilation, cost of living and the map.
+
+**Chosen 2026-12-13: option B**, provisional. Still open: how many slots a province reserves, and what happens when they run out or pops get very small (a merge rule). Without a cap the pop count could reach 300,000–750,000 (every identity group × 3 age bands × 29 occupation-education combinations), which would make hashing and saving several times slower.
 
 Any of these reverses the Phase 0 "fixed pop count, contiguous by province" decision in part, and changes the benchmark world.
 
