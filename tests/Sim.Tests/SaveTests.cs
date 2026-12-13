@@ -145,7 +145,8 @@ public class SaveTests
     }
 
     public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot", "is human", "region kind", "identity", "education",
-        "home nation", "owner", "owner shares", "automation", "capital slot", "negative capital" };
+        "home nation", "owner", "owner shares", "automation", "capital slot", "negative capital",
+        "staff over target", "negative staff", "negative wage" };
 
     [Theory]
     [MemberData(nameof(PhaseOneLayoutBreaks))]
@@ -173,6 +174,9 @@ public class SaveTests
                 state.Establishments.Capital[farm * DataCounts.GenerationsPerLine + 2] = Fixed.One;
                 break;
             case "negative capital": state.Establishments.Capital[0] = -Fixed.One; break;
+            case "staff over target": state.Establishments.Staff[0] = state.Establishments.StaffTarget[0] + 1; break;
+            case "negative staff": state.Establishments.Staff[0] = -1; break;
+            case "negative wage": state.States.Wage[2] = -Fixed.One; break;
         }
         Assert.NotNull(SimStateLayout.FindProblem(state));
     }

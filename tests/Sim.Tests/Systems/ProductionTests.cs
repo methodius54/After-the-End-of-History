@@ -243,4 +243,23 @@ public class ProductionTests
         Production.Daily(world);
         Assert.Equal(before, world.Corporations.Cash);
     }
+
+    [Fact]
+    public void OneYear_StaysInRange()
+    {
+        var world = TestWorldGenerator.Generate(Data, 11, new TestWorldConfig { ProvinceCount = 60 });
+        for (int t = 0; t < SimCalendar.TicksPerYear; t++)
+            SimTick.Run(world);
+
+        Assert.Null(SimStateLayout.FindProblem(world)); // staff within targets, nothing negative
+        long targets = 0, staff = 0;
+        for (int k = 0; k < world.Establishments.Staff.Length; k++)
+        {
+            targets += world.Establishments.StaffTarget[k];
+            staff += world.Establishments.Staff[k];
+        }
+        Assert.True(staff * 100 / targets >= 90);
+        // A year's profit stays far inside Fixed's range (about 9 × 10^14 money units).
+        Assert.All(world.Corporations.Cash, cash => Assert.True(Fixed.Abs(cash) < Fixed.FromInt(1_000_000_000_000)));
+    }
 }

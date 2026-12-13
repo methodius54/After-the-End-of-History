@@ -107,6 +107,12 @@ namespace Sim.Core
         /// <summary>Corporations and establishments (Phase 1).</summary>
         private static string? FindEconomyProblem(SimState state)
         {
+            for (int k = 0; k < state.States.Wage.Length; k++)
+            {
+                if (state.States.Wage[k] < Fixed.Zero)
+                    return $"state {k / DataCounts.Occupations} has a negative wage.";
+            }
+
             var corporations = state.Corporations;
             for (int c = 0; c < corporations.Count; c++)
             {
@@ -129,6 +135,12 @@ namespace Sim.Core
                 }
                 if (shares != Fixed.One)
                     return $"establishment {e}'s owner shares add up to {shares}, not 1.";
+
+                for (int k = e * DataCounts.Occupations; k < (e + 1) * DataCounts.Occupations; k++)
+                {
+                    if (est.StaffTarget[k] < 0 || est.Staff[k] < 0 || est.Staff[k] > est.StaffTarget[k])
+                        return $"establishment {e} has staff {est.Staff[k]} against a target of {est.StaffTarget[k]}; staff must be 0 to the target.";
+                }
 
                 Fixed ad = est.AutomationDisplacement[e], ag = est.AutomationAugmentation[e];
                 if (ad < Fixed.Zero || ag < Fixed.Zero || ad + ag > Fixed.One)
