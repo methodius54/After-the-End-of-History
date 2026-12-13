@@ -48,6 +48,8 @@ namespace Sim.Core.Data
     {
         public const int Occupations = 9;
         public const int EducationLevels = 4;
+        /// <summary>Capital is held per generation, at most 3 per line (Phase 1 spec 5.2).</summary>
+        public const int GenerationsPerLine = 3;
         public const int Majors = 4;
     }
 }

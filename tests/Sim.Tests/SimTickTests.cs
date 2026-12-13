@@ -52,7 +52,7 @@ public class SimTickTests
     [Fact]
     public void Run_AdvancesTickByOne()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         SimTick.Run(state);
         SimTick.Run(state);
         Assert.Equal(2, state.Tick);
@@ -62,7 +62,7 @@ public class SimTickTests
     public void Run_OnlyTouchesTodaysBuckets()
     {
         // On tick 0 the weekly and monthly buckets both contain state 0 but not state 1.
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         var wealthBefore = (Fixed[])state.Pops.Wealth.Clone();
         var militancyBefore = (Fixed[])state.Pops.Militancy.Clone();
 
@@ -83,8 +83,8 @@ public class SimTickTests
     [Fact]
     public void Run_MatchesNaiveSchedule()
     {
-        var viaRun = TestWorldGenerator.Generate(2037);
-        var naive = TestWorldGenerator.Generate(2037);
+        var viaRun = TestWorldGenerator.Generate(TestData.Static, 2037);
+        var naive = TestWorldGenerator.Generate(TestData.Static, 2037);
 
         for (int day = 0; day < 60; day++)
         {
@@ -111,7 +111,7 @@ public class SimTickTests
     [Fact]
     public void Run_AllocatesNothing()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         for (int i = 0; i < 30; i++)
             SimTick.Run(state); // warm up every bucket, so JIT compilation isn't counted
 
@@ -127,8 +127,8 @@ public class SimTickTests
     public void SameSeed_GivesSameHashAfterRunning()
     {
         // A quick check; the full 10-year determinism test is Phase 0 step 7.
-        var a = TestWorldGenerator.Generate(2037);
-        var b = TestWorldGenerator.Generate(2037);
+        var a = TestWorldGenerator.Generate(TestData.Static, 2037);
+        var b = TestWorldGenerator.Generate(TestData.Static, 2037);
         for (int i = 0; i < 100; i++)
         {
             SimTick.Run(a);

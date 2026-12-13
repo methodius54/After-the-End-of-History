@@ -6,13 +6,13 @@ namespace Sim.Tests;
 public class TestWorldGeneratorTests
 {
     // Generating takes a few ms; share one default world across the read-only tests.
-    private static readonly SimState DefaultWorld = TestWorldGenerator.Generate(seed: 2037);
+    private static readonly SimState DefaultWorld = TestWorldGenerator.Generate(TestData.Static, seed: 2037);
 
     [Fact]
     public void SameSeed_GivesIdenticalState()
     {
-        var a = TestWorldGenerator.Generate(seed: 2037);
-        var b = TestWorldGenerator.Generate(seed: 2037);
+        var a = TestWorldGenerator.Generate(TestData.Static, seed: 2037);
+        var b = TestWorldGenerator.Generate(TestData.Static, seed: 2037);
 
         // The hash covers every field (StateHashTests.EveryField_AffectsTheHash checks that).
         Assert.Equal(StateHash.Compute(a), StateHash.Compute(b));
@@ -21,8 +21,8 @@ public class TestWorldGeneratorTests
     [Fact]
     public void DifferentSeeds_GiveDifferentWorlds()
     {
-        var a = TestWorldGenerator.Generate(seed: 1);
-        var b = TestWorldGenerator.Generate(seed: 2);
+        var a = TestWorldGenerator.Generate(TestData.Static, seed: 1);
+        var b = TestWorldGenerator.Generate(TestData.Static, seed: 2);
 
         Assert.NotEqual(a.Pops.Size, b.Pops.Size);
     }
@@ -54,8 +54,8 @@ public class TestWorldGeneratorTests
     public static TheoryData<string> Worlds => new() { "seed 2037", "seed 1", "seed 99", "seed 123456789", "tiny" };
 
     private static SimState Make(string name) => name == "tiny"
-        ? TestWorldGenerator.Generate(7, new TestWorldConfig { ProvinceCount = 10, MinProvincesPerState = 3, MaxProvincesPerState = 3, NationCount = 4 })
-        : TestWorldGenerator.Generate(ulong.Parse(name.Substring(5)));
+        ? TestWorldGenerator.Generate(TestData.Static, 7, new TestWorldConfig { ProvinceCount = 10, MinProvincesPerState = 3, MaxProvincesPerState = 3, NationCount = 4 })
+        : TestWorldGenerator.Generate(TestData.Static, ulong.Parse(name.Substring(5)));
 
     [Fact]
     public void TinyWorld_HasShortLastState()
@@ -118,13 +118,13 @@ public class TestWorldGeneratorTests
     [Fact]
     public void InvalidConfig_Throws()
     {
-        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(1, new TestWorldConfig { CultureCount = 40_000 }));
-        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(1, new TestWorldConfig { ReligionCount = 300 }));
-        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(1, new TestWorldConfig { MinIdentityGroups = 5, MaxIdentityGroups = 2 }));
-        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(1, new TestWorldConfig { MaxGroupSize = 500_000_000 }));
-        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(1, new TestWorldConfig { NationCount = 3 }));
-        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(1, new TestWorldConfig { MinProvincesPerState = 0 }));
-        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(1, new TestWorldConfig { NationCount = 0 }));
+        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { CultureCount = 40_000 }));
+        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { ReligionCount = 300 }));
+        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { MinIdentityGroups = 5, MaxIdentityGroups = 2 }));
+        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { MaxGroupSize = 500_000_000 }));
+        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { NationCount = 3 }));
+        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { MinProvincesPerState = 0 }));
+        Assert.Throws<ArgumentException>(() => TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { NationCount = 0 }));
     }
 
     [Fact]
@@ -240,8 +240,8 @@ public class TestWorldGeneratorTests
     [Fact]
     public void Generation_LeavesSimRandomReadyToContinue()
     {
-        var a = TestWorldGenerator.Generate(seed: 2037);
-        var b = TestWorldGenerator.Generate(seed: 2037);
+        var a = TestWorldGenerator.Generate(TestData.Static, seed: 2037);
+        var b = TestWorldGenerator.Generate(TestData.Static, seed: 2037);
 
         // The sim continues from the generator's RNG, so it must be in the same place.
         Assert.Equal(a.Random.NextUInt64(), b.Random.NextUInt64());

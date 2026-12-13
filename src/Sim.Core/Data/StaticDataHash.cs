@@ -33,7 +33,7 @@ namespace Sim.Core.Data
             h = Array(h, l.ElectricityAt0); h = Array(h, l.Path); h = Array(h, l.StaffAt0); h = Array(h, l.StaffAt100);
             h = Array(h, l.MixAt0); h = Array(h, l.MixAt100); h = Array(h, l.UpkeepProduct);
             h = Array(h, l.UpkeepAt0); h = Array(h, l.UpkeepAt100); h = Array(h, l.RobotsAt100);
-            h = Array(h, l.BaseAutomation2037);
+            h = Array(h, l.BaseAutomation2037); h = Array(h, l.CapitalClass);
             h = Array(h, l.InputStart); h = Array(h, l.InputCount);
             h = Array(h, l.GenerationStart); h = Array(h, l.GenerationCount);
             h = Array(h, l.InputProduct); h = Array(h, l.InputQty);
@@ -47,6 +47,9 @@ namespace Sim.Core.Data
 
             var n = data.Needs;
             h = Array(h, n.Product); h = Array(h, n.QtyPerPersonYear);
+
+            var c = data.CapitalClasses;
+            h = Strings(h, c.Id); h = Array(h, c.Kappa); h = Array(h, c.BuildMonths); h = Array(h, c.Wear);
             return h;
         }
 

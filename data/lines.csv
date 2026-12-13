@@ -8,72 +8,76 @@
 # STOPGAP(SG-008): software_studio, financial_services_office and telecoms_operator have no upkeep,
 # robots, base automation or (for the two offices) electricity in the spec; they borrow
 # business_services_office's values (telecoms: data_centre's). See docs/stopgaps.md.
-building,line,output,output_qty,electricity_at0,path,staff_at0,staff_at100,mix_at0,mix_at100,upkeep_product,upkeep_at0,upkeep_at100,robots_at100,learning,base_auto_us,base_auto_eu,base_auto_cn,base_auto_ru
-farm,main,grain,9132,183,physical,250000,1000,F96 S2 P2,F55 S20 T15 P10,machinery,27,329,0.91,standard,0.75,0.60,0.24,0.50
-ranch,main,livestock,652,196,physical,150000,1500,F95 S3 P2,F50 S20 T15 P15,machinery,55,219,0.61,standard,0.74,0.57,0.13,0.44
-plantation,main,cotton,1142,571,physical,200000,1000,F96 S2 P2,F55 S20 T15 P10,machinery,27,329,0.91,standard,0.79,0.64,0.26,0.53
-logging_camp,main,timber,24907,49.8,physical,60000,300,F80 L15 S5,F40 S35 T15 P10,machinery,82,411,0.61,standard,0.64,0.49,0.11,0.38
-oil_field,main,crude_oil,26093,261,physical,5000,100,L60 S30 P5 T5,L5 S45 T35 P15,machinery,219,411,0.61,standard,0.72,0.63,0.41,0.52
-gas_field,main,natural_gas,304414,609,physical,3000,80,L60 S30 P5 T5,L5 S45 T35 P15,machinery,274,438,0.61,standard,0.69,0.59,0.35,0.47
-coal_mine,main,coal,17123,342,physical,40000,150,L80 S15 P3 T2,L5 S50 T35 P10,machinery,110,384,0.91,standard,0.75,0.69,0.54,0.61
-uranium_mine,main,uranium,11416,571,physical,4000,150,L60 S30 P5 T5,L5 S45 T35 P15,machinery,164,384,0.61,standard,0.58,0.47,0.21,0.33
-metal_mine,iron_ore,iron_ore,19569,196,physical,15000,100,L60 S30 P5 T5,L5 S45 T35 P15,machinery,164,411,0.91,standard,0.78,0.71,0.54,0.62
-metal_mine,copper,copper,211,843,physical,30000,300,L60 S30 P5 T5,L5 S45 T35 P15,machinery,219,438,0.91,standard,0.65,0.57,0.39,0.48
-metal_mine,bauxite,bauxite,39139,196,physical,10000,80,L60 S30 P5 T5,L5 S45 T35 P15,machinery,137,384,0.61,standard,0.67,0.59,0.42,0.50
-rare_earth_mine,main,rare_earths,391,1174,physical,15000,200,L60 S30 P5 T5,L5 S45 T35 P15,machinery,164,411,0.61,standard,0.53,0.45,0.25,0.35
-lithium_operation,brine,lithium,137,274,physical,5000,200,L60 S30 P5 T5,L5 S45 T35 P15,machinery,219,411,0.61,standard,0.53,0.42,0.16,0.28
-lithium_operation,hard_rock,lithium,137,1096,physical,10000,300,L60 S30 P5 T5,L5 S45 T35 P15,machinery,274,493,0.91,standard,0.60,0.50,0.30,0.30
-potash_mine,main,potash,9132,274,physical,15000,100,L60 S30 P5 T5,L5 S45 T35 P15,machinery,137,384,0.61,standard,0.72,0.65,0.48,0.56
-steel_mill,blast_furnace,steel,2884,433,physical,15000,150,L55 S35 P6 T4,L5 S40 T40 P15,machinery,137,329,0.91,standard,0.61,0.55,0.44,0.38
-steel_mill,direct_reduction,steel,2884,2019,physical,15000,150,L55 S35 P6 T4,L5 S40 T40 P15,machinery,137,329,0.91,standard,0.61,0.55,0.44,0.38
-aluminium_smelter,main,aluminium,830,12038,physical,8000,150,L45 S40 P8 T7,L5 S40 T40 P15,machinery,82,219,0.61,standard,0.61,0.54,0.41,0.35
-refinery,main,refined_fuel,19569,78.3,physical,1500,20,L30 S50 P10 T10,S40 T45 P15,machinery,110,219,0.30,standard,0.71,0.64,0.52,0.47
-chemical_plant,main,chemicals,1957,1957,physical,6000,80,L35 S40 P15 T10,S35 T45 P20,machinery,110,247,0.61,standard,0.69,0.63,0.51,0.45
-plastics_plant,main,plastics,1442,1154,physical,5000,80,L50 S35 P8 T7,L5 S40 T40 P15,machinery,82,192,0.91,standard,0.51,0.44,0.32,0.26
-fertiliser_plant,main,fertiliser,4981,747,physical,4000,60,L50 S35 P8 T7,L5 S40 T40 P15,machinery,110,247,0.61,standard,0.62,0.55,0.43,0.37
-cement_works,main,cement,17123,1884,physical,6000,60,L50 S35 P8 T7,L5 S40 T40 P15,machinery,137,274,0.61,standard,0.41,0.35,0.24,0.18
-sawmill,main,lumber,4981,399,physical,12000,100,L70 S25 P5,L10 S45 T30 P15,machinery,82,219,0.91,standard,0.37,0.31,0.21,0.15
-textile_mill,main,textiles,274,1644,physical,100000,500,L70 S20 V2 P5 T3,L10 S40 T35 P15,machinery,82,219,1.22,standard,0.66,0.62,0.49,0.43
-glassworks,main,glass,2740,685,physical,8000,80,L50 S35 P8 T7,L5 S40 T40 P15,machinery,110,247,0.91,standard,0.36,0.30,0.19,0.14
-battery_plant,main,batteries,30.4,1218,physical,20000,150,L50 S30 P10 T10,L5 S35 T45 P15,machinery,110,274,1.52,fast,0.47,0.41,0.50,0.22
-magnet_refinery,main,magnets,34.2,856,physical,6000,150,L40 S35 P10 T15,S35 T45 P20,machinery,137,329,0.91,standard,0.38,0.30,0.16,0.09
-nuclear_fuel_plant,main,nuclear_fuel,685,240,physical,3000,100,L5 S40 P20 T35,S25 T55 P20,machinery,219,411,0.61,standard,0.32,0.24,0.09,0.35
-commodity_fab,main,commodity_chips,685,548,cognitive,8000,200,L10 S35 P20 T35,S15 T60 P25,chip_tools,411,822,0.61,standard,0.45,0.38,0.27,0.13
-advanced_fab,main,advanced_chips,68.5,274,cognitive,3000,150,L5 S30 P20 T45,S10 T65 P25,chip_tools,685,1096,0.61,standard,0.40,0.31,0.17,0.00
-chip_tool_works,main,chip_tools,2740,822,physical,6000,300,L5 S35 P25 T35,S20 T55 P25,machinery,110,274,0.91,standard,0.49,0.39,0.25,0.08
-electronics_plant,components,components,2740,822,physical,40000,300,L60 S25 P8 T7,L5 S30 T45 P20,machinery,110,274,1.83,standard,0.57,0.51,0.42,0.32
-electronics_plant,consumer_electronics,consumer_electronics,7828,78.3,physical,30000,200,L60 S25 P8 T7,L5 S30 T45 P20,machinery,110,274,1.83,standard,0.50,0.44,0.45,0.26
-machinery_works,main,machinery,2740,548,physical,25000,300,L25 S55 P12 T8,L2 S35 T43 P20,machinery,82,219,1.22,standard,0.44,0.38,0.29,0.17
-robotics_plant,main,robots,30.4,152,physical,10000,200,L15 S45 P20 T20,S25 T50 P25,machinery,82,219,1.52,standard,0.44,0.36,0.26,0.13
-vehicle_plant,cars,cars,68.5,171,physical,25000,300,L45 S40 P10 T5,L5 S35 T40 P20,machinery,110,274,1.83,standard,0.48,0.41,0.32,0.21
-vehicle_plant,vehicles,vehicles,18.3,110,physical,25000,300,L45 S40 P10 T5,L5 S35 T40 P20,machinery,110,274,1.83,standard,0.44,0.38,0.29,0.17
-aerospace_shipyard,aircraft,aircraft,0.0391,11.7,physical,15000,600,L15 S50 P20 T15,S35 T40 P25,machinery,82,219,0.91,standard,0.56,0.47,0.34,0.18
-aerospace_shipyard,ships,ships,1.1,164,physical,25000,400,L50 S40 P6 T4,L5 S45 T35 P15,machinery,82,219,0.91,standard,0.30,0.37,0.45,0.15
-food_processor,staples,staple_food,3044,304,physical,30000,200,L70 S20 V3 P5 T2,L10 S40 T30 P20,machinery,82,219,1.22,standard,0.60,0.55,0.42,0.36
-food_processor,processed,processed_food,498,299,physical,30000,200,L70 S20 V3 P5 T2,L10 S40 T30 P20,machinery,82,219,1.22,standard,0.46,0.42,0.28,0.22
-garment_factory,main,clothing,249,125,physical,150000,1000,L85 S10 P3 T2,L20 S40 T25 P15,machinery,55,164,1.52,standard,0.46,0.42,0.28,0.22
-household_goods_factory,main,household_goods,548,548,physical,50000,400,L65 S25 P6 T4,L10 S40 T30 P20,machinery,82,219,1.52,standard,0.50,0.45,0.31,0.25
-pharma_plant,main,pharmaceuticals,2740,411,cognitive,12000,300,L25 S30 P30 T15,L2 S20 T48 P30,machinery,110,274,0.30,standard,0.51,0.44,0.33,0.19
-arms_plant,munitions,munitions,27.4,219,physical,20000,300,L60 S30 P6 T4,L5 S45 T30 P20,machinery,82,219,1.22,standard,0.38,0.30,0.19,0.25
-arms_plant,missiles,missiles,1.37,27.4,physical,10000,300,L20 S40 P20 T20,S30 T45 P25,machinery,82,219,1.22,standard,0.40,0.29,0.17,0.10
-armour_works,main,armoured_vehicles,0.274,16.4,physical,15000,400,L35 S45 P12 T8,L5 S40 T35 P20,machinery,82,219,1.22,standard,0.44,0.35,0.22,0.15
-military_yard,aircraft_drones,military_aircraft,0.0228,18.3,physical,25000,1000,L10 S45 P25 T20,S30 T45 P25,machinery,82,219,0.91,standard,0.72,0.60,0.47,0.39
-military_yard,naval_vessels,naval_vessels,0.0091,18.3,physical,25000,600,L45 S40 P10 T5,L5 S45 T30 P20,machinery,82,219,0.91,standard,0.43,0.34,0.22,0.15
-power_plant,coal,electricity,27397,1918,physical,3000,100,L30 S50 T10 P10,S35 T50 P15,machinery,164,329,0.30,standard,0.47,0.39,0.24,0.16
-power_plant,gas,electricity,27397,548,physical,1500,50,L30 S50 T10 P10,S35 T50 P15,machinery,137,274,0.30,standard,0.59,0.51,0.36,0.28
-power_plant,nuclear,electricity,27397,1370,physical,3000,200,L30 S50 T10 P10,S35 T50 P15,machinery,685,959,0.30,standard,0.37,0.26,0.30,0.30
-power_plant,hydro,electricity,27397,274,physical,800,30,L30 S50 T10 P10,S35 T50 P15,machinery,685,822,0.30,standard,0.51,0.42,0.27,0.19
-power_plant,wind,electricity,27397,274,physical,1500,50,L30 S50 T10 P10,S35 T50 P15,machinery,55,137,0.30,standard,0.47,0.39,0.24,0.16
-power_plant,solar,electricity,27397,274,physical,1500,30,L30 S50 T10 P10,S35 T50 P15,machinery,55,137,0.30,standard,0.46,0.38,0.25,0.19
-data_centre,main,compute,1370,1644,physical,1000,30,S50 T40 P10,S30 T55 P15,machinery,55,137,0.61,standard,0.54,0.46,0.34,0.20
-telecoms_operator,main,telecoms,2740,274,physical,8000,200,S50 T30 P10 V10,S30 T50 P20,machinery,55,137,0.61,standard,0.54,0.46,0.34,0.20
-retail_hub,main,retail_logistics,2740,411,cognitive,30000,500,V75 L20 P3 S2,V30 S20 T25 P25,machinery,82,164,0.91,standard,0.39,0.32,0.10,0.10
-business_services_office,main,business_services,2740,137,cognitive,25000,300,P60 V30 S5 T5,P40 T40 V10 S10,machinery,27,82,0,standard,0.36,0.30,0.09,0.09
-financial_services_office,main,finance,2740,137,cognitive,20000,400,P55 V35 T10,P40 T45 V15,machinery,27,82,0,standard,0.36,0.30,0.09,0.09
-software_studio,main,software_digital,2740,137,cognitive,15000,300,P30 T60 V10,P25 T70 V5,machinery,27,82,0,standard,0.36,0.30,0.09,0.09
-hospital,main,healthcare,2740,219,cognitive,20000,1500,V55 P40 T5,V40 P35 T25,machinery,82,192,0.30,standard,0.43,0.32,0.00,0.00
-school,main,education,2740,137,cognitive,25000,2000,P80 V20,P60 T15 V25,machinery,27,82,0,standard,0.50,0.39,0.03,0.03
-hospitality_venue,main,leisure,2740,274,physical,40000,1500,V90 P5 S5,V60 T15 P15 S10,machinery,55,137,0.91,standard,0.45,0.37,0.09,0.09
-government_office,main,administration,2740,137,cognitive,30000,1000,O80 V15 P5,O55 T20 P15 V10,machinery,27,82,0,standard,0.39,0.30,0.03,0.03
-residential_housing,main,housing,2740,137,physical,5000,200,S50 L30 V15 P5,S40 T20 V20 P20,machinery,55,137,0.30,standard,0.61,0.52,0.24,0.24
-construction_company,main,construction,2740,27.4,physical,40000,500,L60 S35 P3 T2,L10 S50 T25 P15,machinery,110,274,0.91,standard,0.47,0.41,0.20,0.20
+# capital_class: row of capital_classes.csv. Spec 10.1 names classes, not buildings; judgement calls:
+# heavy processing = metals, refining, chemicals, plastics, fertiliser, cement, glass, magnets, nuclear
+# fuel; light = sawmill, textiles, food, garments, household goods, pharma; battery plants are advanced
+# manufacturing; the telecoms operator uses the data centre class (as with SG-008). Power: per line.
+building,line,output,output_qty,electricity_at0,path,staff_at0,staff_at100,mix_at0,mix_at100,upkeep_product,upkeep_at0,upkeep_at100,robots_at100,learning,base_auto_us,base_auto_eu,base_auto_cn,base_auto_ru,capital_class
+farm,main,grain,9132,183,physical,250000,1000,F96 S2 P2,F55 S20 T15 P10,machinery,27,329,0.91,standard,0.75,0.60,0.24,0.50,farm
+ranch,main,livestock,652,196,physical,150000,1500,F95 S3 P2,F50 S20 T15 P15,machinery,55,219,0.61,standard,0.74,0.57,0.13,0.44,farm
+plantation,main,cotton,1142,571,physical,200000,1000,F96 S2 P2,F55 S20 T15 P10,machinery,27,329,0.91,standard,0.79,0.64,0.26,0.53,farm
+logging_camp,main,timber,24907,49.8,physical,60000,300,F80 L15 S5,F40 S35 T15 P10,machinery,82,411,0.61,standard,0.64,0.49,0.11,0.38,farm
+oil_field,main,crude_oil,26093,261,physical,5000,100,L60 S30 P5 T5,L5 S45 T35 P15,machinery,219,411,0.61,standard,0.72,0.63,0.41,0.52,mine
+gas_field,main,natural_gas,304414,609,physical,3000,80,L60 S30 P5 T5,L5 S45 T35 P15,machinery,274,438,0.61,standard,0.69,0.59,0.35,0.47,mine
+coal_mine,main,coal,17123,342,physical,40000,150,L80 S15 P3 T2,L5 S50 T35 P10,machinery,110,384,0.91,standard,0.75,0.69,0.54,0.61,mine
+uranium_mine,main,uranium,11416,571,physical,4000,150,L60 S30 P5 T5,L5 S45 T35 P15,machinery,164,384,0.61,standard,0.58,0.47,0.21,0.33,mine
+metal_mine,iron_ore,iron_ore,19569,196,physical,15000,100,L60 S30 P5 T5,L5 S45 T35 P15,machinery,164,411,0.91,standard,0.78,0.71,0.54,0.62,mine
+metal_mine,copper,copper,211,843,physical,30000,300,L60 S30 P5 T5,L5 S45 T35 P15,machinery,219,438,0.91,standard,0.65,0.57,0.39,0.48,mine
+metal_mine,bauxite,bauxite,39139,196,physical,10000,80,L60 S30 P5 T5,L5 S45 T35 P15,machinery,137,384,0.61,standard,0.67,0.59,0.42,0.50,mine
+rare_earth_mine,main,rare_earths,391,1174,physical,15000,200,L60 S30 P5 T5,L5 S45 T35 P15,machinery,164,411,0.61,standard,0.53,0.45,0.25,0.35,mine
+lithium_operation,brine,lithium,137,274,physical,5000,200,L60 S30 P5 T5,L5 S45 T35 P15,machinery,219,411,0.61,standard,0.53,0.42,0.16,0.28,mine
+lithium_operation,hard_rock,lithium,137,1096,physical,10000,300,L60 S30 P5 T5,L5 S45 T35 P15,machinery,274,493,0.91,standard,0.60,0.50,0.30,0.30,mine
+potash_mine,main,potash,9132,274,physical,15000,100,L60 S30 P5 T5,L5 S45 T35 P15,machinery,137,384,0.61,standard,0.72,0.65,0.48,0.56,mine
+steel_mill,blast_furnace,steel,2884,433,physical,15000,150,L55 S35 P6 T4,L5 S40 T40 P15,machinery,137,329,0.91,standard,0.61,0.55,0.44,0.38,heavy_processing
+steel_mill,direct_reduction,steel,2884,2019,physical,15000,150,L55 S35 P6 T4,L5 S40 T40 P15,machinery,137,329,0.91,standard,0.61,0.55,0.44,0.38,heavy_processing
+aluminium_smelter,main,aluminium,830,12038,physical,8000,150,L45 S40 P8 T7,L5 S40 T40 P15,machinery,82,219,0.61,standard,0.61,0.54,0.41,0.35,heavy_processing
+refinery,main,refined_fuel,19569,78.3,physical,1500,20,L30 S50 P10 T10,S40 T45 P15,machinery,110,219,0.30,standard,0.71,0.64,0.52,0.47,heavy_processing
+chemical_plant,main,chemicals,1957,1957,physical,6000,80,L35 S40 P15 T10,S35 T45 P20,machinery,110,247,0.61,standard,0.69,0.63,0.51,0.45,heavy_processing
+plastics_plant,main,plastics,1442,1154,physical,5000,80,L50 S35 P8 T7,L5 S40 T40 P15,machinery,82,192,0.91,standard,0.51,0.44,0.32,0.26,heavy_processing
+fertiliser_plant,main,fertiliser,4981,747,physical,4000,60,L50 S35 P8 T7,L5 S40 T40 P15,machinery,110,247,0.61,standard,0.62,0.55,0.43,0.37,heavy_processing
+cement_works,main,cement,17123,1884,physical,6000,60,L50 S35 P8 T7,L5 S40 T40 P15,machinery,137,274,0.61,standard,0.41,0.35,0.24,0.18,heavy_processing
+sawmill,main,lumber,4981,399,physical,12000,100,L70 S25 P5,L10 S45 T30 P15,machinery,82,219,0.91,standard,0.37,0.31,0.21,0.15,light_processing
+textile_mill,main,textiles,274,1644,physical,100000,500,L70 S20 V2 P5 T3,L10 S40 T35 P15,machinery,82,219,1.22,standard,0.66,0.62,0.49,0.43,light_processing
+glassworks,main,glass,2740,685,physical,8000,80,L50 S35 P8 T7,L5 S40 T40 P15,machinery,110,247,0.91,standard,0.36,0.30,0.19,0.14,heavy_processing
+battery_plant,main,batteries,30.4,1218,physical,20000,150,L50 S30 P10 T10,L5 S35 T45 P15,machinery,110,274,1.52,fast,0.47,0.41,0.50,0.22,advanced_manufacturing
+magnet_refinery,main,magnets,34.2,856,physical,6000,150,L40 S35 P10 T15,S35 T45 P20,machinery,137,329,0.91,standard,0.38,0.30,0.16,0.09,heavy_processing
+nuclear_fuel_plant,main,nuclear_fuel,685,240,physical,3000,100,L5 S40 P20 T35,S25 T55 P20,machinery,219,411,0.61,standard,0.32,0.24,0.09,0.35,heavy_processing
+commodity_fab,main,commodity_chips,685,548,cognitive,8000,200,L10 S35 P20 T35,S15 T60 P25,chip_tools,411,822,0.61,standard,0.45,0.38,0.27,0.13,commodity_fab
+advanced_fab,main,advanced_chips,68.5,274,cognitive,3000,150,L5 S30 P20 T45,S10 T65 P25,chip_tools,685,1096,0.61,standard,0.40,0.31,0.17,0.00,advanced_fab
+chip_tool_works,main,chip_tools,2740,822,physical,6000,300,L5 S35 P25 T35,S20 T55 P25,machinery,110,274,0.91,standard,0.49,0.39,0.25,0.08,advanced_manufacturing
+electronics_plant,components,components,2740,822,physical,40000,300,L60 S25 P8 T7,L5 S30 T45 P20,machinery,110,274,1.83,standard,0.57,0.51,0.42,0.32,advanced_manufacturing
+electronics_plant,consumer_electronics,consumer_electronics,7828,78.3,physical,30000,200,L60 S25 P8 T7,L5 S30 T45 P20,machinery,110,274,1.83,standard,0.50,0.44,0.45,0.26,advanced_manufacturing
+machinery_works,main,machinery,2740,548,physical,25000,300,L25 S55 P12 T8,L2 S35 T43 P20,machinery,82,219,1.22,standard,0.44,0.38,0.29,0.17,advanced_manufacturing
+robotics_plant,main,robots,30.4,152,physical,10000,200,L15 S45 P20 T20,S25 T50 P25,machinery,82,219,1.52,standard,0.44,0.36,0.26,0.13,advanced_manufacturing
+vehicle_plant,cars,cars,68.5,171,physical,25000,300,L45 S40 P10 T5,L5 S35 T40 P20,machinery,110,274,1.83,standard,0.48,0.41,0.32,0.21,advanced_manufacturing
+vehicle_plant,vehicles,vehicles,18.3,110,physical,25000,300,L45 S40 P10 T5,L5 S35 T40 P20,machinery,110,274,1.83,standard,0.44,0.38,0.29,0.17,advanced_manufacturing
+aerospace_shipyard,aircraft,aircraft,0.0391,11.7,physical,15000,600,L15 S50 P20 T15,S35 T40 P25,machinery,82,219,0.91,standard,0.56,0.47,0.34,0.18,advanced_manufacturing
+aerospace_shipyard,ships,ships,1.1,164,physical,25000,400,L50 S40 P6 T4,L5 S45 T35 P15,machinery,82,219,0.91,standard,0.30,0.37,0.45,0.15,advanced_manufacturing
+food_processor,staples,staple_food,3044,304,physical,30000,200,L70 S20 V3 P5 T2,L10 S40 T30 P20,machinery,82,219,1.22,standard,0.60,0.55,0.42,0.36,light_processing
+food_processor,processed,processed_food,498,299,physical,30000,200,L70 S20 V3 P5 T2,L10 S40 T30 P20,machinery,82,219,1.22,standard,0.46,0.42,0.28,0.22,light_processing
+garment_factory,main,clothing,249,125,physical,150000,1000,L85 S10 P3 T2,L20 S40 T25 P15,machinery,55,164,1.52,standard,0.46,0.42,0.28,0.22,light_processing
+household_goods_factory,main,household_goods,548,548,physical,50000,400,L65 S25 P6 T4,L10 S40 T30 P20,machinery,82,219,1.52,standard,0.50,0.45,0.31,0.25,light_processing
+pharma_plant,main,pharmaceuticals,2740,411,cognitive,12000,300,L25 S30 P30 T15,L2 S20 T48 P30,machinery,110,274,0.30,standard,0.51,0.44,0.33,0.19,light_processing
+arms_plant,munitions,munitions,27.4,219,physical,20000,300,L60 S30 P6 T4,L5 S45 T30 P20,machinery,82,219,1.22,standard,0.38,0.30,0.19,0.25,advanced_manufacturing
+arms_plant,missiles,missiles,1.37,27.4,physical,10000,300,L20 S40 P20 T20,S30 T45 P25,machinery,82,219,1.22,standard,0.40,0.29,0.17,0.10,advanced_manufacturing
+armour_works,main,armoured_vehicles,0.274,16.4,physical,15000,400,L35 S45 P12 T8,L5 S40 T35 P20,machinery,82,219,1.22,standard,0.44,0.35,0.22,0.15,advanced_manufacturing
+military_yard,aircraft_drones,military_aircraft,0.0228,18.3,physical,25000,1000,L10 S45 P25 T20,S30 T45 P25,machinery,82,219,0.91,standard,0.72,0.60,0.47,0.39,advanced_manufacturing
+military_yard,naval_vessels,naval_vessels,0.0091,18.3,physical,25000,600,L45 S40 P10 T5,L5 S45 T30 P20,machinery,82,219,0.91,standard,0.43,0.34,0.22,0.15,advanced_manufacturing
+power_plant,coal,electricity,27397,1918,physical,3000,100,L30 S50 T10 P10,S35 T50 P15,machinery,164,329,0.30,standard,0.47,0.39,0.24,0.16,power_coal
+power_plant,gas,electricity,27397,548,physical,1500,50,L30 S50 T10 P10,S35 T50 P15,machinery,137,274,0.30,standard,0.59,0.51,0.36,0.28,power_gas
+power_plant,nuclear,electricity,27397,1370,physical,3000,200,L30 S50 T10 P10,S35 T50 P15,machinery,685,959,0.30,standard,0.37,0.26,0.30,0.30,power_nuclear
+power_plant,hydro,electricity,27397,274,physical,800,30,L30 S50 T10 P10,S35 T50 P15,machinery,685,822,0.30,standard,0.51,0.42,0.27,0.19,power_hydro
+power_plant,wind,electricity,27397,274,physical,1500,50,L30 S50 T10 P10,S35 T50 P15,machinery,55,137,0.30,standard,0.47,0.39,0.24,0.16,power_wind
+power_plant,solar,electricity,27397,274,physical,1500,30,L30 S50 T10 P10,S35 T50 P15,machinery,55,137,0.30,standard,0.46,0.38,0.25,0.19,power_solar
+data_centre,main,compute,1370,1644,physical,1000,30,S50 T40 P10,S30 T55 P15,machinery,55,137,0.61,standard,0.54,0.46,0.34,0.20,data_centre
+telecoms_operator,main,telecoms,2740,274,physical,8000,200,S50 T30 P10 V10,S30 T50 P20,machinery,55,137,0.61,standard,0.54,0.46,0.34,0.20,data_centre
+retail_hub,main,retail_logistics,2740,411,cognitive,30000,500,V75 L20 P3 S2,V30 S20 T25 P25,machinery,82,164,0.91,standard,0.39,0.32,0.10,0.10,services
+business_services_office,main,business_services,2740,137,cognitive,25000,300,P60 V30 S5 T5,P40 T40 V10 S10,machinery,27,82,0,standard,0.36,0.30,0.09,0.09,services
+financial_services_office,main,finance,2740,137,cognitive,20000,400,P55 V35 T10,P40 T45 V15,machinery,27,82,0,standard,0.36,0.30,0.09,0.09,services
+software_studio,main,software_digital,2740,137,cognitive,15000,300,P30 T60 V10,P25 T70 V5,machinery,27,82,0,standard,0.36,0.30,0.09,0.09,services
+hospital,main,healthcare,2740,219,cognitive,20000,1500,V55 P40 T5,V40 P35 T25,machinery,82,192,0.30,standard,0.43,0.32,0.00,0.00,services
+school,main,education,2740,137,cognitive,25000,2000,P80 V20,P60 T15 V25,machinery,27,82,0,standard,0.50,0.39,0.03,0.03,services
+hospitality_venue,main,leisure,2740,274,physical,40000,1500,V90 P5 S5,V60 T15 P15 S10,machinery,55,137,0.91,standard,0.45,0.37,0.09,0.09,services
+government_office,main,administration,2740,137,cognitive,30000,1000,O80 V15 P5,O55 T20 P15 V10,machinery,27,82,0,standard,0.39,0.30,0.03,0.03,services
+residential_housing,main,housing,2740,137,physical,5000,200,S50 L30 V15 P5,S40 T20 V20 P20,machinery,55,137,0.30,standard,0.61,0.52,0.24,0.24,residential_housing
+construction_company,main,construction,2740,27.4,physical,40000,500,L60 S35 P3 T2,L10 S50 T25 P15,machinery,110,274,0.91,standard,0.47,0.41,0.20,0.20,construction

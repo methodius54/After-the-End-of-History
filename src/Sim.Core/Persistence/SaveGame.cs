@@ -1,4 +1,5 @@
 using System;
+using Sim.Core.Data;
 using System.IO;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
@@ -12,7 +13,8 @@ namespace Sim.Core.Persistence
     /// <remarks>
     /// <para>
     /// <b>Format</b> (all little-endian): the magic bytes "AEHS", the format version as two
-    /// uint16 (major, minor), the six entity counts as int32 (so the reader can allocate the
+    /// uint16 (major, minor), the <see cref="StaticDataHash"/> of the game data as uint64 (a save
+    /// loads only with the same data), the seven entity counts as int32 (so the reader can allocate the
     /// state), then every field in <see cref="SimStateFields.Visit"/> order: counts and the tick
     /// as int32, the RNG as 4 uint64, and each array as an int32 length followed by its raw
     /// element bytes.
@@ -30,7 +32,7 @@ namespace Sim.Core.Persistence
     /// </remarks>
     public static class SaveGame
     {
-        public const ushort MajorVersion = 2;
+        public const ushort MajorVersion = 3;
         public const ushort MinorVersion = 0;
 
         /// <summary>Largest entity count a save may declare: guards against a corrupt file asking for gigabytes.</summary>
@@ -47,11 +49,11 @@ namespace Sim.Core.Persistence
             Write(state, gzip);
         }
 
-        public static SimState ReadFile(string path)
+        public static SimState ReadFile(StaticData data, string path)
         {
             using var file = File.OpenRead(path);
             using var gzip = new GZipStream(file, CompressionMode.Decompress);
-            return Read(gzip);
+            return Read(data, gzip);
         }
 
         // ---- Streams (uncompressed; wrap in GZipStream if wanted) ----
@@ -62,6 +64,7 @@ namespace Sim.Core.Persistence
             stream.Write(Magic);
             BinaryIO.WriteUInt16(stream, MajorVersion);
             BinaryIO.WriteUInt16(stream, MinorVersion);
+            BinaryIO.WriteUInt64(stream, StaticDataHash.Compute(state.Data));
             var counts = state.Counts;
             BinaryIO.WriteInt32(stream, counts.Nations);
             BinaryIO.WriteInt32(stream, counts.Regions);
@@ -69,12 +72,14 @@ namespace Sim.Core.Persistence
             BinaryIO.WriteInt32(stream, counts.Provinces);
             BinaryIO.WriteInt32(stream, counts.Pops);
             BinaryIO.WriteInt32(stream, counts.Slots);
+            BinaryIO.WriteInt32(stream, counts.Corporations);
 
             var visitor = new WriteVisitor(stream);
             SimStateFields.Visit(state, ref visitor);
         }
 
-        public static SimState Read(Stream stream)
+        /// <param name="data">The game data. Must be the data the save was made with.</param>
+        public static SimState Read(StaticData data, Stream stream)
         {
             RequireLittleEndian();
             BinaryIO.ExpectMagic(stream, Magic, "save");
@@ -82,16 +87,23 @@ namespace Sim.Core.Persistence
             ushort minor = BinaryIO.ReadUInt16(stream);
             BinaryIO.CheckVersion(major, minor, MajorVersion, MinorVersion, "save");
 
+            ulong dataHash = BinaryIO.ReadUInt64(stream);
+            ulong expected = StaticDataHash.Compute(data);
+            if (dataHash != expected)
+                throw new InvalidDataException(
+                    $"The save was made with different game data (data hash 0x{dataHash:X16}, these files give 0x{expected:X16}).");
+
             var counts = new SimStateCounts(
                 nations: ReadCount(stream, "nation"),
                 regions: ReadCount(stream, "region"),
                 states: ReadCount(stream, "state"),
                 provinces: ReadCount(stream, "province"),
                 pops: ReadCount(stream, "pop"),
-                slots: ReadCount(stream, "slot"));
+                slots: ReadCount(stream, "slot"),
+                corporations: ReadCount(stream, "corporation"));
 
             // The RNG gets a placeholder seed here; the visitor restores the saved state into it.
-            var state = new SimState(counts, SimRandom.FromSeed(0));
+            var state = new SimState(data, counts, SimRandom.FromSeed(0));
             var visitor = new ReadVisitor(stream);
             SimStateFields.Visit(state, ref visitor);
 

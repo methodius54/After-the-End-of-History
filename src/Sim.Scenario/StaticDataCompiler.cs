@@ -26,14 +26,15 @@ namespace Sim.Scenario
             var inputTable = CsvTable.Read(directory, "line_inputs.csv");
             var generationTable = CsvTable.Read(directory, "generations.csv");
             var learning = ReadLearningGroups(CsvTable.Read(directory, "learning_groups.csv"));
+            var capitalClasses = ReadCapitalClasses(CsvTable.Read(directory, "capital_classes.csv"), out var capitalClassIds);
 
             var buildings = ReadBuildings(buildingTable, out var buildingIds);
             var lineRows = GroupLinesByBuilding(lineTable, buildings, buildingIds);
-            var lines = ReadLines(lineRows, inputTable, products, productIds, buildings, learning, out var lineIds, out var lineLearning);
+            var lines = ReadLines(lineRows, inputTable, products, productIds, buildings, learning, capitalClassIds, out var lineIds, out var lineLearning);
             var generations = ReadGenerations(generationTable, lines, lineIds, lineLearning, buildings, buildingIds, productIds, learning);
             var needs = ReadNeeds(CsvTable.Read(directory, "needs.csv"), productIds);
 
-            return new StaticData(products, buildings, lines, generations, needs);
+            return new StaticData(products, buildings, lines, generations, needs, capitalClasses);
         }
 
         // ---- Products ----
@@ -150,7 +151,7 @@ namespace Sim.Scenario
 
         private static LineTable ReadLines(List<CsvRow> rows, CsvTable inputCsv, ProductTable products,
             Dictionary<string, int> productIds, BuildingTable buildings, Dictionary<string, (Fixed Rate, Fixed Floor)> learning,
-            out Dictionary<string, int> lineIds, out string[] lineLearning)
+            Dictionary<string, int> capitalClassIds, out Dictionary<string, int> lineIds, out string[] lineLearning)
         {
             // Inputs grouped by line id, keeping file order.
             var inputsByLine = new Dictionary<string, List<CsvRow>>(StringComparer.Ordinal);
@@ -198,6 +199,9 @@ namespace Sim.Scenario
                 table.BaseAutomation2037[i * DataCounts.Majors + (int)Major.Europe] = Share(row, "base_auto_eu");
                 table.BaseAutomation2037[i * DataCounts.Majors + (int)Major.China] = Share(row, "base_auto_cn");
                 table.BaseAutomation2037[i * DataCounts.Majors + (int)Major.Russia] = Share(row, "base_auto_ru");
+                string capitalClass = row.RequiredText("capital_class");
+                if (!capitalClassIds.TryGetValue(capitalClass, out table.CapitalClass[i]))
+                    throw row.Error($"unknown capital class '{capitalClass}'");
                 LearningGroup(row, "learning", learning); // checked here; used by the implicit generation
                 lineLearning[i] = row.Text("learning");
 
@@ -356,6 +360,9 @@ namespace Sim.Scenario
                         throw new ScenarioDataException(csv.FileName, $"line '{lines.Id[l]}' has {bases} base generations, not 1");
                 }
                 lines.GenerationCount[l] = next - lines.GenerationStart[l];
+                if (lines.GenerationCount[l] > DataCounts.GenerationsPerLine)
+                    throw new ScenarioDataException(csv.FileName,
+                        $"line '{lines.Id[l]}' has {lines.GenerationCount[l]} generations; establishments hold at most {DataCounts.GenerationsPerLine}");
             }
             return table;
         }
@@ -429,6 +436,27 @@ namespace Sim.Scenario
             if (!learning.TryGetValue(id, out var group))
                 throw row.Error($"unknown learning group '{id}'");
             return group;
+        }
+
+        private static CapitalClassTable ReadCapitalClasses(CsvTable csv, out Dictionary<string, int> ids)
+        {
+            var table = new CapitalClassTable(csv.Rows.Count);
+            ids = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < csv.Rows.Count; i++)
+            {
+                var row = csv.Rows[i];
+                string id = row.RequiredText("id");
+                if (ids.ContainsKey(id))
+                    throw row.Error($"capital class '{id}' is listed twice");
+                ids.Add(id, i);
+                table.Id[i] = id;
+                table.Kappa[i] = Positive(row, "kappa");
+                table.BuildMonths[i] = row.Int("build_months");
+                if (table.BuildMonths[i] <= 0)
+                    throw row.Error("'build_months' must be positive");
+                table.Wear[i] = Share(row, "wear");
+            }
+            return table;
         }
 
         private static NeedsTable ReadNeeds(CsvTable csv, Dictionary<string, int> productIds)

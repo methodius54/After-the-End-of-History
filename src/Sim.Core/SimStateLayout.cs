@@ -101,6 +101,52 @@ namespace Sim.Core
                 if (education != Fixed.One)
                     return $"pop {i}'s education shares add up to {education}, not 1.";
             }
+            return FindEconomyProblem(state);
+        }
+
+        /// <summary>Corporations and establishments (Phase 1).</summary>
+        private static string? FindEconomyProblem(SimState state)
+        {
+            var corporations = state.Corporations;
+            for (int c = 0; c < corporations.Count; c++)
+            {
+                if ((uint)corporations.HomeNation[c] >= (uint)state.NationCount)
+                    return $"corporation {c} has home nation {corporations.HomeNation[c]}, but there are {state.NationCount} nations.";
+            }
+
+            var est = state.Establishments;
+            var data = state.Data;
+            for (int e = 0; e < est.Count; e++)
+            {
+                Fixed shares = Fixed.Zero;
+                for (int k = 0; k < Stores.EstablishmentStore.MaxOwners; k++)
+                {
+                    int owner = est.Owner[e * Stores.EstablishmentStore.MaxOwners + k];
+                    Fixed share = est.OwnerShare[e * Stores.EstablishmentStore.MaxOwners + k];
+                    if (owner == -1 ? share != Fixed.Zero : (uint)owner >= (uint)corporations.Count || share <= Fixed.Zero)
+                        return $"establishment {e} has owner {owner} with share {share}.";
+                    shares += share;
+                }
+                if (shares != Fixed.One)
+                    return $"establishment {e}'s owner shares add up to {shares}, not 1.";
+
+                Fixed ad = est.AutomationDisplacement[e], ag = est.AutomationAugmentation[e];
+                if (ad < Fixed.Zero || ag < Fixed.Zero || ad + ag > Fixed.One)
+                    return $"establishment {e} has automation a_d {ad} and a_g {ag}; each must be at least 0 and their sum at most 1.";
+            }
+
+            for (int row = 0; row < est.LineRowCount; row++)
+            {
+                int line = row % data.Lines.Count;
+                for (int g = 0; g < DataCounts.GenerationsPerLine; g++)
+                {
+                    Fixed capital = est.Capital[row * DataCounts.GenerationsPerLine + g];
+                    if (capital < Fixed.Zero)
+                        return $"line row {row} has negative capital.";
+                    if (capital != Fixed.Zero && g >= data.Lines.GenerationCount[line])
+                        return $"line row {row} has capital in generation slot {g}, but line {data.Lines.Id[line]} has {data.Lines.GenerationCount[line]} generations.";
+                }
+            }
             return null;
         }
     }

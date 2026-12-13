@@ -5,7 +5,7 @@ description: Use when adding, removing or rewiring a simulation system or tick j
 
 # Add a simulation system
 
-A system is one static class in its own file under `src/Sim.Core/Systems/`, e.g. `Systems/Migration.cs`. It owns no state: everything persistent lives in a store under `src/Sim.Core/Stores/`, held by `SimState`. `SimTick.Run` (`src/Sim.Core/SimTick.cs`) is the only place systems are called. The architecture rules and the tick order are in `CLAUDE.md`; `dotnet test` enforces the determinism rules (banned-API analyzer plus the IL scan in `DeterminismGuardTests`).
+A system is one static class in its own file under `src/Sim.Core/Systems/`, e.g. `Systems/Migration.cs`. It owns no state: everything persistent lives in a store under `src/Sim.Core/Stores/`, held by `SimState`. `SimTick.Run` (`src/Sim.Core/SimTick.cs`) is the only place systems are called. The architecture rules and the tick order are in `CLAUDE.md`; `dotnet test` enforces the determinism rules (banned-API analyzer plus the IL scan in `DeterminismGuardTests`). Game data (recipes, prices, κ) is read-only `StaticData` in `state.Data`; a system needing new data adds a CSV column or file in `data/`, compiled by `Sim.Scenario` (see `add-good` for products).
 
 1. **Design.** Read the system's section in `docs/design.md`. If it is missing or unclear, stop and ask the user. Done when every rule the system applies traces to a sentence in the design doc or an answer from the user.
 2. **Tier.** Choose daily, weekly, monthly, quarterly or yearly (`SimCalendar`). Periodic entry points take `(SimState state, int stateId)`, or a corporation id for corporation-keyed jobs, and loop that state's pops via `state.States.PopStart` / `state.States.PopCount`.

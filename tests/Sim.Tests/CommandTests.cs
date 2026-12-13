@@ -16,14 +16,14 @@ public class CommandTests
     [Fact]
     public void Validate_AcceptsALegalCommand()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: 5, Three)));
     }
 
     [Fact]
     public void Validate_RejectsBadInputWithoutThrowing()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
 
         Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: -1, Three)));
         Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.DebugSetPopWealth(0, 0, 0, pop: state.Pops.Count, Three)));
@@ -41,8 +41,8 @@ public class CommandTests
     public void Run_AppliesCommandsBeforeAnySystem()
     {
         // Applying the command in Run must equal setting the field by hand just before the tick.
-        var viaCommand = TestWorldGenerator.Generate(2037);
-        var byHand = TestWorldGenerator.Generate(2037);
+        var viaCommand = TestWorldGenerator.Generate(TestData.Static, 2037);
+        var byHand = TestWorldGenerator.Generate(TestData.Static, 2037);
 
         SimTick.Run(viaCommand, new[] { Command.DebugSetPopWealth(0, 0, 0, pop: 5, Three) });
         byHand.Pops.Wealth[5] = Three;
@@ -54,8 +54,8 @@ public class CommandTests
     [Fact]
     public void RejectedCommands_ChangeNothing()
     {
-        var withBadCommands = TestWorldGenerator.Generate(2037);
-        var withNone = TestWorldGenerator.Generate(2037);
+        var withBadCommands = TestWorldGenerator.Generate(TestData.Static, 2037);
+        var withNone = TestWorldGenerator.Generate(TestData.Static, 2037);
         var commands = new[]
         {
             Command.DebugSetPopWealth(0, 0, 0, pop: -1, Three),
@@ -75,8 +75,8 @@ public class CommandTests
     public void SameTickCommands_ApplyInSequenceOrder()
     {
         // Two commands on the same pop don't commute: the later one wins.
-        var threeThenSeven = TestWorldGenerator.Generate(2037);
-        var sevenThenThree = TestWorldGenerator.Generate(2037);
+        var threeThenSeven = TestWorldGenerator.Generate(TestData.Static, 2037);
+        var sevenThenThree = TestWorldGenerator.Generate(TestData.Static, 2037);
 
         CommandProcessor.ApplyAll(threeThenSeven, new[]
         {
@@ -97,7 +97,7 @@ public class CommandTests
     [Fact]
     public void ApplyAll_ThrowsOnCallerBugsBeforeChangingAnything()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         ulong before = StateHash.Compute(state);
 
         // A good first command, then one for the wrong tick: nothing may be applied.
@@ -125,7 +125,7 @@ public class CommandTests
     [Fact]
     public void Run_WithCommands_AllocatesNothing()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         var log = new CommandLog();
         for (int tick = 0; tick < 130; tick++)
             log.Add(Command.DebugSetPopWealth(tick, 0, 0, pop: tick, Three));
@@ -164,7 +164,7 @@ public class CommandTests
 
     private static ulong RunWithLog(CommandLog log, int ticks)
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         for (int i = 0; i < ticks; i++)
             SimTick.Run(state, log.ForTick(state.Tick));
         return StateHash.Compute(state);
@@ -224,7 +224,7 @@ public class CommandTests
     [Fact]
     public void Validate_RejectsASlotThatDoesNotExist()
     {
-        var state = TestWorldGenerator.Generate(7, new TestWorldConfig { ProvinceCount = 10 });
+        var state = TestWorldGenerator.Generate(TestData.Static, 7, new TestWorldConfig { ProvinceCount = 10 });
         var command = Command.DebugSetPopWealth(0, (byte)state.Slots.Count, 0, pop: 5, Fixed.FromInt(3));
         Assert.Equal(CommandResult.UnknownSlot, CommandProcessor.Validate(state, command));
     }
