@@ -11,7 +11,7 @@ A multiplayer grand strategy and economic simulation set from 2037 to 2150. A Un
 
 **Phase 0: technical spike. COMPLETE (2026-12-12).** Exit test passed on the dev machine, on placeholder (SG-005) work: 10 years at max 1.8 ms per tick (4x world: 4.6 ms), 0 bytes allocated, identical hashes across runs and processes. Open stopgaps: SG-001, 002, 004, 005, 006, 007.
 
-**Phase 1: the Earth economy. NOT STARTED.** SPEC-001 to SPEC-011 were resolved on 2026-12-13 (`docs/phase1-economy-spec.md`, `docs/spec-009-trade.md`). Phase 1 still needs the user's go-ahead, an agreed plan, and answers to SPEC-015 (sim calendar) and SPEC-016 (scope, exit test, start-state geography) in `docs/open-specs.md`.
+**Phase 1: the Earth economy. NOT STARTED.** SPEC-001 to SPEC-011 were resolved on 2026-12-13 (`docs/phase1-economy-spec.md`, `docs/spec-009-trade.md`). Decided 2026-12-13: the spec defines Phase 1, built as milestones in its section 19 order, each with its own exit check; no Unity work; systems run on the generated test world, and the real 2037 Earth start state is separate work (SPEC-016). The sim year is 360 ticks: month 30, quarter 90 (SPEC-015). Next: the Phase 1 plan, which needs the user's OK before any code.
 
 Phase 0 scope was:
 
@@ -40,7 +40,7 @@ Do not build later-phase systems (economy detail, politics, war, space, multipla
 **Phase 0 decisions** (agreed 2026-12-12):
 
 - **Fixed-point:** a `long` with a scale of 10,000 (4 decimal places). `Mul` and `Div` use a hand-written 128-bit intermediate, throw if the result overflows, and round toward zero.
-- **Tick stagger:** "weekly" means `stateId % 7 == tick % 7`, and "monthly" means `stateId % 30 == tick % 30`. Calendar dates are for display only.
+- **Tick stagger:** "weekly" means `stateId % 7 == tick % 7`, and "monthly" means `stateId % 30 == tick % 30`. Calendar dates are for display only. Phase 1 adds quarterly (`% 90`) and yearly (`% 360`) tiers on a 360-tick sim year (SPEC-015).
 - **Layout:** pops are contiguous by province and provinces contiguous by state, with start/count ranges. Pop count is fixed in Phase 0.
 - **Tick work:** jobs are synthetic placeholders (fixed-point maths and RNG draws over pops) so the budget test means something. They are stopgaps, to be deleted in Phase 1.
 - **Saves:** a hand-written, versioned binary dump, with optional `GZipStream` compression, rather than MessagePack for now.
@@ -83,7 +83,8 @@ Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 - **Plan before large changes.** For anything touching more than a couple of files or a core data structure, outline the plan and wait for my OK.
 - **Small, testable steps.** One change at a time, each with its test, each leaving the build green.
 - **Changes reach `main` through pull requests (agreed 2026-12-13).** One feature branch per step. Push it, open a PR into `main` with `gh pr create`, wait for CI with `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`. Never push to `main` directly, and never merge a PR whose CI is red or still running. GitHub can't enforce this on a private repo without Pro (SG-007), so it is a working rule. No qa/prod branches; tagged releases come once there is something to release.
-- **Standing approval to merge (given 2026-12-12, kept for PRs 2026-12-13).** When a step's local build and tests and its PR's CI are green, merge the PR without asking. Still stop and ask for design questions, any new or changed `SimState` field, and anything beyond the current phase. Finishing a phase does not authorise starting the next.
+- **Standing approval to merge (given 2026-12-12, kept for PRs 2026-12-13).** When a step's local build and tests and its PR's CI are green, merge the PR without asking. Still stop and ask for design questions and anything beyond the current phase.
+- **`SimState` fields (agreed 2026-12-13).** A field the Phase 1 spec defines (its data shapes or rules name it) is approved without asking. Any other new or changed `SimState` field is a blocker: tell the user, add an entry to `docs/open-specs.md`, and stop the work that needs it. Buffers kept outside `SimState` (scratch, caches rebuilt from state) are not fields. Finishing a phase does not authorise starting the next.
 - **Build for scalability and plug-and-play.** Development happens across many sessions and features get added piecemeal, so each system must be self-contained and easy to add or remove (see the `new-sim-system` skill). When a change creates a scalability limit or couples systems together, say so and record it under "Known limits" in `docs/stopgaps.md`.
 - **After any sim change,** run `dotnet test` (including the determinism test) and the budget benchmark, and report the results.
 - **Record every stopgap.** Any workaround, placeholder, pinned version or temporary shortcut gets an entry in `docs/stopgaps.md` and a `STOPGAP(SG-###)` tag at each code site, so it can be found and removed later without relying on memory. See the rules at the top of that file.

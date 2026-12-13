@@ -37,20 +37,6 @@ The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-00
 - **An answer needs:** the three values, as Appendices A and D give them for electricity and compute.
 - **Known:** section 4.2 defines the telecoms operator (2,740 telecom units per level per day) and the draw of digital services (0.05 units per lot), but Appendices A and D have no telecoms row.
 
-#### SPEC-015: the sim calendar
-
-- **Blocks:** quarterly and yearly jobs, and every rate quoted "per year" or "per month".
-- **Question:** how many ticks make a month, a quarter and a year, and how are quarterly, yearly and per-corporation jobs staggered?
-- **An answer needs:** ticks per month, quarter and year; the stagger rule for each cadence and for jobs keyed by corporation id rather than state id.
-- **Known:** the code runs 365 ticks a year (Bench, determinism test) while "monthly" means `stateId % 30 == tick % 30`, so a monthly job runs about 12.17 times a year. Section 2.5 of the spec says "day `i mod 30` of the month", and calendar dates are for display only (CLAUDE.md). Real months have 28 to 31 days.
-
-#### SPEC-016: Phase 1 scope, exit test and start-state geography
-
-- **Blocks:** the Phase 1 plan.
-- **Question:** what does Phase 1 include, how is it judged finished, and which map does it run on?
-- **An answer needs:** (1) whether the consolidated spec replaces the `design.md` roadmap entry for Phase 1, which says 20 goods and a Unity map with 3 map modes; (2) the exit test, or a checkpoint per build step if the whole spec is one phase; (3) whether systems are built against the generated test world (given nations, 26 regions and states) with the real 2037 Earth start state as a separate later piece of work.
-- **Known:** the spec has 49 goods, 53 buildings, finance, trade blocs and sea-lane guarantors, and no Unity work. Its start state (section 12) needs real state-level data (population, deposits, capital by building, ownership) that doesn't exist yet. It also refers to systems from later phases (the deal builder, relations, sway, situations, technology), which need stubs or hooks.
-
 ### Commands
 
 None open.
@@ -72,5 +58,7 @@ All resolved on 2026-12-13 in the design sessions. Where the two documents diffe
 | SPEC-009: market regions and trade | Rules: `docs/spec-009-trade.md`, summarised in section 11. Scenario data is still open as SPEC-012 |
 | SPEC-010: command authority | Section 18 |
 | SPEC-011: state finances and the energy transition | Sections 13–17. The id was used in the design sessions (`spec-011-state-and-transition.md`) and never had an entry here |
+| SPEC-015: the sim calendar | Decided by the user 2026-12-13: a sim month is 30 ticks, a quarter 90, a year 360. Jobs stagger by `id % 30 == tick % 30` (monthly), `id % 90 == tick % 90` (quarterly) and `id % 360 == tick % 360` (yearly), where `id` is the state id or, for corporation jobs, the corporation id. The displayed calendar maps ticks to dates |
+| SPEC-016: Phase 1 scope, exit test and map | Decided by the user 2026-12-13: the consolidated spec defines Phase 1 (it replaces the `design.md` roadmap entry; no Unity work in Phase 1), built in the spec's section 19 order as milestones, each with its own exit check. Systems are built and tested on the generated test world, extended with nations, the 26 regions and establishments; the real 2037 Earth start state is separate work |
 
 Assumed in the spec and not blocking: militancy and radicalism run 0–100; ageing raising healthcare demand is open. The new service buildings' recipes, service outcome coefficients, provision shares and sclerosis rates are first guesses to tune in playtests.
