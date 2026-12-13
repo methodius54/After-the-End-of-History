@@ -6,14 +6,18 @@ The rules come from `docs/phase1-economy-spec.md` (the spec) and `docs/spec-009-
 
 ## Decisions this plan needs
 
-These are layout and structure choices the spec leaves to implementation. Each has a recommendation; approving the plan approves the recommendation unless you say otherwise.
+These are layout and structure choices the spec leaves to implementation. D1 needs your answer. The others have a recommendation, and approving the plan approves it unless you say otherwise.
 
-**D1. Pop layout.** The spec's pops move between occupations and education levels (retraining, mobility, education outcomes), are born and die, and belong to a state (`Pop.State`). Phase 0 has a fixed pop count, with pops contiguous by province.
-*Recommendation:* a **fixed grid of pop slots**: one pop per (state, culture group, occupation, valid education level). A slot's size can be zero. People change occupation or education by moving size (and their per-head deposits, fund units and debts) between slots, so the layout never changes and no pops are created mid-game. Valid combinations: farmers, labourers, service workers and capitalists at any of 4 levels; skilled, military and officials at 3; professionals and technologists at 2, so 29 slots per culture group. With ~500 states × ~3 culture groups that is about 45,000 slots, under today's 90,000 pops. Pops move from provinces to states; provinces keep geography only. Culture, language, religion and age band stay as Phase 0 attributes for later politics. Employment status and age structure are shares inside a pop (as in the spec), not extra slots.
-*Alternative:* keep pops per province with the same grid: about 10× more slots (~260,000), with hash and save times growing to match.
+**D1. Pop layout (needs your answer).** Two documents pull in different directions. `design.md` (Population and culture) says a pop is a group in a **province** sharing a type, culture, language, religion and age band, about 30 per province and 90,000 in all, and migration and assimilation work province by province. The spec gives each pop one `State`, one occupation and one education level, with people moving between occupations and education levels (retraining, mobility, education outcomes). Phase 0 has a fixed pop count, contiguous by province. Moving people between pops means either a fixed grid of slots (people move size, and their per-head deposits and debts, between existing pops) or pops created and removed at run time.
+
+- **Option A (recommended): province pops, one per occupation, education as shares.** A pop is (province, identity group, occupation), where the identity group is culture, language and religion, as in `design.md`. Every identity group in a province has all 9 occupation pops (size can be zero), so a change of occupation moves size between existing pops. Education becomes 4 shares inside the pop rather than one value; eligibility, retraining and the quality index read the shares. Age structure uses the spec's working and retired shares instead of an age-band attribute. About 3,000 provinces × 3 identity groups × 9 occupations = 81,000 pops, close to today. *Costs:* a pop's wealth is shared across its education levels, and the spec's "median for the pop's occupation and education" comparison uses occupation only. `design.md`'s age band becomes shares.
+- **Option B: province pops, fully split, created as needed.** A pop is (province, identity group, age band, occupation, education). Each province reserves spare pop slots; a move into a new combination takes the lowest free slot, and empty pops are freed. Faithful to both documents, but it adds free-slot management, a fallback when a province runs out of slots, and more pops to hash and save.
+- **Option C: state pops in a fixed grid.** Follow the spec literally: a pop is (state, culture group, occupation, education), 29 valid combinations, about 45,000 pops. The simplest and cheapest, but pops lose their province, which `design.md` needs for migration, assimilation, cost of living and the map.
+
+Any of these reverses the Phase 0 "fixed pop count, contiguous by province" decision in part, and changes the benchmark world.
 
 **D2. Where static data lives.** The spec says goods, buildings, lines, generations and parameters come from data files compiled by `Sim.Scenario`.
-*Recommendation:* new project `src/Sim.Scenario` (netstandard2.1, no packages). Data files are plain CSV tables in `data/`, parsed by a small hand-written reader, producing one read-only `StaticData` object (arrays) that `Sim.Core` reads. Static data isn't in `SimState`, but its hash is stored in saves and folded into the state hash, so a save or a multiplayer peer with different data is refused.
+*Recommendation:* new project `src/Sim.Scenario` (netstandard2.1, no packages). Data files are plain CSV tables in `data/`, parsed by a small hand-written reader that turns decimals straight into `Fixed` (never through `double`). The `StaticData` type (read-only arrays) is defined in `Sim.Core`; `Sim.Scenario` references `Sim.Core` and fills it, so the sim never depends on the compiler. The banned-API analyzer and the IL-scan determinism guard extend to `Sim.Scenario`. Static data isn't in `SimState`, but its hash is stored in saves and folded into the state hash, so a save or a multiplayer peer with different data is refused.
 
 **D3. One store per system.** Phase 1 adds hundreds of arrays. Putting them all on `SimState`, plus one line each in `SimStateFields.Visit`, couples every system to one file.
 *Recommendation:* each system's arrays live in its own store class (`EstablishmentStore`, `MarketStore`, `PopStore` and so on) with its own `Visit`. `SimState` holds the stores and calls their `Visit` in a fixed order. Hash, save and load keep working through `Visit`, and `EveryField_AffectsTheHash` still covers every array. This answers the "hand-registered fields" known limit for plug-and-play. The save becomes major version 2 (Phase 0 saves are refused, as the compatibility rule allows).
@@ -21,7 +25,13 @@ These are layout and structure choices the spec leaves to implementation. Each h
 **D4. Systems from later phases.** The spec refers to the deal builder, relations, sway and spheres, technology research, situations and events, espionage, the warfare phase and migration.
 *Recommendation:* each becomes a **hook**: a field or method with a fixed default (for example "relations are neutral", "no technology is researched beyond the start", "no deal is ever accepted"), tagged as a stopgap so the later phase replaces it. No behaviour is invented for them.
 
+**D5. Where the money goes before M4 and M6.** In the spec, sales revenue belongs to corporations (M4) and taxes and benefits to the state budget (M6), but production, wages and pop spending come earlier. Without somewhere for the money to go, M1–M3 can't test that money is conserved.
+*Recommendation:* bring two spec-defined pieces forward. In M1, the **domestic sector corporation** per industry per nation, with `Cash`, owns every establishment and receives its revenue and pays its costs and wages; it pays out 50% of profit (the spec's default payout) to its nation's capitalist pops. In M3, each nation gets a **budget balance** that collects income and payroll tax at the spec's starting rates and pays unemployment benefits and pay-as-you-go pensions. Pop deposits are plain cash until banks arrive in M4. Then money circulates among pops, corporations and states from M3 on, and the conservation test means something. The rest of the budget arrives in M6.
+
 ## Implementation notes (no decision needed)
+
+- **360-tick year.** The spec's daily figures (2,740 money units a level a day; the needs basket per day) are annual ÷ 365. They are used as written, and rates quoted per year are divided by 360. So one sim year produces 360 days of output, about 1.4% less than the annual figure the daily rate came from. The mismatch moves somewhere; it doesn't disappear. Tuning absorbs it.
+- **AI nations' commands.** The spec has AI nations issue commands through the same path as players, but the sim keeps no command queue (the caller owns the log). Where AI decisions run is open as SPEC-017, which blocks only M8.4 (AI trade policy). Rules the spec writes as automatic (the Taylor rule, fiscal doctrines, corporation decisions) are sim rules, not commands, so they aren't blocked.
 
 - **Fixed-point maths.** The spec says `Math.BigMul`, which doesn't exist on netstandard2.1. The hand-written 128-bit maths (`UInt128Math`, SG-004) does the same job; nothing changes.
 - **Gap rule precision.** The spec's raw formula `P × (10,000 + k × g ÷ 10,000) ÷ 10,000` truncates `k × g ÷ 10,000` to zero for housing (k = 0.25%) at gaps below 4%, though the spec says prices move above 1%. I compute `P × k × g` as one 128-bit product before dividing, which is the same formula without the early truncation.
@@ -31,7 +41,7 @@ These are layout and structure choices the spec leaves to implementation. Each h
 
 ## Milestones
 
-Each milestone lists its main new state (all named in the spec, so approved) and its exit check. "Test world" means the generated world from D1 and step 0.4.
+Each milestone lists its main new state (all named in the spec, so approved) and its exit check. "Test world" means the generated world from step 0.5.
 
 ### M0. Foundations
 
@@ -39,14 +49,14 @@ Each milestone lists its main new state (all named in the spec, so approved) and
 0.2 **Maths helpers** in `Sim.Core`: fixed-point `Sqrt` (integer Newton), `Ln`, `Exp`, `Pow` (lookup tables with linear interpolation), with clamped inputs and tests against known values.
 0.3 **Stores (D3)** and save v2.0, with the existing Phase 0 arrays moved into stores. No behaviour change: hashes before and after match.
 0.4 **`Sim.Scenario` and static data (D2):** goods, building types, lines, generations, reference prices, batches, needs basket and the parameters in the spec's tables. Tests check the spec's counts (49 goods, 53 building types, 68 lines) and spot-check recipe values.
-0.5 **Test world v2:** nations (the four majors plus AI nations), the 26 regions, states assigned to both, the pop slot grid (D1), and the `Slot` table (slot → nation).
+0.5 **Test world v2:** nations (the four majors plus AI nations), the 26 regions, states assigned to both, the pop layout from D1, and the `Slot` table (slot → nation).
 
 *Exit:* determinism and budget green; static data loads and matches the spec's appendices; the test world has the D1 layout.
 
 ### M1. Production
 
-1.1 Establishments (one per building type per state, about 14,000): capital by generation, line shares, automation `a_d` / `a_g`, output inventory, input inventory with policy days, owners (corporation ids are placeholders until M4).
-1.2 Daily production against **fixed reference prices**: output = min(capacity, staff-limited, input-limited); upkeep, electricity and compute by automation (spec 5.3); generations and their multipliers.
+1.1 Establishments (one per building type per state, about 14,000): capital by generation, line shares, automation `a_d` / `a_g`, output inventory, input inventory with policy days, owners. The domestic sector corporations with `Cash` (D5) own them all until M4 adds the rest.
+1.2 Daily production against **fixed reference prices**, with revenue, input costs and wages posted to the owner's cash (D5): output = min(capacity, staff-limited, input-limited); upkeep, electricity and compute by automation (spec 5.3); generations and their multipliers.
 1.3 Staffing: target staff and mix by automation; staffing is filled directly from the state's labour force until M3 (stopgap).
 
 *Exit:* each line's output and input use matches Appendix B and C by hand calculation; daily production for 14,000 establishments costs under 5 ms a tick.
@@ -64,9 +74,10 @@ Each milestone lists its main new state (all named in the spec, so approved) and
 ### M3. Pops and labour
 
 3.1 Pop spending in the spec's order (housing, debt service, needs, taxes and saving, budget shares), durables stocks, substitution, shortfalls and militancy and radicalism.
-3.2 Labour: eligibility by education, matching, vacancies, layoffs (with hiring-week records), employment status shares, yearly wage rounds, monopsony, strikes, benefits and pay-as-you-go pensions. Replaces the M1 staffing stopgap.
-3.3 Moving size between pop slots (retraining, natural mobility, education outcomes); births and deaths from needs and healthcare.
-3.4 Remove the synthetic load (SG-005).
+3.2 Labour: eligibility by education, matching, vacancies, layoffs (with hiring-week records), employment status shares, yearly wage rounds, monopsony, strikes. Replaces the M1 staffing stopgap.
+3.3 The nation budget balance (D5): income and payroll tax, unemployment benefits, pay-as-you-go pensions.
+3.4 Moving people between pops (D1) (retraining, natural mobility, education outcomes); births and deaths from needs and healthcare.
+3.5 Remove the synthetic load (SG-005).
 
 *Exit, the economic toy:* a 20-year run on the test world where unemployment rises when automation displaces workers and falls as they are re-employed or retrained, prices respond to demand, and money and goods invariants hold. (Tariff effects come in M8, when trade exists.)
 
