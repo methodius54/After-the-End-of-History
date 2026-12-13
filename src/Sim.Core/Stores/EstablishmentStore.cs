@@ -39,6 +39,16 @@ namespace Sim.Core.Stores
         /// Capital in money units: [line row × <see cref="DataCounts.GenerationsPerLine"/> + generation slot].
         /// </summary>
         public readonly Fixed[] Capital;
+        /// <summary>
+        /// Staff the establishment wants at full capacity, by occupation: [establishment ×
+        /// <see cref="DataCounts.Occupations"/> + occupation]. Set weekly by <c>Systems.Staffing</c>.
+        /// </summary>
+        public readonly int[] StaffTarget;
+        /// <summary>
+        /// Staff employed, by occupation, laid out like <see cref="StaffTarget"/>. Employment
+        /// status (formal, gig, informal...) splits this in M3.
+        /// </summary>
+        public readonly int[] Staff;
         /// <summary>Owning corporation, or -1: [establishment × <see cref="MaxOwners"/> + i].</summary>
         public readonly int[] Owner;
         /// <summary>Each owner's share of the establishment, summing to 1, laid out like <see cref="Owner"/>.</summary>
@@ -51,6 +61,8 @@ namespace Sim.Core.Stores
             AutomationDisplacement = new Fixed[Count];
             AutomationAugmentation = new Fixed[Count];
             Capital = new Fixed[LineRowCount * DataCounts.GenerationsPerLine];
+            StaffTarget = new int[Count * DataCounts.Occupations];
+            Staff = new int[Count * DataCounts.Occupations];
             Owner = new int[Count * MaxOwners];
             OwnerShare = new Fixed[Count * MaxOwners];
         }
@@ -61,6 +73,8 @@ namespace Sim.Core.Stores
             visitor.Array("Establishments.AutomationDisplacement", AutomationDisplacement);
             visitor.Array("Establishments.AutomationAugmentation", AutomationAugmentation);
             visitor.Array("Establishments.Capital", Capital);
+            visitor.Array("Establishments.StaffTarget", StaffTarget);
+            visitor.Array("Establishments.Staff", Staff);
             visitor.Array("Establishments.Owner", Owner);
             visitor.Array("Establishments.OwnerShare", OwnerShare);
         }
