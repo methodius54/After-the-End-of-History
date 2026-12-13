@@ -11,7 +11,7 @@ using Sim.Core.Persistence;
 int years = args.Length > 0 ? int.Parse(args[0]) : 10;
 ulong seed = args.Length > 1 ? ulong.Parse(args[1]) : 2037;
 int scale = args.Length > 2 ? int.Parse(args[2]) : 1;
-const int DaysPerYear = 365;
+const int DaysPerYear = SimCalendar.TicksPerYear;
 const double BudgetMs = 100.0;          // hard limit per tick (Phase 0 exit test)
 const double DevMachineTargetMs = 50.0; // per tick on the dev machine: 2x headroom for the minimum-spec laptop
 const double YearBudgetSeconds = 10.0;  // standing budget per simulated year (CLAUDE.md)

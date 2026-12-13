@@ -57,7 +57,7 @@ public class SaveTests
     public void SaveLoadAndContinue_MatchesUninterruptedRun()
     {
         var log = TrafficLog();
-        const int saveAt = 365, end = 730;
+        const int saveAt = SimCalendar.TicksPerYear, end = 2 * SimCalendar.TicksPerYear;
 
         var uninterrupted = TestWorldGenerator.Generate(2037);
         RunTo(uninterrupted, end, log);

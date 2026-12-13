@@ -11,7 +11,7 @@ A multiplayer grand strategy and economic simulation set from 2037 to 2150. A Un
 
 **Phase 0: technical spike. COMPLETE (2026-12-12).** Exit test passed on the dev machine, on placeholder (SG-005) work: 10 years at max 1.8 ms per tick (4x world: 4.6 ms), 0 bytes allocated, identical hashes across runs and processes. Open stopgaps: SG-001, 002, 004, 005, 006, 007.
 
-**Phase 1: the Earth economy. NOT STARTED.** SPEC-001 to SPEC-011 were resolved on 2026-12-13 (`docs/phase1-economy-spec.md`, `docs/spec-009-trade.md`). Decided 2026-12-13: the spec defines Phase 1, built as milestones in its section 19 order, each with its own exit check; no Unity work; systems run on the generated test world, and the real 2037 Earth start state is separate work (SPEC-016). The sim year is 360 ticks: month 30, quarter 90 (SPEC-015). Next: the Phase 1 plan, which needs the user's OK before any code.
+**Phase 1: the Earth economy. NOT STARTED.** SPEC-001 to SPEC-011 were resolved on 2026-12-13 (`docs/phase1-economy-spec.md`, `docs/spec-009-trade.md`). Decided 2026-12-13: the spec defines Phase 1, built as milestones in its section 19 order, each with its own exit check; no Unity work; systems run on the generated test world, and the real 2037 Earth start state is separate work (SPEC-016). The sim year is 360 ticks: month 30, quarter 90 (SPEC-015). Plan approved 2026-12-13: `docs/phase1-plan.md` (pops are province × identity group × occupation, with education and age as shares, D1). Current milestone: M0, foundations.
 
 Phase 0 scope was:
 
@@ -108,7 +108,10 @@ Systems are static classes in `src/Sim.Core/Systems/`, called only from `SimTick
 2. Daily systems.
 3. Weekly systems, for the states where `stateId % 7 == Tick % 7`, in ascending state id.
 4. Monthly systems, for the states where `stateId % 30 == Tick % 30`, in ascending state id.
-5. `Tick` increases by 1.
+5. Quarterly systems (`% 90`), then yearly systems (`% 360`), the same way. In each of the weekly, monthly, quarterly and yearly tiers, state-keyed jobs run first, then corporation-keyed jobs, which stagger by corporation id with the same rule. (Phase 1; the tiers appear in `SimTick.Run` when their first system lands.)
+6. `Tick` increases by 1.
+
+The sim year is 360 ticks (`SimCalendar`, SPEC-015).
 
 ## Project layout (proposed)
 
