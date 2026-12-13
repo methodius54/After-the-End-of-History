@@ -39,7 +39,12 @@ The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-00
 
 ### Commands
 
-None open.
+#### SPEC-017: where AI nations decide
+
+- **Blocks:** M8.4 (AI trade policy and player autopilot) in `docs/phase1-plan.md`, and any later AI that issues commands.
+- **Question:** where do AI nations' decisions run, and how do they reach the sim as commands?
+- **An answer needs:** whether AI runs inside the tick (deterministically, producing commands for a later tick) or outside it (each client or the host runs it and sends commands into the log); the delay between an AI decision and its command applying; how AI slots are numbered beside player slots.
+- **Known:** the spec says AI nations issue commands through the same path and checks as players (section 18). The sim keeps no command queue: the caller owns the log (CLAUDE.md, Phase 0 decisions). Rules the spec writes as automatic (Taylor rule, fiscal doctrines, corporation decisions) are sim rules, not commands, and aren't blocked.
 
 ## Resolved
 
