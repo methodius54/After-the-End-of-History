@@ -16,10 +16,16 @@ namespace Sim.Core
     public static class SimTick
     {
         /// <summary>Weekly work is split into this many buckets, one per day.</summary>
-        public const int WeeklyBuckets = 7;
+        public const int WeeklyBuckets = SimCalendar.TicksPerWeek;
 
         /// <summary>Monthly work is split into this many buckets, one per day.</summary>
-        public const int MonthlyBuckets = 30;
+        public const int MonthlyBuckets = SimCalendar.TicksPerMonth;
+
+        /// <summary>Quarterly work is split into this many buckets, one per day.</summary>
+        public const int QuarterlyBuckets = SimCalendar.TicksPerQuarter;
+
+        /// <summary>Yearly work is split into this many buckets, one per day.</summary>
+        public const int YearlyBuckets = SimCalendar.TicksPerYear;
 
         /// <summary>Runs day <c>state.Tick</c> with no commands, then increments <c>state.Tick</c>.</summary>
         public static void Run(SimState state) => Run(state, ReadOnlySpan<Command>.Empty);
@@ -54,16 +60,16 @@ namespace Sim.Core
                 SyntheticLoad.MonthlyState(state, s); // STOPGAP(SG-005)
             }
 
+            // Quarterly and yearly tiers (state jobs, then corporation jobs, in each tier) go
+            // here, after monthly, when their first system lands. See "Tick order" in CLAUDE.md.
+
             // 5. Next day.
             state.Tick = tick + 1;
         }
 
         /// <summary>
-        /// The lowest state id in today's bucket. The bucket is every state with
-        /// <c>stateId % buckets == tick % buckets</c>, so it is this id and every
-        /// <paramref name="buckets"/>-th id after it. Depends on the tick alone, so there is no
-        /// scheduler state to save.
+        /// The lowest state id in today's bucket: see <see cref="SimCalendar.FirstInBucket"/>.
         /// </summary>
-        public static int FirstStateInBucket(int tick, int buckets) => tick % buckets;
+        public static int FirstStateInBucket(int tick, int buckets) => SimCalendar.FirstInBucket(tick, buckets);
     }
 }

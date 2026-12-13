@@ -10,7 +10,7 @@ namespace Sim.Tests;
 public class DeterminismTests
 {
     private const int Years = 10;
-    private const int Ticks = Years * 365;
+    private const int Ticks = Years * SimCalendar.TicksPerYear;
     private const int CheckpointInterval = 30;
     /// <summary>Enough for the checks below that only need to see a difference appear.</summary>
     private const int ShortRun = 1_200;

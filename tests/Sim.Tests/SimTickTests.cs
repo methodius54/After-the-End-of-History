@@ -9,11 +9,13 @@ public class SimTickTests
     [Theory]
     [InlineData(SimTick.WeeklyBuckets)]
     [InlineData(SimTick.MonthlyBuckets)]
+    [InlineData(SimTick.QuarterlyBuckets)]
+    [InlineData(SimTick.YearlyBuckets)]
     public void EveryState_RunsExactlyOncePerCycle(int buckets)
     {
         const int stateCount = 501;
         // Any window of `buckets` consecutive ticks, wherever it starts.
-        foreach (int firstTick in new[] { 0, 1, 6, 29, 364, 3_649 })
+        foreach (int firstTick in new[] { 0, 1, 6, 29, 89, 359, 3_599 })
         {
             var runs = new int[stateCount];
             for (int tick = firstTick; tick < firstTick + buckets; tick++)
@@ -35,6 +37,14 @@ public class SimTickTests
             for (int s = SimTick.FirstStateInBucket(tick, 7); s < 50; s += 7)
                 Assert.Equal(tick % 7, s % 7);
         }
+    }
+
+    [Fact]
+    public void Calendar_PeriodsNest()
+    {
+        Assert.Equal(SimCalendar.TicksPerQuarter, 3 * SimCalendar.TicksPerMonth);
+        Assert.Equal(SimCalendar.TicksPerYear, 4 * SimCalendar.TicksPerQuarter);
+        Assert.Equal(SimCalendar.TicksPerYear, 12 * SimCalendar.TicksPerMonth);
     }
 
     // ---- Run ----
