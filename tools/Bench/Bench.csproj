@@ -2,6 +2,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sim.Core\Sim.Core.csproj" />
+    <ProjectReference Include="..\..\src\Sim.Scenario\Sim.Scenario.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The game data files, copied next to the binary. -->
+    <None Include="..\..\data\**\*.csv" Link="data\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <PropertyGroup>

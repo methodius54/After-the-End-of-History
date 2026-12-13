@@ -57,9 +57,9 @@ Each milestone lists its main new state (all named in the spec, so approved) and
 
 ### M1. Production
 
-1.1 Establishments (one per building type per state, about 14,000): capital by generation, line shares, automation `a_d` / `a_g`, output inventory, input inventory with policy days, owners. The domestic sector corporations with `Cash` (D5) own them all until M4 adds the rest.
-1.2 Daily production against **fixed reference prices**, with revenue, input costs and wages posted to the owner's cash (D5): output = min(capacity, staff-limited, input-limited); upkeep, electricity and compute by automation (spec 5.3); generations and their multipliers.
-1.3 Staffing: target staff and mix by automation; staffing is filled directly from the state's labour force until M3 (stopgap).
+1.1 Establishments (one per building type per state, about 14,000): capital by generation, line shares, automation `a_d` / `a_g`, output inventory, input inventory with policy days, owners. The domestic sector corporations with `Cash` (D5) own them all until M4 adds the rest. *Done 2026-12-13:* establishments are dense, one row per state per building type (26,871 on the test world, most idle), so investment can open an industry anywhere; capital is held per state per line and per generation slot (line shares follow from it), since a power plant's lines need different κ; κ, build months and wear per capital class are in `data/capital_classes.csv`; one domestic sector corporation per building type per nation (2,650); a_d from the 2037 base (minor nations copy a major, SG-009), a_g = 0; save format 3.0 carries the static data hash. Staffing (1.2) now comes before production (1.3), since production reads staff.
+1.2 Staffing: target staff and mix by automation; staffing is filled directly from the state's labour force until M3 (stopgap).
+1.3 Daily production against **fixed reference prices**, with revenue, input costs and wages posted to the owner's cash (D5): output = min(capacity, staff-limited, input-limited); upkeep, electricity and compute by automation (spec 5.3); generations and their multipliers.
 
 *Exit:* each line's output and input use matches Appendix B and C by hand calculation; daily production for 14,000 establishments costs under 5 ms a tick.
 

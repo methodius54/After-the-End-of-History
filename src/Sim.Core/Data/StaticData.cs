@@ -18,10 +18,12 @@ namespace Sim.Core.Data
         public readonly LineTable Lines;
         public readonly GenerationTable Generations;
         public readonly NeedsTable Needs;
+        public readonly CapitalClassTable CapitalClasses;
 
         public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
-            GenerationTable generations, NeedsTable needs)
+            GenerationTable generations, NeedsTable needs, CapitalClassTable capitalClasses)
         {
+            CapitalClasses = capitalClasses;
             Products = products;
             Buildings = buildings;
             Lines = lines;
@@ -122,6 +124,8 @@ namespace Sim.Core.Data
         public readonly Fixed[] RobotsAt100;
         /// <summary>2037 displacement automation: [line × <see cref="DataCounts.Majors"/> + major].</summary>
         public readonly Fixed[] BaseAutomation2037;
+        /// <summary>Row of <see cref="StaticData.CapitalClasses"/>: κ, build time and wear (spec 10.1).</summary>
+        public readonly int[] CapitalClass;
 
         public readonly int[] InputStart;
         public readonly int[] InputCount;
@@ -150,6 +154,7 @@ namespace Sim.Core.Data
             UpkeepAt100 = new Fixed[count];
             RobotsAt100 = new Fixed[count];
             BaseAutomation2037 = new Fixed[count * DataCounts.Majors];
+            CapitalClass = new int[count];
             InputStart = new int[count];
             InputCount = new int[count];
             GenerationStart = new int[count];
@@ -204,6 +209,33 @@ namespace Sim.Core.Data
             ModifierProduct = new int[modifierCount];
             ModifierOperation = new ModifierOp[modifierCount];
             ModifierValue = new Fixed[modifierCount];
+        }
+    }
+
+    /// <summary>Capital classes (Phase 1 spec 10.1). Spending mixes arrive with investment (M4).</summary>
+    public sealed class CapitalClassTable
+    {
+        public readonly int Count;
+        public readonly string[] Id;
+        /// <summary>
+        /// Capital-output ratio κ: one level of capacity ($1bn of output a year) needs
+        /// κ × <see cref="MoneyUnitsPerLevelYear"/> money units of capital.
+        /// </summary>
+        public readonly Fixed[] Kappa;
+        public readonly int[] BuildMonths;
+        /// <summary>Structural wear a year, as a share of capital.</summary>
+        public readonly Fixed[] Wear;
+
+        /// <summary>A level's output in a year at reference price: $1bn = 1,000,000 money units (spec 2.3).</summary>
+        public const long MoneyUnitsPerLevelYear = 1_000_000;
+
+        public CapitalClassTable(int count)
+        {
+            Count = count;
+            Id = new string[count];
+            Kappa = new Fixed[count];
+            BuildMonths = new int[count];
+            Wear = new Fixed[count];
         }
     }
 

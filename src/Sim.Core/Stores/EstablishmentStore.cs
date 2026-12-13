@@ -1,0 +1,68 @@
+using Sim.Core.Data;
+
+namespace Sim.Core.Stores
+{
+    /// <summary>
+    /// Establishments: one building type in one state (Phase 1 spec section 6). Every state has
+    /// a row for every building type, most of them idle (no capital), so investment can later
+    /// open an industry in any state without changing the layout:
+    /// establishment id = state × building-type count + building type.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Capital is held per <b>line row</b> (one per state per production line, id = state ×
+    /// line count + line) and per generation slot, because one establishment's lines can need
+    /// different capital (a power plant's gas and nuclear lines) and have different generations.
+    /// The spec's <c>CapitalByGeneration[3]</c> and <c>LineShares[]</c> are both read from it:
+    /// a line's share is its capital capacity over the establishment's.
+    /// </para>
+    /// <para>
+    /// Generation slot g of a line row holds capital in the line's generation
+    /// <c>Lines.GenerationStart[line] + g</c>.
+    /// </para>
+    /// </remarks>
+    public sealed class EstablishmentStore
+    {
+        /// <summary>Up to 4 owning corporations per establishment (spec section 6).</summary>
+        public const int MaxOwners = 4;
+
+        /// <summary>Number of establishments: states × building types.</summary>
+        public readonly int Count;
+        /// <summary>Number of line rows: states × lines.</summary>
+        public readonly int LineRowCount;
+
+        /// <summary>Displacement automation a_d, 0 to 1 (spec 5.3).</summary>
+        public readonly Fixed[] AutomationDisplacement;
+        /// <summary>Augmentation automation a_g, 0 to 1, with a_d + a_g ≤ 1 (spec 5.3).</summary>
+        public readonly Fixed[] AutomationAugmentation;
+        /// <summary>
+        /// Capital in money units: [line row × <see cref="DataCounts.GenerationsPerLine"/> + generation slot].
+        /// </summary>
+        public readonly Fixed[] Capital;
+        /// <summary>Owning corporation, or -1: [establishment × <see cref="MaxOwners"/> + i].</summary>
+        public readonly int[] Owner;
+        /// <summary>Each owner's share of the establishment, summing to 1, laid out like <see cref="Owner"/>.</summary>
+        public readonly Fixed[] OwnerShare;
+
+        public EstablishmentStore(int stateCount, int buildingCount, int lineCount)
+        {
+            Count = stateCount * buildingCount;
+            LineRowCount = stateCount * lineCount;
+            AutomationDisplacement = new Fixed[Count];
+            AutomationAugmentation = new Fixed[Count];
+            Capital = new Fixed[LineRowCount * DataCounts.GenerationsPerLine];
+            Owner = new int[Count * MaxOwners];
+            OwnerShare = new Fixed[Count * MaxOwners];
+        }
+
+        /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>
+        public void VisitArrays<TVisitor>(ref TVisitor visitor) where TVisitor : struct, IStateFieldVisitor
+        {
+            visitor.Array("Establishments.AutomationDisplacement", AutomationDisplacement);
+            visitor.Array("Establishments.AutomationAugmentation", AutomationAugmentation);
+            visitor.Array("Establishments.Capital", Capital);
+            visitor.Array("Establishments.Owner", Owner);
+            visitor.Array("Establishments.OwnerShare", OwnerShare);
+        }
+    }
+}

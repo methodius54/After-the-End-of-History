@@ -10,8 +10,8 @@ namespace Sim.Tests;
 /// </summary>
 public class StaticDataTests
 {
-    private static readonly string DataDirectory = Path.Combine(AppContext.BaseDirectory, "data");
-    private static readonly StaticData Data = StaticDataCompiler.Load(DataDirectory);
+    private static readonly string DataDirectory = TestData.Directory;
+    private static readonly StaticData Data = TestData.Static;
 
     private static Fixed F(string text) => FixedParser.TryParse(text, out var v, out _) ? v : throw new FormatException(text);
     private static int Product(string id) => Array.IndexOf(Data.Products.Id, id);
@@ -198,6 +198,35 @@ public class StaticDataTests
         int farm = Data.Lines.GenerationStart[Line("farm/main")];
         Assert.Equal(F("0.05"), Data.Generations.LearningRate[farm]);
         Assert.Equal(Fixed.One, Data.Generations.AutomationCeiling[farm]);
+    }
+
+    // ---- Capital classes (spec 10.1) ----
+
+    [Fact]
+    public void CapitalClasses_MatchSection101()
+    {
+        Assert.Equal(17, Data.CapitalClasses.Count);
+        Fixed Kappa(string line) => Data.CapitalClasses.Kappa[Data.Lines.CapitalClass[Line(line)]];
+        Assert.Equal(F("1.0"), Kappa("farm/main"));
+        Assert.Equal(F("2.0"), Kappa("oil_field/main"));
+        Assert.Equal(F("1.5"), Kappa("steel_mill/blast_furnace"));
+        Assert.Equal(F("12"), Kappa("power_plant/nuclear"));
+        Assert.Equal(F("1.5"), Kappa("power_plant/gas"));
+        Assert.Equal(F("5.7"), Kappa("power_plant/solar"));
+        Assert.Equal(F("4.0"), Kappa("advanced_fab/main"));
+        Assert.Equal(F("20"), Kappa("residential_housing/main"));
+        Assert.Equal(F("0.3"), Kappa("construction_company/main"));
+        Assert.Equal(F("0.6"), Kappa("government_office/main"));
+        int nuclear = Data.Lines.CapitalClass[Line("power_plant/nuclear")];
+        Assert.Equal(84, Data.CapitalClasses.BuildMonths[nuclear]);
+        Assert.Equal(F("0.02"), Data.CapitalClasses.Wear[nuclear]);
+    }
+
+    [Fact]
+    public void NoLine_HasMoreThanThreeGenerations()
+    {
+        for (int l = 0; l < Data.Lines.Count; l++)
+            Assert.InRange(Data.Lines.GenerationCount[l], 1, DataCounts.GenerationsPerLine);
     }
 
     // ---- Hash ----

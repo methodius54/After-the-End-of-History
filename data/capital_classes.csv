@@ -1,0 +1,22 @@
+# Capital classes (Phase 1 spec section 10.1). kappa: capital-output ratio, so an establishment's
+# capacity in levels = capital / (kappa x 1,000,000 money units). build_months: construction time.
+# wear: structural wear a year, as a share of capital. Spending mixes arrive with investment (M4).
+# Assignment of buildings to classes is in lines.csv (capital_class); see the notes there.
+id,kappa,build_months,wear
+farm,1.0,12,0.03
+mine,2.0,24,0.05
+heavy_processing,1.5,36,0.03
+light_processing,0.7,18,0.03
+advanced_manufacturing,1.0,24,0.03
+commodity_fab,2.5,36,0.05
+advanced_fab,4.0,36,0.05
+power_gas,1.5,24,0.03
+power_coal,2.5,36,0.03
+power_nuclear,12,84,0.02
+power_hydro,6,60,0.01
+power_wind,5.2,18,0.04
+power_solar,5.7,12,0.04
+data_centre,2.0,18,0.15
+services,0.6,18,0.02
+residential_housing,20,24,0.015
+construction,0.3,6,0.08

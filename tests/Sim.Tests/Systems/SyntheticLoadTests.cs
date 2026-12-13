@@ -13,7 +13,7 @@ public class SyntheticLoadTests
     [Fact]
     public void TenYears_StayInRangeAndNonTrivial()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         for (int day = 0; day < 3_650; day++)
             SimTick.Run(state); // any overflow would throw here
 
@@ -43,7 +43,7 @@ public class SyntheticLoadTests
     [Fact]
     public void Daily_MovesScratchTowardPopCount()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         SyntheticLoad.Daily(state);
         // From 0, one step is 10% of the way: 0.1 × pop count.
         Assert.Equal(Fixed.FromInt(state.Provinces.PopCount[0]) * Fixed.FromRatio(1, 10), state.Provinces.Scratch[0]);

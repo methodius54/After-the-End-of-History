@@ -61,10 +61,18 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** a design session gives these buildings their own numbers, or playtests tune them.
 - **How:** replace the values in `data/lines.csv` and drop the tag from its header comment.
 
+### SG-009: minor nations copy a major's 2037 automation in the test world
+
+- **Where:** `TestWorldGenerator.GenerateEstablishments` in `src/Sim.Core/TestWorldGenerator.cs` (tagged).
+- **Why:** the data gives 2037 base automation only for the four majors (Phase 1 spec Appendix C). The spec derives other nations' figures from real output per worker in the scenario compiler (SPEC-016), which doesn't exist yet. The test world's other nations copy major `nation % 4`.
+- **Remove when:** the real start state (SPEC-016) computes base automation per nation.
+- **How:** read base automation per nation from scenario data and delete the copy.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
 
+- **Fixed corporation count.** Corporations are allocated once (one domestic sector corporation per building type per nation, D5). Named corporations (M4) and new ones founded in play need either spare rows or a layout decision. Establishments don't have this limit: every state has a row for every building type, idle until it has capital.
 - **Fixed pop count.** Pops are stored contiguously by province with start/count ranges, so creating or removing pops (migration, births of new groups, assimilation splits) needs a layout decision: spare capacity per province, periodic compaction, or something else. Since M0.5 (D1) a province's identity groups are also fixed at generation: people move between a group's 9 occupation pops (sizes can reach zero), but a culture, language or religion not already present in a province cannot appear there until this is solved (migration, assimilation; M5 at the latest).
 - **Hand-registered fields.** Each array appears in three places in its store (`src/Sim.Core/Stores/`): its declaration, its allocation in the constructor, and one line in the store's `VisitArrays` (which feeds the hash, the save and the load). Stores keep each system's fields together, so adding or removing a system touches its own store and one line in `SimStateFields.Visit`, not a shared list. `SaveTests.Visit_CoversEverySimStateField` and `StateHashTests.EveryField_AffectsTheHash` look inside every store and catch an array left out.
 - **Hash cost grows with state size.** About 3.2 ms for the Phase 0 state (~3.5 MB). Hashing every tick for desync checks may need a cheaper or partial hash later.

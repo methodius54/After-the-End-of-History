@@ -87,7 +87,7 @@ public class DeterminismTests
 
     private static ulong[] RunAndRecordHashes(ulong worldSeed, CommandLog log, int ticks = Ticks)
     {
-        var state = TestWorldGenerator.Generate(worldSeed);
+        var state = TestWorldGenerator.Generate(TestData.Static, worldSeed);
         var hashes = new ulong[ticks / CheckpointInterval];
         for (int tick = 0; tick < ticks; tick++)
         {

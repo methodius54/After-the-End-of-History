@@ -1,4 +1,5 @@
 using System;
+using Sim.Core.Data;
 using Sim.Core.Stores;
 
 namespace Sim.Core
@@ -30,6 +31,13 @@ namespace Sim.Core
     /// </remarks>
     public sealed class SimState
     {
+        /// <summary>
+        /// The game data this state was built against (recipes, prices). Not part of the state:
+        /// it never changes, isn't hashed or saved field by field, and a save records its
+        /// <see cref="StaticDataHash"/> instead, so it can only be loaded with the same data.
+        /// </summary>
+        public readonly StaticData Data;
+
         public readonly int NationCount;
 
         /// <summary>Days since the start date. Tick 0 is the first day.</summary>
@@ -45,12 +53,15 @@ namespace Sim.Core
         public readonly ProvinceStore Provinces;
         public readonly PopStore Pops;
         public readonly SlotStore Slots;
+        public readonly CorporationStore Corporations;
+        public readonly EstablishmentStore Establishments;
 
         /// <summary>Allocates every array at its final size. All values start at zero.</summary>
-        public SimState(in SimStateCounts counts, SimRandom random)
+        public SimState(StaticData data, in SimStateCounts counts, SimRandom random)
         {
+            Data = data ?? throw new ArgumentNullException(nameof(data));
             if (counts.Nations <= 0 || counts.Regions <= 0 || counts.States <= 0 || counts.Provinces <= 0
-                || counts.Pops <= 0 || counts.Slots <= 0)
+                || counts.Pops <= 0 || counts.Slots <= 0 || counts.Corporations <= 0)
                 throw new ArgumentOutOfRangeException(nameof(counts), "Entity counts must be positive.");
 
             NationCount = counts.Nations;
@@ -60,10 +71,12 @@ namespace Sim.Core
             Provinces = new ProvinceStore(counts.Provinces);
             Pops = new PopStore(counts.Pops);
             Slots = new SlotStore(counts.Slots);
+            Corporations = new CorporationStore(counts.Corporations);
+            Establishments = new EstablishmentStore(counts.States, data.Buildings.Count, data.Lines.Count);
         }
 
         /// <summary>The entity counts this state was built with.</summary>
-        public SimStateCounts Counts => new SimStateCounts(NationCount, Regions.Count, States.Count, Provinces.Count, Pops.Count, Slots.Count);
+        public SimStateCounts Counts => new SimStateCounts(NationCount, Regions.Count, States.Count, Provinces.Count, Pops.Count, Slots.Count, Corporations.Count);
     }
 
     /// <summary>
@@ -72,7 +85,7 @@ namespace Sim.Core
     /// </summary>
     /// <remarks>
     /// <b>C# note:</b> a small <c>readonly struct</c> passed with <c>in</c> (by read-only
-    /// reference), so six numbers travel together without allocating an object.
+    /// reference), so seven numbers travel together without allocating an object.
     /// </remarks>
     public readonly struct SimStateCounts
     {
@@ -82,9 +95,11 @@ namespace Sim.Core
         public readonly int Provinces;
         public readonly int Pops;
         public readonly int Slots;
+        public readonly int Corporations;
 
-        public SimStateCounts(int nations, int regions, int states, int provinces, int pops, int slots)
+        public SimStateCounts(int nations, int regions, int states, int provinces, int pops, int slots, int corporations)
         {
+            Corporations = corporations;
             Nations = nations;
             Regions = regions;
             States = states;

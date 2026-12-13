@@ -18,6 +18,9 @@ internal static class SimStateReflection
     {
         foreach (var field in typeof(SimState).GetFields(Instance))
         {
+            // The game data isn't state: it never changes, and saves check it by its hash.
+            if (field.FieldType == typeof(Sim.Core.Data.StaticData))
+                continue;
             if (IsStore(field.FieldType))
             {
                 object store = field.GetValue(state)!;

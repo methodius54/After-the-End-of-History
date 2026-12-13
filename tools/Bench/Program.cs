@@ -21,7 +21,8 @@ Console.WriteLine("WARNING: Debug build. Timings are meaningless; use -c Release
 #endif
 
 var config = new TestWorldConfig { ProvinceCount = 3_000 * scale };
-var state = TestWorldGenerator.Generate(seed, config);
+var data = Sim.Scenario.StaticDataCompiler.Load(Path.Combine(AppContext.BaseDirectory, "data"));
+var state = TestWorldGenerator.Generate(data, seed, config);
 Console.WriteLine($"World (seed {seed}, scale {scale}x): {state.NationCount} nations, {state.States.Count} states, " +
                   $"{state.Provinces.Count} provinces, {state.Pops.Count} pops");
 PrintBucketLoad(state, SimTick.WeeklyBuckets, "Weekly");
@@ -101,7 +102,7 @@ static void PrintSaveCost(SimState state)
 
     raw.Position = 0;
     t0 = Stopwatch.GetTimestamp();
-    var loaded = SaveGame.Read(raw);
+    var loaded = SaveGame.Read(state.Data, raw);
     double readMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
 
     bool same = StateHash.Compute(loaded) == StateHash.Compute(state);

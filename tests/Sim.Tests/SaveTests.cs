@@ -18,7 +18,7 @@ public class SaveTests
     [Fact]
     public void Visit_CoversEverySimStateField()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         var visitor = new NameCollector { Names = new List<string>() };
         SimStateFields.Visit(state, ref visitor);
 
@@ -48,7 +48,7 @@ public class SaveTests
         var state = RunWithTraffic(ticks: 400);
         AssertEveryArrayHasNonZeroData(state); // otherwise a field missing from the save could load as zero unnoticed
 
-        var loaded = SaveGame.Read(ToStream(s => SaveGame.Write(state, s)));
+        var loaded = SaveGame.Read(TestData.Static, ToStream(s => SaveGame.Write(state, s)));
 
         Assert.Equal(StateHash.Compute(state), StateHash.Compute(loaded));
         Assert.Equal(state.Tick, loaded.Tick);
@@ -60,16 +60,16 @@ public class SaveTests
         var log = TrafficLog();
         const int saveAt = SimCalendar.TicksPerYear, end = 2 * SimCalendar.TicksPerYear;
 
-        var uninterrupted = TestWorldGenerator.Generate(2037);
+        var uninterrupted = TestWorldGenerator.Generate(TestData.Static, 2037);
         RunTo(uninterrupted, end, log);
 
-        var beforeSave = TestWorldGenerator.Generate(2037);
+        var beforeSave = TestWorldGenerator.Generate(TestData.Static, 2037);
         RunTo(beforeSave, saveAt, log);
         string path = Path.Combine(Path.GetTempPath(), $"aeh-test-{Guid.NewGuid():N}.save");
         try
         {
             SaveGame.WriteFile(beforeSave, path); // gzip-compressed file
-            var resumed = SaveGame.ReadFile(path);
+            var resumed = SaveGame.ReadFile(TestData.Static, path);
             RunTo(resumed, end, log);
 
             Assert.Equal(StateHash.Compute(uninterrupted), StateHash.Compute(resumed));
@@ -85,26 +85,26 @@ public class SaveTests
     [Fact]
     public void Read_RejectsAFileOfAnotherKind()
     {
-        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+        var bytes = SaveBytes(TestWorldGenerator.Generate(TestData.Static, 2037));
         bytes[0] = (byte)'X';
-        var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(bytes)));
+        var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, new MemoryStream(bytes)));
         Assert.Contains("Not a save", error.Message);
     }
 
     [Fact]
     public void Read_RejectsOtherMajorAndNewerMinorVersions()
     {
-        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+        var bytes = SaveBytes(TestWorldGenerator.Generate(TestData.Static, 2037));
 
         var otherMajor = (byte[])bytes.Clone();
         otherMajor[4] = (byte)(SaveGame.MajorVersion + 1); // major version, low byte
         Assert.Contains("different major version",
-            Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(otherMajor))).Message);
+            Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, new MemoryStream(otherMajor))).Message);
 
         var newerMinor = (byte[])bytes.Clone();
         newerMinor[6] = (byte)(SaveGame.MinorVersion + 1); // minor version, low byte
         Assert.Contains("newer than this build",
-            Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(newerMinor))).Message);
+            Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, new MemoryStream(newerMinor))).Message);
     }
 
     [Fact]
@@ -118,39 +118,40 @@ public class SaveTests
     [Fact]
     public void Read_RejectsTruncatedFiles()
     {
-        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+        var bytes = SaveBytes(TestWorldGenerator.Generate(TestData.Static, 2037));
         foreach (int length in new[] { 0, 3, 10, 30, bytes.Length / 2, bytes.Length - 1 })
         {
             var cut = bytes.AsSpan(0, length).ToArray();
-            Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(cut)));
+            Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, new MemoryStream(cut)));
         }
     }
 
     [Fact]
     public void Read_RejectsAbsurdCounts()
     {
-        var bytes = SaveBytes(TestWorldGenerator.Generate(2037));
+        var bytes = SaveBytes(TestWorldGenerator.Generate(TestData.Static, 2037));
         BitConverter.GetBytes(int.MaxValue).CopyTo(bytes, 20); // pop count in the header
-        Assert.Throws<InvalidDataException>(() => SaveGame.Read(new MemoryStream(bytes)));
+        Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, new MemoryStream(bytes)));
     }
 
     [Fact]
     public void Read_RejectsInconsistentLayout()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         state.Pops.Province[10] = state.Provinces.Count - 1; // a pop claiming the wrong province
 
-        var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
+        var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, ToStream(s => SaveGame.Write(state, s))));
         Assert.Contains("pop 10", error.Message);
     }
 
-    public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot", "is human", "region kind", "identity", "education" };
+    public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot", "is human", "region kind", "identity", "education",
+        "home nation", "owner", "owner shares", "automation", "capital slot", "negative capital" };
 
     [Theory]
     [MemberData(nameof(PhaseOneLayoutBreaks))]
     public void FindProblem_CatchesBrokenPhaseOneLayout(string what)
     {
-        var state = TestWorldGenerator.Generate(7, new TestWorldConfig { ProvinceCount = 10 });
+        var state = TestWorldGenerator.Generate(TestData.Static, 7, new TestWorldConfig { ProvinceCount = 10 });
         switch (what)
         {
             case "region": state.States.Region[1] = state.Regions.Count; break;
@@ -162,20 +163,42 @@ public class SaveTests
             case "region kind": state.Regions.Kind[5] = (Sim.Core.Stores.RegionKind)1; break;
             case "identity": state.Pops.Culture[state.Provinces.PopStart[0] + 4]++; break;
             case "education": state.Pops.EducationShare[3 * DataCounts.EducationLevels] += Fixed.FromRaw(1); break;
+            case "home nation": state.Corporations.HomeNation[2] = state.NationCount; break;
+            case "owner": state.Establishments.Owner[4 * Sim.Core.Stores.EstablishmentStore.MaxOwners] = state.Corporations.Count; break;
+            case "owner shares": state.Establishments.OwnerShare[4 * Sim.Core.Stores.EstablishmentStore.MaxOwners] = Fixed.FromRatio(1, 2); break;
+            case "automation": state.Establishments.AutomationAugmentation[4] = Fixed.One; break;
+            case "capital slot":
+                // farm/main has one generation, so slot 2 must stay empty.
+                int farm = Array.IndexOf(TestData.Static.Lines.Id, "farm/main");
+                state.Establishments.Capital[farm * DataCounts.GenerationsPerLine + 2] = Fixed.One;
+                break;
+            case "negative capital": state.Establishments.Capital[0] = -Fixed.One; break;
         }
         Assert.NotNull(SimStateLayout.FindProblem(state));
     }
 
     [Fact]
+    public void Read_RefusesASaveMadeWithDifferentData()
+    {
+        var state = TestWorldGenerator.Generate(TestData.Static, 7, new TestWorldConfig { ProvinceCount = 10 });
+        byte[] bytes = ToStream(s => SaveGame.Write(state, s)).ToArray();
+
+        var otherData = Sim.Scenario.StaticDataCompiler.Load(TestData.Directory);
+        otherData.Lines.OutputQty[0] += Fixed.One;
+        var error = Assert.Throws<InvalidDataException>(() => SaveGame.Read(otherData, new MemoryStream(bytes)));
+        Assert.Contains("different game data", error.Message);
+    }
+
+    [Fact]
     public void Read_RejectsCountsThatWouldOverflow()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         state.States.ProvinceCount[3] = int.MaxValue;
-        Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
+        Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, ToStream(s => SaveGame.Write(state, s))));
 
-        state = TestWorldGenerator.Generate(2037);
+        state = TestWorldGenerator.Generate(TestData.Static, 2037);
         state.Provinces.PopCount[3] = int.MaxValue;
-        Assert.Throws<InvalidDataException>(() => SaveGame.Read(ToStream(s => SaveGame.Write(state, s))));
+        Assert.Throws<InvalidDataException>(() => SaveGame.Read(TestData.Static, ToStream(s => SaveGame.Write(state, s))));
     }
 
     [Fact]
@@ -190,8 +213,8 @@ public class SaveTests
     [Fact]
     public void Layout_OfGeneratedWorlds_IsConsistent()
     {
-        Assert.Null(SimStateLayout.FindProblem(TestWorldGenerator.Generate(2037)));
-        Assert.Null(SimStateLayout.FindProblem(TestWorldGenerator.Generate(1, new TestWorldConfig { ProvinceCount = 10 })));
+        Assert.Null(SimStateLayout.FindProblem(TestWorldGenerator.Generate(TestData.Static, 2037)));
+        Assert.Null(SimStateLayout.FindProblem(TestWorldGenerator.Generate(TestData.Static, 1, new TestWorldConfig { ProvinceCount = 10 })));
     }
 
     // ---- Command logs ----
@@ -206,8 +229,8 @@ public class SaveTests
         for (int i = 0; i < log.Count; i++)
             Assert.Equal(Describe(log.All[i]), Describe(loaded.All[i]));
 
-        var a = TestWorldGenerator.Generate(2037);
-        var b = TestWorldGenerator.Generate(2037);
+        var a = TestWorldGenerator.Generate(TestData.Static, 2037);
+        var b = TestWorldGenerator.Generate(TestData.Static, 2037);
         RunTo(a, 400, log);
         RunTo(b, 400, loaded);
         Assert.Equal(StateHash.Compute(a), StateHash.Compute(b));
@@ -261,7 +284,7 @@ public class SaveTests
 
     private static SimState RunWithTraffic(int ticks)
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         RunTo(state, ticks, TrafficLog());
         return state;
     }
@@ -300,8 +323,10 @@ public class SaveTests
         public void Random(SimRandom random) { }
         public void Array<T>(string name, T[] array) where T : unmanaged
         {
-            // Every Phase 1 region is RegionKind.Earth (0). StateHashTests still proves this field is saved.
-            if (name == "Regions.Kind")
+            // Fields that are legitimately all zero in a generated world; StateHashTests still
+            // proves they are saved. Regions.Kind: every Phase 1 region is Earth (0).
+            // AutomationAugmentation: 2037 automation is all displacement (spec 5.3).
+            if (name == "Regions.Kind" || name == "Establishments.AutomationAugmentation")
                 return;
             var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(array.AsSpan());
             if (bytes.IndexOfAnyExcept((byte)0) < 0)

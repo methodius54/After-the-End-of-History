@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Sim.Core.Data;
+using Sim.Core.Stores;
 
 namespace Sim.Core
 {
@@ -24,6 +25,11 @@ namespace Sim.Core
         public int CultureCount = 120;
         public int LanguageCount = 100;
         public int ReligionCount = 12;
+        /// <summary>
+        /// Levels of capacity per million people for each line a state has, before a 50–150%
+        /// random factor: about 300,000 levels ($300tn of output a year) on 9 billion people.
+        /// </summary>
+        public Fixed LevelsPerMillionPeople = Fixed.FromRatio(1, 2);
     }
 
     /// <summary>
@@ -42,6 +48,16 @@ namespace Sim.Core
     /// Pops follow D1 in docs/phase1-plan.md: each province has 2 to 4 identity groups, and
     /// each group has one pop per occupation, in occupation order. The first group in a
     /// province is the owning nation's culture and language, and several times larger.
+    /// </para>
+    /// <para>
+    /// Establishments: every state has a line row for every line, and a line is present with
+    /// a probability by building category (services, housing and government everywhere,
+    /// extraction in a third of states). A present line gets capital in its base generation for
+    /// a size proportional to the state's population. Each establishment belongs entirely to
+    /// its nation's domestic sector corporation for its building type. Automation is the
+    /// 2037 base automation from the data, all as displacement (spec 5.3), averaged over the
+    /// building's lines; nations other than the majors copy a major's figures
+    /// (STOPGAP(SG-009)).
     /// </para>
     /// <para>Generation runs once, outside the tick, so it may allocate.</para>
     /// </remarks>
@@ -77,9 +93,9 @@ namespace Sim.Core
             { 10, 40, 40, 10 }, // capitalists
         };
 
-        public static SimState Generate(ulong seed) => Generate(seed, new TestWorldConfig());
+        public static SimState Generate(StaticData data, ulong seed) => Generate(data, seed, new TestWorldConfig());
 
-        public static SimState Generate(ulong seed, TestWorldConfig config)
+        public static SimState Generate(StaticData data, ulong seed, TestWorldConfig config)
         {
             Validate(config);
             var random = SimRandom.FromSeed(seed);
@@ -111,11 +127,11 @@ namespace Sim.Core
             }
 
             var counts = new SimStateCounts(config.NationCount, RegionCount, provincesPerState.Count,
-                config.ProvinceCount, popCount, SlotCount);
-            var state = new SimState(counts, random);
+                config.ProvinceCount, popCount, SlotCount, config.NationCount * data.Buildings.Count);
+            var state = new SimState(data, counts, random);
 
             for (int r = 0; r < RegionCount; r++)
-                state.Regions.Kind[r] = Stores.RegionKind.Earth;
+                state.Regions.Kind[r] = RegionKind.Earth;
 
             for (int slot = 0; slot < SlotCount; slot++)
             {
@@ -197,7 +213,84 @@ namespace Sim.Core
                 state.Pops.Size[first + (int)Occupation.ServiceWorkers] += (int)(groupSize - placed);
             }
 
+            GenerateEstablishments(state, random, config);
             return state;
+        }
+
+        /// <summary>Chance (percent) that a state has a given line, by building category.</summary>
+        private static int PresencePercent(string category, string building)
+        {
+            switch (building)
+            {
+                case "residential_housing": case "government_office": case "retail_hub":
+                case "school": case "hospital": case "construction_company":
+                    return 100;
+            }
+            switch (category)
+            {
+                case "extraction": return 35;
+                case "services": return 80;
+                case "energy": return 50;
+                default: return 40;
+            }
+        }
+
+        private static void GenerateEstablishments(SimState state, SimRandom random, TestWorldConfig config)
+        {
+            var data = state.Data;
+            int buildings = data.Buildings.Count;
+            int lines = data.Lines.Count;
+            var est = state.Establishments;
+            var corporations = state.Corporations;
+
+            for (int c = 0; c < corporations.Count; c++)
+                corporations.HomeNation[c] = c / buildings;
+
+            for (int s = 0; s < state.States.Count; s++)
+            {
+                int nation = state.States.Owner[s];
+                int major = nation < DataCounts.Majors ? nation : nation % DataCounts.Majors; // STOPGAP(SG-009)
+                long people = 0;
+                for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
+                    people += state.Pops.Size[i];
+                Fixed millions = Fixed.FromRatio(people, 1_000_000);
+
+                for (int b = 0; b < buildings; b++)
+                {
+                    int e = s * buildings + b;
+                    int corporation = nation * buildings + b;
+                    est.Owner[e * EstablishmentStore.MaxOwners] = corporation;
+                    est.OwnerShare[e * EstablishmentStore.MaxOwners] = Fixed.One;
+                    for (int k = 1; k < EstablishmentStore.MaxOwners; k++)
+                        est.Owner[e * EstablishmentStore.MaxOwners + k] = -1;
+
+                    int lineStart = data.Buildings.LineStart[b];
+                    int lineCount = data.Buildings.LineCount[b];
+                    Fixed automation = Fixed.Zero;
+                    for (int l = lineStart; l < lineStart + lineCount; l++)
+                    {
+                        automation += data.Lines.BaseAutomation2037[l * DataCounts.Majors + major];
+                        if (random.NextInt(100) >= PresencePercent(data.Buildings.Category[b], data.Buildings.Id[b]))
+                            continue;
+                        Fixed levels = millions * config.LevelsPerMillionPeople * Fixed.FromRatio(RandomBetween(random, 50, 150), 100);
+                        Fixed capital = levels * data.CapitalClasses.Kappa[data.Lines.CapitalClass[l]]
+                            * Fixed.FromInt(CapitalClassTable.MoneyUnitsPerLevelYear);
+                        int slot = BaseGenerationSlot(data, l);
+                        est.Capital[(s * lines + l) * DataCounts.GenerationsPerLine + slot] = capital;
+                        corporations.Cash[corporation] += capital * Fixed.FromRatio(2, 100); // working cash: 2% of capital
+                    }
+                    est.AutomationDisplacement[e] = automation / Fixed.FromInt(lineCount);
+                }
+            }
+        }
+
+        private static int BaseGenerationSlot(StaticData data, int line)
+        {
+            int start = data.Lines.GenerationStart[line];
+            for (int g = 0; g < data.Lines.GenerationCount[line]; g++)
+                if (data.Generations.IsBase[start + g])
+                    return g;
+            throw new System.InvalidOperationException($"line {data.Lines.Id[line]} has no base generation");
         }
 
         private static int PickOwner(SimRandom random, TestWorldConfig config)

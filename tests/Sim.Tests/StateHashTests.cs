@@ -32,14 +32,14 @@ public class StateHashTests
     public void SameSeed_GivesSameHash()
     {
         Assert.Equal(
-            StateHash.Compute(TestWorldGenerator.Generate(2037)),
-            StateHash.Compute(TestWorldGenerator.Generate(2037)));
+            StateHash.Compute(TestWorldGenerator.Generate(TestData.Static, 2037)),
+            StateHash.Compute(TestWorldGenerator.Generate(TestData.Static, 2037)));
     }
 
     [Fact]
     public void Compute_DoesNotChangeTheState()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         ulong first = StateHash.Compute(state);
         Assert.Equal(first, StateHash.Compute(state)); // e.g. reading the RNG must not advance it
     }
@@ -47,7 +47,7 @@ public class StateHashTests
     [Fact]
     public void Compute_AllocatesNothing()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         StateHash.Compute(state); // warm up, so JIT compilation isn't counted
 
         long before = GC.GetAllocatedBytesForCurrentThread();
@@ -66,7 +66,7 @@ public class StateHashTests
     [Fact]
     public void EveryField_AffectsTheHash()
     {
-        var state = TestWorldGenerator.Generate(2037);
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         ulong original = StateHash.Compute(state);
         var fields = SimStateReflection.AllFields(state).ToList();
         Assert.NotEmpty(fields);
