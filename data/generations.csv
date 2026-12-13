@@ -1,0 +1,37 @@
+# Technology generations (Phase 1 spec section 5.2, Appendix B generations table; learning
+# groups from section 5.8). Lines not listed here have one implicit base generation with a
+# 100% automation ceiling and the learning group from lines.csv.
+# line: a line id, or * for every line of the building.
+# modifiers (separated by ;): target, then *value (multiply), +value (add) or =value (set).
+# Targets: output, staff, electricity, upkeep, compute, wind_potential, input:<product>, and
+# inputs (every input except business_services).
+# Interpretations of the spec's wording:
+# - Steel gen 3 "electricity 3.5 MWh per t": 3.5 x 2,884 t = 10,094 MWh per level per day.
+# - Cars gen 1 "machinery +1.5 lots (engines)": per car, so +102.75 lots per level (68.5 cars).
+# - Cars gen 2 "batteries 0.07 MWh": per car, so 4.795 MWh per level; the base recipe's
+#   2.4 MWh is a blended fleet.
+# - Solar gen 2 "panel and inverter inputs x0.75": every input except business services.
+building,line,gen,name,unlock,base,ceiling,learning,modifiers
+steel_mill,*,1,Legacy integrated,known,no,0.5,standard,input:iron_ore*1.15;input:coal*1.15;input:natural_gas*1.15;staff*1.3
+steel_mill,*,2,Modern,known,yes,0.85,standard,
+steel_mill,direct_reduction,3,Hydrogen direct reduction,tech,no,1,standard,input:natural_gas=0;electricity=10094
+commodity_fab,main,1,200 mm legacy,known,no,0.7,standard,output*0.8;upkeep*0.7
+commodity_fab,main,2,300 mm mature,known,yes,0.95,standard,
+advanced_fab,main,1,DUV multi-patterning,known,no,0.85,standard,output*0.6;electricity*1.3;upkeep*1.3;staff*1.3
+advanced_fab,main,2,EUV,tech,yes,0.95,standard,
+advanced_fab,main,3,High-NA EUV and stacked transistors,tech,no,1,medium,output*1.5;electricity*1.1;upkeep*1.2
+power_plant,coal,1,Subcritical,known,no,0.6,standard,input:coal*1.2
+power_plant,coal,2,Ultra-supercritical,known,yes,0.85,standard,
+power_plant,gas,1,Open cycle,known,no,0.7,standard,input:natural_gas*1.5
+power_plant,gas,2,Combined cycle,known,yes,0.9,standard,
+power_plant,nuclear,1,Large light-water reactor,known,yes,0.8,standard,
+power_plant,nuclear,2,Gen III+ and small modular reactors,tech,no,0.9,medium,upkeep*0.85;input:nuclear_fuel*0.95;staff*0.7
+power_plant,solar,1,Crystalline silicon,known,yes,0.95,fast,
+power_plant,solar,2,Perovskite tandem,tech,no,0.95,fast,inputs*0.75
+power_plant,wind,1,Onshore,known,yes,0.9,medium,
+power_plant,wind,2,Large offshore and floating,tech,no,0.9,medium,inputs*0.9;wind_potential*2
+vehicle_plant,cars,1,Combustion,known,no,0.85,standard,input:batteries=0;input:machinery+102.75;input:copper*0.4;input:magnets=0
+vehicle_plant,cars,2,Electric,known,yes,0.95,medium,input:batteries=4.795
+vehicle_plant,cars,3,Autonomous electric,tech,no,1,medium,input:advanced_chips*5;compute*3;output*1.2
+vehicle_plant,vehicles,1,Diesel,known,no,0.85,standard,input:batteries=0;input:machinery*1.2
+vehicle_plant,vehicles,2,Electric and hybrid,known,yes,0.95,standard,

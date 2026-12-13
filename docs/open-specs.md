@@ -30,13 +30,6 @@ The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-00
 - **An answer needs:** capacity per government office level; cost per burden (tax collection, state-owned firms, welfare, tariffs and trade policy, retraining, state-directed credit).
 - **Known:** `phase1-economy-spec.md` sections 5.6 and 21.
 
-#### SPEC-014: telecoms network numbers
-
-- **Blocks:** telecoms prices and the telecoms operator's revenue.
-- **Question:** what are a telecom unit's reference price, price batch and daily price rate?
-- **An answer needs:** the three values, as Appendices A and D give them for electricity and compute.
-- **Known:** section 4.2 defines the telecoms operator (2,740 telecom units per level per day) and the draw of digital services (0.05 units per lot), but Appendices A and D have no telecoms row.
-
 ### Commands
 
 #### SPEC-017: where AI nations decide
@@ -63,6 +56,7 @@ All resolved on 2026-12-13 in the design sessions. Where the two documents diffe
 | SPEC-009: market regions and trade | Rules: `docs/spec-009-trade.md`, summarised in section 11. Scenario data is still open as SPEC-012 |
 | SPEC-010: command authority | Section 18 |
 | SPEC-011: state finances and the energy transition | Sections 13–17. The id was used in the design sessions (`spec-011-state-and-transition.md`) and never had an entry here |
+| SPEC-014: telecoms network numbers | Resolved 2026-12-13 from the spec's own definitions, following its intent: a level is 2,740 money units of output a day at reference price and the telecoms operator makes 2,740 units, so a telecom unit's reference price is 1.00; the batch rule (at least 10 money units) gives 10. The daily price rate is 2%, as for compute (a guess, tune in playtests). In `data/products.csv` |
 | SPEC-015: the sim calendar | Decided by the user 2026-12-13: a sim month is 30 ticks, a quarter 90, a year 360. Jobs stagger by `id % 30 == tick % 30` (monthly), `id % 90 == tick % 90` (quarterly) and `id % 360 == tick % 360` (yearly), where `id` is the state id or, for corporation jobs, the corporation id. The displayed calendar maps ticks to dates |
 | SPEC-016: Phase 1 scope, exit test and map | Decided by the user 2026-12-13: the consolidated spec defines Phase 1 (it replaces the `design.md` roadmap entry; no Unity work in Phase 1), built in the spec's section 19 order as milestones, each with its own exit check. Systems are built and tested on the generated test world, extended with nations, the 26 regions and establishments; the real 2037 Earth start state is separate work |
 

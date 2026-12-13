@@ -9,7 +9,7 @@ A multiplayer grand strategy and economic simulation set from 2037 to 2150. A Un
 
 ## Current phase
 
-**Phase 0: technical spike. COMPLETE (2026-12-12).** Exit test passed on the dev machine, on placeholder (SG-005) work: 10 years at max 1.8 ms per tick (4x world: 4.6 ms), 0 bytes allocated, identical hashes across runs and processes. Open stopgaps: SG-001, 002, 004, 005, 006, 007.
+**Phase 0: technical spike. COMPLETE (2026-12-12).** Exit test passed on the dev machine, on placeholder (SG-005) work: 10 years at max 1.8 ms per tick (4x world: 4.6 ms), 0 bytes allocated, identical hashes across runs and processes. Open stopgaps: SG-001, 002, 004, 005, 006, 007, 008.
 
 **Phase 1: the Earth economy. NOT STARTED.** SPEC-001 to SPEC-011 were resolved on 2026-12-13 (`docs/phase1-economy-spec.md`, `docs/spec-009-trade.md`). Decided 2026-12-13: the spec defines Phase 1, built as milestones in its section 19 order, each with its own exit check; no Unity work; systems run on the generated test world, and the real 2037 Earth start state is separate work (SPEC-016). The sim year is 360 ticks: month 30, quarter 90 (SPEC-015). Plan approved 2026-12-13: `docs/phase1-plan.md` (pops are province × identity group × occupation, with education and age as shares, D1). Current milestone: M0, foundations.
 
@@ -125,7 +125,7 @@ The sim year is 360 ticks (`SimCalendar`, SPEC-015).
 /docs                design.md, research.md
 ```
 
-Solution: `AfterTheEndOfHistory.sln`, in the classic `.sln` format rather than `.slnx`, so csharp-ls can load it (stopgap SG-002). Exists so far: `src/Sim.Core`, `tests/Sim.Tests`, `tools/Bench`. TODO: confirm the rest of the layout once the Unity project is created.
+Solution: `AfterTheEndOfHistory.sln`, in the classic `.sln` format rather than `.slnx`, so csharp-ls can load it (stopgap SG-002). Exists so far: `src/Sim.Core`, `src/Sim.Scenario` (reads `data/*.csv` into `Sim.Core.Data.StaticData`), `tests/Sim.Tests`, `tools/Bench`, and `data/` (game data files). TODO: confirm the rest of the layout once the Unity project is created.
 
 **Target frameworks:**
 - `Sim.Core` targets `netstandard2.1` with `LangVersion` 9.0, so the compiled DLL loads in Unity and its code also compiles there. Keep every project Unity will load on these settings.

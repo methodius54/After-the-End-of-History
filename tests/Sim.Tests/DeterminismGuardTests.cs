@@ -17,6 +17,15 @@ public class DeterminismGuardTests
         Assert.True(violations.Count == 0, "Determinism violations in Sim.Core:\n" + string.Join("\n", violations));
     }
 
+    [Fact]
+    public void SimScenario_HasNoDeterminismViolations()
+    {
+        // The data compiler feeds the sim, so it follows the same rules.
+        var violations = IlScanner.Scan(typeof(Sim.Scenario.StaticDataCompiler).Assembly);
+
+        Assert.True(violations.Count == 0, "Determinism violations in Sim.Scenario:\n" + string.Join("\n", violations));
+    }
+
     // The tests below check the scanner itself, so a broken scanner can't pass silently.
 
     [Fact]
