@@ -102,6 +102,7 @@ public class StateHashTests
             case int[] a: { int i = a.Length / 2, old = a[i]; a[i]++; return () => a[i] = old; }
             case short[] a: { int i = a.Length / 2; short old = a[i]; a[i]++; return () => a[i] = old; }
             case byte[] a: { int i = a.Length / 2; byte old = a[i]; a[i]++; return () => a[i] = old; }
+            case bool[] a: { int i = a.Length / 2; bool old = a[i]; a[i] = !old; return () => a[i] = old; }
             case Fixed[] a: { int i = a.Length / 2; var old = a[i]; a[i] = old + Fixed.FromRaw(1); return () => a[i] = old; }
 
             default:

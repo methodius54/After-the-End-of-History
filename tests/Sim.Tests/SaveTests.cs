@@ -143,6 +143,24 @@ public class SaveTests
         Assert.Contains("pop 10", error.Message);
     }
 
+    public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot" };
+
+    [Theory]
+    [MemberData(nameof(PhaseOneLayoutBreaks))]
+    public void FindProblem_CatchesBrokenPhaseOneLayout(string what)
+    {
+        var state = TestWorldGenerator.Generate(7, new TestWorldConfig { ProvinceCount = 10 });
+        switch (what)
+        {
+            case "region": state.States.Region[1] = state.Regions.Count; break;
+            case "occupation": state.Pops.Occupation[3] = 4; break;
+            case "negative": state.Pops.Size[3] = -1; break;
+            case "slot": state.Slots.Nation[2] = state.NationCount; break;
+            case "corporation slot": state.Slots.Corporation[2] = 0; break;
+        }
+        Assert.NotNull(SimStateLayout.FindProblem(state));
+    }
+
     [Fact]
     public void Read_RejectsCountsThatWouldOverflow()
     {
@@ -277,6 +295,9 @@ public class SaveTests
         public void Random(SimRandom random) { }
         public void Array<T>(string name, T[] array) where T : unmanaged
         {
+            // Every Phase 1 region is RegionKind.Earth (0). StateHashTests still proves this field is saved.
+            if (name == "Regions.Kind")
+                return;
             var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(array.AsSpan());
             if (bytes.IndexOfAnyExcept((byte)0) < 0)
                 Empty.Add(name);

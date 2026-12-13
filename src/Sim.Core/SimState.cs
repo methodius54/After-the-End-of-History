@@ -40,21 +40,57 @@ namespace Sim.Core
 
         // ---- Stores: one per entity kind or system, each with its own arrays and VisitArrays ----
 
+        public readonly RegionStore Regions;
         public readonly StateStore States;
         public readonly ProvinceStore Provinces;
         public readonly PopStore Pops;
+        public readonly SlotStore Slots;
 
         /// <summary>Allocates every array at its final size. All values start at zero.</summary>
-        public SimState(int nationCount, int stateCount, int provinceCount, int popCount, SimRandom random)
+        public SimState(in SimStateCounts counts, SimRandom random)
         {
-            if (nationCount <= 0 || stateCount <= 0 || provinceCount <= 0 || popCount <= 0)
-                throw new ArgumentOutOfRangeException(nameof(nationCount), "Entity counts must be positive.");
+            if (counts.Nations <= 0 || counts.Regions <= 0 || counts.States <= 0 || counts.Provinces <= 0
+                || counts.Pops <= 0 || counts.Slots <= 0)
+                throw new ArgumentOutOfRangeException(nameof(counts), "Entity counts must be positive.");
 
-            NationCount = nationCount;
+            NationCount = counts.Nations;
             Random = random ?? throw new ArgumentNullException(nameof(random));
-            States = new StateStore(stateCount);
-            Provinces = new ProvinceStore(provinceCount);
-            Pops = new PopStore(popCount);
+            Regions = new RegionStore(counts.Regions);
+            States = new StateStore(counts.States);
+            Provinces = new ProvinceStore(counts.Provinces);
+            Pops = new PopStore(counts.Pops);
+            Slots = new SlotStore(counts.Slots);
+        }
+
+        /// <summary>The entity counts this state was built with.</summary>
+        public SimStateCounts Counts => new SimStateCounts(NationCount, Regions.Count, States.Count, Provinces.Count, Pops.Count, Slots.Count);
+    }
+
+    /// <summary>
+    /// How many of each entity a <see cref="SimState"/> holds. Fixed for the state's lifetime;
+    /// saves store them in their header.
+    /// </summary>
+    /// <remarks>
+    /// <b>C# note:</b> a small <c>readonly struct</c> passed with <c>in</c> (by read-only
+    /// reference), so six numbers travel together without allocating an object.
+    /// </remarks>
+    public readonly struct SimStateCounts
+    {
+        public readonly int Nations;
+        public readonly int Regions;
+        public readonly int States;
+        public readonly int Provinces;
+        public readonly int Pops;
+        public readonly int Slots;
+
+        public SimStateCounts(int nations, int regions, int states, int provinces, int pops, int slots)
+        {
+            Nations = nations;
+            Regions = regions;
+            States = states;
+            Provinces = provinces;
+            Pops = pops;
+            Slots = slots;
         }
     }
 }

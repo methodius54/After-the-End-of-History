@@ -18,6 +18,9 @@ namespace Sim.Core.Data
         Farmers, Labourers, ServiceWorkers, Skilled, Military, Officials, Professionals, Technologists, Capitalists,
     }
 
+    /// <summary>Education levels (Phase 1 spec 7.1, 8.1). A pop holds a share at each level.</summary>
+    public enum EducationLevel : byte { Basic, Secondary, Tertiary, Advanced }
+
     /// <summary>Which automation applies to a line (Phase 1 spec 5.3).</summary>
     public enum AutomationPath : byte { Physical, Cognitive }
 
@@ -44,6 +47,7 @@ namespace Sim.Core.Data
     public static class DataCounts
     {
         public const int Occupations = 9;
+        public const int EducationLevels = 4;
         public const int Majors = 4;
     }
 }

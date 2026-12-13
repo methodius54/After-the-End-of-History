@@ -11,6 +11,8 @@ namespace Sim.Core.Stores
 
         /// <summary>Owning nation index.</summary>
         public readonly int[] Owner;
+        /// <summary>Market region index (Phase 1 spec section 3, SPEC-009 section 1).</summary>
+        public readonly int[] Region;
         public readonly int[] ProvinceStart;
         public readonly int[] ProvinceCount;
         /// <summary>First pop of the state's first province. Redundant with the province ranges, kept for staggered jobs.</summary>
@@ -21,6 +23,7 @@ namespace Sim.Core.Stores
         {
             Count = count;
             Owner = new int[count];
+            Region = new int[count];
             ProvinceStart = new int[count];
             ProvinceCount = new int[count];
             PopStart = new int[count];
@@ -35,6 +38,7 @@ namespace Sim.Core.Stores
             visitor.Array("States.ProvinceCount", ProvinceCount);
             visitor.Array("States.PopStart", PopStart);
             visitor.Array("States.PopCount", PopCount);
+            visitor.Array("States.Region", Region);
         }
     }
 }
