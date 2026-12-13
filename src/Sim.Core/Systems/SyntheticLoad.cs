@@ -80,7 +80,7 @@ namespace Sim.Core.Systems
                 var rate = Fixed.FromRaw(random.NextInt(21) - 10); // −0.0010 to +0.0010
                 long change = (Fixed.FromInt(size[i]) * rate).ToLongTruncated();
                 long newSize = size[i] + change;
-                size[i] = newSize < 1 ? 1 : (int)newSize;
+                size[i] = newSize < 0 ? 0 : (int)newSize; // zero-size pops are valid (D1)
             }
         }
     }

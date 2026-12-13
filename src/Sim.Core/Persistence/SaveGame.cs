@@ -12,7 +12,7 @@ namespace Sim.Core.Persistence
     /// <remarks>
     /// <para>
     /// <b>Format</b> (all little-endian): the magic bytes "AEHS", the format version as two
-    /// uint16 (major, minor), the four entity counts as int32 (so the reader can allocate the
+    /// uint16 (major, minor), the six entity counts as int32 (so the reader can allocate the
     /// state), then every field in <see cref="SimStateFields.Visit"/> order: counts and the tick
     /// as int32, the RNG as 4 uint64, and each array as an int32 length followed by its raw
     /// element bytes.
@@ -30,7 +30,7 @@ namespace Sim.Core.Persistence
     /// </remarks>
     public static class SaveGame
     {
-        public const ushort MajorVersion = 1;
+        public const ushort MajorVersion = 2;
         public const ushort MinorVersion = 0;
 
         /// <summary>Largest entity count a save may declare: guards against a corrupt file asking for gigabytes.</summary>
@@ -62,10 +62,13 @@ namespace Sim.Core.Persistence
             stream.Write(Magic);
             BinaryIO.WriteUInt16(stream, MajorVersion);
             BinaryIO.WriteUInt16(stream, MinorVersion);
-            BinaryIO.WriteInt32(stream, state.NationCount);
-            BinaryIO.WriteInt32(stream, state.States.Count);
-            BinaryIO.WriteInt32(stream, state.Provinces.Count);
-            BinaryIO.WriteInt32(stream, state.Pops.Count);
+            var counts = state.Counts;
+            BinaryIO.WriteInt32(stream, counts.Nations);
+            BinaryIO.WriteInt32(stream, counts.Regions);
+            BinaryIO.WriteInt32(stream, counts.States);
+            BinaryIO.WriteInt32(stream, counts.Provinces);
+            BinaryIO.WriteInt32(stream, counts.Pops);
+            BinaryIO.WriteInt32(stream, counts.Slots);
 
             var visitor = new WriteVisitor(stream);
             SimStateFields.Visit(state, ref visitor);
@@ -79,13 +82,16 @@ namespace Sim.Core.Persistence
             ushort minor = BinaryIO.ReadUInt16(stream);
             BinaryIO.CheckVersion(major, minor, MajorVersion, MinorVersion, "save");
 
-            int nations = ReadCount(stream, "nation");
-            int states = ReadCount(stream, "state");
-            int provinces = ReadCount(stream, "province");
-            int pops = ReadCount(stream, "pop");
+            var counts = new SimStateCounts(
+                nations: ReadCount(stream, "nation"),
+                regions: ReadCount(stream, "region"),
+                states: ReadCount(stream, "state"),
+                provinces: ReadCount(stream, "province"),
+                pops: ReadCount(stream, "pop"),
+                slots: ReadCount(stream, "slot"));
 
             // The RNG gets a placeholder seed here; the visitor restores the saved state into it.
-            var state = new SimState(nations, states, provinces, pops, SimRandom.FromSeed(0));
+            var state = new SimState(counts, SimRandom.FromSeed(0));
             var visitor = new ReadVisitor(stream);
             SimStateFields.Visit(state, ref visitor);
 

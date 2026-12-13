@@ -1,24 +1,29 @@
 using System.Collections.Generic;
+using Sim.Core.Data;
 
 namespace Sim.Core
 {
-    /// <summary>Size and shape of a generated test world. Defaults match the Phase 0 target.</summary>
+    /// <summary>Size and shape of a generated test world. Defaults give about 3,000 provinces and 81,000 pops.</summary>
     public sealed class TestWorldConfig
     {
         public int ProvinceCount = 3_000;
+        /// <summary>At least 4: nations 0 to 3 are the four majors, in <see cref="Major"/> order.</summary>
         public int NationCount = 50;
         public int MinProvincesPerState = 3;
         public int MaxProvincesPerState = 9;
-        public int MinPopsPerProvince = 15;
-        public int MaxPopsPerProvince = 45;
-        public int MinPopSize = 1_000;
-        public int MaxPopSize = 200_000;
-        public int PopTypeCount = 9;
+        /// <summary>Identity groups (culture, language, religion) per province; each has 9 occupation pops.</summary>
+        public int MinIdentityGroups = 2;
+        public int MaxIdentityGroups = 4;
+        /// <summary>People per minority identity group. About 3 million people per province, 9 billion in all.</summary>
+        public int MinGroupSize = 50_000;
+        public int MaxGroupSize = 700_000;
+        /// <summary>How many times larger the native group (the owner's culture) is than a minority group: about 75% native.</summary>
+        public int NativeGroupMultiplier = 6;
+        /// <summary>How much likelier a major is to own a given state than another nation.</summary>
+        public int MajorStateWeight = 8;
         public int CultureCount = 120;
         public int LanguageCount = 100;
         public int ReligionCount = 12;
-        /// <summary>Chance that a pop's culture and language come from the owning nation rather than at random.</summary>
-        public Fixed NativeShare = Fixed.FromRatio(9, 10);
     }
 
     /// <summary>
@@ -27,11 +32,51 @@ namespace Sim.Core
     /// <see cref="SimRandom"/>, drawn in a fixed order, and the sim continues from that RNG.
     /// </summary>
     /// <remarks>
-    /// Not a real scenario: the numbers have plausible sizes but no geography or history.
-    /// Generation runs once, outside the tick, so it may allocate.
+    /// <para>
+    /// Not a real scenario (SPEC-016): plausible sizes, no geography or history. Nations 0 to 3
+    /// are the four majors (United States, Europe, China, Russia), more likely to own states,
+    /// each in its own market regions from SPEC-009's table; every other nation has one home
+    /// region among the rest. There are 4 player slots, one per major; slot 0 is human.
+    /// </para>
+    /// <para>
+    /// Pops follow D1 in docs/phase1-plan.md: each province has 2 to 4 identity groups, and
+    /// each group has one pop per occupation, in occupation order. The first group in a
+    /// province is the owning nation's culture and language, and several times larger.
+    /// </para>
+    /// <para>Generation runs once, outside the tick, so it may allocate.</para>
     /// </remarks>
     public static class TestWorldGenerator
     {
+        public const int RegionCount = 26;
+        public const int SlotCount = DataCounts.Majors;
+
+        // Region ids from SPEC-009 section 1 (docs/spec-009-trade.md).
+        private static readonly int[] UnitedStatesRegions = { 0, 1, 2 };
+        private static readonly int[] EuropeRegions = { 7, 8, 9, 10 };
+        private static readonly int[] ChinaRegions = { 21, 22 };
+        private static readonly int[] RussiaRegions = { 12, 13 };
+        private static readonly int[] OtherRegions = { 3, 4, 5, 6, 11, 14, 15, 16, 17, 18, 19, 20, 23, 24, 25 };
+
+        /// <summary>Typical occupation weights (percent), each scaled by 50–150% per identity group.</summary>
+        private static readonly int[] OccupationWeights = { 10, 20, 30, 15, 1, 3, 12, 6, 3 };
+
+        /// <summary>
+        /// Education shares (percent: basic, secondary, tertiary, advanced) by occupation, chosen to
+        /// respect each occupation's minimum education (Phase 1 spec 8.1). Test values, not data.
+        /// </summary>
+        private static readonly int[,] EducationByOccupation =
+        {
+            { 60, 35, 5, 0 },  // farmers
+            { 40, 55, 5, 0 },  // labourers
+            { 25, 60, 15, 0 }, // service workers
+            { 0, 80, 20, 0 },  // skilled workers
+            { 0, 80, 18, 2 },  // military
+            { 0, 40, 55, 5 },  // officials
+            { 0, 0, 80, 20 },  // professionals
+            { 0, 0, 65, 35 },  // technologists
+            { 10, 40, 40, 10 }, // capitalists
+        };
+
         public static SimState Generate(ulong seed) => Generate(seed, new TestWorldConfig());
 
         public static SimState Generate(ulong seed, TestWorldConfig config)
@@ -39,10 +84,11 @@ namespace Sim.Core
             Validate(config);
             var random = SimRandom.FromSeed(seed);
 
-            // Pass 1: structure. Group provinces into states and give each province a pop count.
+            // Pass 1: structure. Group provinces into states; give each state an owner and a region.
             // List<T> is like Java's ArrayList; fine here, since this isn't tick code.
             var provincesPerState = new List<int>();
             var stateOwners = new List<int>();
+            var stateRegions = new List<int>();
             int assigned = 0;
             while (assigned < config.ProvinceCount)
             {
@@ -50,26 +96,42 @@ namespace Sim.Core
                 if (size > config.ProvinceCount - assigned)
                     size = config.ProvinceCount - assigned; // last state takes the remainder
                 provincesPerState.Add(size);
-                stateOwners.Add(random.NextInt(config.NationCount));
+                int owner = PickOwner(random, config);
+                stateOwners.Add(owner);
+                stateRegions.Add(PickRegion(random, owner));
                 assigned += size;
             }
 
-            var popsPerProvince = new int[config.ProvinceCount];
+            var groupsPerProvince = new int[config.ProvinceCount];
             int popCount = 0;
             for (int p = 0; p < config.ProvinceCount; p++)
             {
-                popsPerProvince[p] = RandomBetween(random, config.MinPopsPerProvince, config.MaxPopsPerProvince);
-                popCount += popsPerProvince[p];
+                groupsPerProvince[p] = RandomBetween(random, config.MinIdentityGroups, config.MaxIdentityGroups);
+                popCount += groupsPerProvince[p] * DataCounts.Occupations;
             }
 
-            var state = new SimState(config.NationCount, provincesPerState.Count, config.ProvinceCount, popCount, random);
+            var counts = new SimStateCounts(config.NationCount, RegionCount, provincesPerState.Count,
+                config.ProvinceCount, popCount, SlotCount);
+            var state = new SimState(counts, random);
 
-            // Pass 2: fill ranges. Provinces and pops are laid out contiguously in state order.
+            for (int r = 0; r < RegionCount; r++)
+                state.Regions.Kind[r] = Stores.RegionKind.Earth;
+
+            for (int slot = 0; slot < SlotCount; slot++)
+            {
+                state.Slots.Nation[slot] = slot; // slot i plays major i
+                state.Slots.Corporation[slot] = -1;
+                state.Slots.IsHuman[slot] = (byte)(slot == 0 ? 1 : 0);
+            }
+
+            // Pass 2: fill ranges. Provinces and pops are laid out contiguously in state order,
+            // each identity group's pops in occupation order.
             int province = 0;
             int pop = 0;
             for (int s = 0; s < state.States.Count; s++)
             {
                 state.States.Owner[s] = stateOwners[s];
+                state.States.Region[s] = stateRegions[s];
                 state.States.ProvinceStart[s] = province;
                 state.States.ProvinceCount[s] = provincesPerState[s];
                 state.States.PopStart[s] = pop;
@@ -78,37 +140,83 @@ namespace Sim.Core
                 {
                     state.Provinces.State[province] = s;
                     state.Provinces.PopStart[province] = pop;
-                    state.Provinces.PopCount[province] = popsPerProvince[province];
+                    state.Provinces.PopCount[province] = groupsPerProvince[province] * DataCounts.Occupations;
 
-                    for (int j = 0; j < popsPerProvince[province]; j++, pop++)
+                    for (int j = 0; j < state.Provinces.PopCount[province]; j++, pop++)
+                    {
                         state.Pops.Province[pop] = province;
+                        state.Pops.Occupation[pop] = (byte)(j % DataCounts.Occupations);
+                    }
                 }
 
                 state.States.PopCount[s] = pop - state.States.PopStart[s];
             }
 
-            // Pass 3: pop attributes, in pop order.
-            for (int i = 0; i < popCount; i++)
+            // Pass 3: identity groups and pop attributes, in pop order.
+            var weights = new long[DataCounts.Occupations];
+            for (int first = 0; first < popCount; first += DataCounts.Occupations)
             {
-                int nation = state.States.Owner[state.Provinces.State[state.Pops.Province[i]]];
+                int p = state.Pops.Province[first];
+                int nation = state.States.Owner[state.Provinces.State[p]];
+                bool native = first == state.Provinces.PopStart[p];
 
-                state.Pops.Size[i] = RandomBetween(random, config.MinPopSize, config.MaxPopSize);
-                state.Pops.Type[i] = (byte)random.NextInt(config.PopTypeCount);
-                state.Pops.Culture[i] = (short)(random.Chance(config.NativeShare)
-                    ? nation % config.CultureCount
-                    : random.NextInt(config.CultureCount));
-                state.Pops.Language[i] = (short)(random.Chance(config.NativeShare)
-                    ? nation % config.LanguageCount
-                    : random.NextInt(config.LanguageCount));
-                state.Pops.Religion[i] = (byte)random.NextInt(config.ReligionCount);
-                state.Pops.AgeBand[i] = (byte)random.NextInt(3);
-                state.Pops.Education[i] = (byte)random.NextInt(3);
-                state.Pops.Wealth[i] = RandomScale(random);
-                state.Pops.Militancy[i] = RandomScale(random);
-                state.Pops.Consciousness[i] = RandomScale(random);
+                short culture = (short)(native ? nation % config.CultureCount : random.NextInt(config.CultureCount));
+                short language = (short)(native ? nation % config.LanguageCount : random.NextInt(config.LanguageCount));
+                byte religion = (byte)random.NextInt(config.ReligionCount);
+                long groupSize = RandomBetween(random, config.MinGroupSize, config.MaxGroupSize) * (native ? config.NativeGroupMultiplier : 1L);
+                var working = Fixed.FromRaw(RandomBetween(random, 4_500, 5_500));
+                var retired = Fixed.FromRaw(RandomBetween(random, 1_000, 2_500));
+
+                long totalWeight = 0;
+                for (int o = 0; o < DataCounts.Occupations; o++)
+                {
+                    weights[o] = OccupationWeights[o] * (long)RandomBetween(random, 50, 150);
+                    totalWeight += weights[o];
+                }
+
+                long placed = 0;
+                for (int o = 0; o < DataCounts.Occupations; o++)
+                {
+                    int i = first + o;
+                    long size = groupSize * weights[o] / totalWeight;
+                    placed += size;
+                    state.Pops.Size[i] = (int)size;
+                    state.Pops.Culture[i] = culture;
+                    state.Pops.Language[i] = language;
+                    state.Pops.Religion[i] = religion;
+                    state.Pops.WorkingShare[i] = working;
+                    state.Pops.RetiredShare[i] = retired;
+                    for (int level = 0; level < DataCounts.EducationLevels; level++)
+                        state.Pops.EducationShare[i * DataCounts.EducationLevels + level] =
+                            Fixed.FromRatio(EducationByOccupation[o, level], 100);
+                    state.Pops.Wealth[i] = RandomScale(random);
+                    state.Pops.Militancy[i] = RandomScale(random);
+                    state.Pops.Consciousness[i] = RandomScale(random);
+                }
+                // Truncation leftovers go to service workers, the largest group.
+                state.Pops.Size[first + (int)Occupation.ServiceWorkers] += (int)(groupSize - placed);
             }
 
             return state;
+        }
+
+        private static int PickOwner(SimRandom random, TestWorldConfig config)
+        {
+            int majorTotal = DataCounts.Majors * config.MajorStateWeight;
+            int pick = random.NextInt(majorTotal + config.NationCount - DataCounts.Majors);
+            return pick < majorTotal ? pick / config.MajorStateWeight : DataCounts.Majors + (pick - majorTotal);
+        }
+
+        private static int PickRegion(SimRandom random, int owner)
+        {
+            switch (owner)
+            {
+                case (int)Major.UnitedStates: return UnitedStatesRegions[random.NextInt(UnitedStatesRegions.Length)];
+                case (int)Major.Europe: return EuropeRegions[random.NextInt(EuropeRegions.Length)];
+                case (int)Major.China: return ChinaRegions[random.NextInt(ChinaRegions.Length)];
+                case (int)Major.Russia: return RussiaRegions[random.NextInt(RussiaRegions.Length)];
+                default: return OtherRegions[(owner - DataCounts.Majors) % OtherRegions.Length];
+            }
         }
 
         /// <summary>
@@ -118,13 +226,16 @@ namespace Sim.Core
         private static void Validate(TestWorldConfig c)
         {
             Require(c.ProvinceCount >= 1, "ProvinceCount must be at least 1.");
-            Require(c.NationCount >= 1, "NationCount must be at least 1.");
+            Require(c.NationCount >= DataCounts.Majors, "NationCount must be at least 4 (the majors).");
             Require(c.MinProvincesPerState >= 1 && c.MinProvincesPerState <= c.MaxProvincesPerState,
                 "Provinces per state need 1 <= Min <= Max.");
-            Require(c.MinPopsPerProvince >= 1 && c.MinPopsPerProvince <= c.MaxPopsPerProvince,
-                "Pops per province need 1 <= Min <= Max.");
-            Require(c.MinPopSize >= 0 && c.MinPopSize <= c.MaxPopSize, "Pop size needs 0 <= Min <= Max.");
-            Require(c.PopTypeCount >= 1 && c.PopTypeCount <= byte.MaxValue + 1, "PopTypeCount must fit a byte (1 to 256).");
+            Require(c.MinIdentityGroups >= 1 && c.MinIdentityGroups <= c.MaxIdentityGroups,
+                "Identity groups per province need 1 <= Min <= Max.");
+            Require(c.NativeGroupMultiplier >= 1 && c.NativeGroupMultiplier <= 100, "NativeGroupMultiplier must be 1 to 100.");
+            Require(c.MinGroupSize >= 0 && c.MinGroupSize <= c.MaxGroupSize
+                && (long)c.MaxGroupSize * c.NativeGroupMultiplier <= int.MaxValue,
+                "Group size needs 0 <= Min <= Max, and Max × NativeGroupMultiplier must fit an int.");
+            Require(c.MajorStateWeight >= 1, "MajorStateWeight must be at least 1.");
             Require(c.ReligionCount >= 1 && c.ReligionCount <= byte.MaxValue + 1, "ReligionCount must fit a byte (1 to 256).");
             Require(c.CultureCount >= 1 && c.CultureCount <= short.MaxValue + 1, "CultureCount must fit a short (1 to 32,768).");
             Require(c.LanguageCount >= 1 && c.LanguageCount <= short.MaxValue + 1, "LanguageCount must fit a short (1 to 32,768).");

@@ -48,15 +48,19 @@ namespace Sim.Core
             // save format and the hash: a new store goes at the end, and a new array at the end
             // of its store's VisitArrays, with a save version bump.
             visitor.Count(nameof(SimState.NationCount), state.NationCount);
+            visitor.Count("Regions.Count", state.Regions.Count);
             visitor.Count("States.Count", state.States.Count);
             visitor.Count("Provinces.Count", state.Provinces.Count);
             visitor.Count("Pops.Count", state.Pops.Count);
+            visitor.Count("Slots.Count", state.Slots.Count);
             visitor.Tick(ref state.Tick);
             visitor.Random(state.Random);
 
+            state.Regions.VisitArrays(ref visitor);
             state.States.VisitArrays(ref visitor);
             state.Provinces.VisitArrays(ref visitor);
             state.Pops.VisitArrays(ref visitor);
+            state.Slots.VisitArrays(ref visitor);
         }
     }
 }

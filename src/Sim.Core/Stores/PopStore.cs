@@ -1,7 +1,14 @@
+using Sim.Core.Data;
+
 namespace Sim.Core.Stores
 {
     /// <summary>
-    /// Per-pop data, one array element per pop id. Pops are contiguous by province.
+    /// Per-pop data, one array element per pop id (D1 in docs/phase1-plan.md). A pop is the
+    /// people of one identity group (culture, language, religion) in one province with one
+    /// occupation. Every identity group in a province has all 9 occupation pops, in
+    /// <see cref="Occupation"/> order, so a pop's size can be zero and people change occupation
+    /// by moving between existing pops. Education and age are shares inside the pop.
+    /// Pops are contiguous by province.
     /// </summary>
     public sealed class PopStore
     {
@@ -10,22 +17,27 @@ namespace Sim.Core.Stores
 
         /// <summary>Province index the pop lives in.</summary>
         public readonly int[] Province;
-        /// <summary>Number of people.</summary>
+        /// <summary>Number of people. Can be zero.</summary>
         public readonly int[] Size;
-        /// <summary>Job class (one of nine types).</summary>
-        public readonly byte[] Type;
+        /// <summary>The pop's <see cref="Data.Occupation"/>, matching its position in its identity group.</summary>
+        public readonly byte[] Occupation;
         public readonly short[] Culture;
         public readonly short[] Language;
         public readonly byte[] Religion;
-        /// <summary>0 young, 1 working, 2 retired.</summary>
-        public readonly byte[] AgeBand;
-        /// <summary>0 low, 1 mid, 2 high.</summary>
-        public readonly byte[] Education;
-        /// <summary>0 to 10 scale.</summary>
+        /// <summary>
+        /// Share of the pop at each <see cref="EducationLevel"/>, summing to 1:
+        /// [pop × <see cref="DataCounts.EducationLevels"/> + level].
+        /// </summary>
+        public readonly Fixed[] EducationShare;
+        /// <summary>Share of the pop of working age (Phase 1 spec 7.1, 8: labour force = size × working share).</summary>
+        public readonly Fixed[] WorkingShare;
+        /// <summary>Share of the pop that is retired.</summary>
+        public readonly Fixed[] RetiredShare;
+        /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder used by the synthetic load until M3.</summary>
         public readonly Fixed[] Wealth;
-        /// <summary>0 to 10 scale.</summary>
+        /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder scale until M3 (the spec's is 0 to 100).</summary>
         public readonly Fixed[] Militancy;
-        /// <summary>0 to 10 scale.</summary>
+        /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder used by the synthetic load until M3.</summary>
         public readonly Fixed[] Consciousness;
 
         public PopStore(int count)
@@ -33,12 +45,13 @@ namespace Sim.Core.Stores
             Count = count;
             Province = new int[count];
             Size = new int[count];
-            Type = new byte[count];
+            Occupation = new byte[count];
             Culture = new short[count];
             Language = new short[count];
             Religion = new byte[count];
-            AgeBand = new byte[count];
-            Education = new byte[count];
+            EducationShare = new Fixed[count * DataCounts.EducationLevels];
+            WorkingShare = new Fixed[count];
+            RetiredShare = new Fixed[count];
             Wealth = new Fixed[count];
             Militancy = new Fixed[count];
             Consciousness = new Fixed[count];
@@ -49,12 +62,13 @@ namespace Sim.Core.Stores
         {
             visitor.Array("Pops.Province", Province);
             visitor.Array("Pops.Size", Size);
-            visitor.Array("Pops.Type", Type);
+            visitor.Array("Pops.Occupation", Occupation);
             visitor.Array("Pops.Culture", Culture);
             visitor.Array("Pops.Language", Language);
             visitor.Array("Pops.Religion", Religion);
-            visitor.Array("Pops.AgeBand", AgeBand);
-            visitor.Array("Pops.Education", Education);
+            visitor.Array("Pops.EducationShare", EducationShare);
+            visitor.Array("Pops.WorkingShare", WorkingShare);
+            visitor.Array("Pops.RetiredShare", RetiredShare);
             visitor.Array("Pops.Wealth", Wealth);
             visitor.Array("Pops.Militancy", Militancy);
             visitor.Array("Pops.Consciousness", Consciousness);

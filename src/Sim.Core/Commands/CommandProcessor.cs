@@ -18,6 +18,9 @@ namespace Sim.Core.Commands
         /// </remarks>
         public static CommandResult Validate(SimState state, in Command command)
         {
+            if (command.PlayerSlot >= state.Slots.Count)
+                return CommandResult.UnknownSlot;
+
             switch (command.Type)
             {
                 case CommandType.DebugSetPopWealth: // STOPGAP(SG-006)

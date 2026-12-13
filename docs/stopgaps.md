@@ -35,7 +35,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ### SG-005: synthetic tick workload
 
-- **Where:** `src/Sim.Core/Systems/SyntheticLoad.cs` (the jobs), its three call lines in `src/Sim.Core/SimTick.cs`, `SimTickTests.Run_MatchesNaiveSchedule`, `SimState.ProvinceScratch` in `src/Sim.Core/SimState.cs` and its line in `src/Sim.Core/StateHash.cs`, and `tests/Sim.Tests/Systems/SyntheticLoadTests.cs`. All tagged.
+- **Where:** `src/Sim.Core/Systems/SyntheticLoad.cs` (the jobs), its three call lines in `src/Sim.Core/SimTick.cs`, `SimTickTests.Run_MatchesNaiveSchedule`, `Provinces.Scratch` in `src/Sim.Core/Stores/ProvinceStore.cs` (field and visit line), the placeholder pop fields `Wealth`, `Militancy` and `Consciousness` in `src/Sim.Core/Stores/PopStore.cs` (replaced by real ones in M3), and `tests/Sim.Tests/Systems/SyntheticLoadTests.cs`. All tagged.
 - **Why:** the Phase 0 exit test (under 100 ms per tick) means nothing with an empty tick, but real economy rules belong to Phase 1. The synthetic jobs do placeholder fixed-point maths and RNG draws over provinces and pops, so the budget measures something like real work. They have no game meaning.
 - **Remove when:** Phase 1 adds real daily, weekly and monthly systems.
 - **How:** delete the synthetic jobs and the `ProvinceScratch` field. Remove them from the state hash and the save, bumping the save version. Then re-run the budget benchmark, which will now measure real systems.
@@ -65,7 +65,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
 
-- **Fixed pop count.** Pops are stored contiguously by province with start/count ranges, so creating or removing pops (migration, births of new groups, assimilation splits) needs a layout decision: spare capacity per province, periodic compaction, or something else.
+- **Fixed pop count.** Pops are stored contiguously by province with start/count ranges, so creating or removing pops (migration, births of new groups, assimilation splits) needs a layout decision: spare capacity per province, periodic compaction, or something else. Since M0.5 (D1) a province's identity groups are also fixed at generation: people move between a group's 9 occupation pops (sizes can reach zero), but a culture, language or religion not already present in a province cannot appear there until this is solved (migration, assimilation; M5 at the latest).
 - **Hand-registered fields.** Each array appears in three places in its store (`src/Sim.Core/Stores/`): its declaration, its allocation in the constructor, and one line in the store's `VisitArrays` (which feeds the hash, the save and the load). Stores keep each system's fields together, so adding or removing a system touches its own store and one line in `SimStateFields.Visit`, not a shared list. `SaveTests.Visit_CoversEverySimStateField` and `StateHashTests.EveryField_AffectsTheHash` look inside every store and catch an array left out.
 - **Hash cost grows with state size.** About 3.2 ms for the Phase 0 state (~3.5 MB). Hashing every tick for desync checks may need a cheaper or partial hash later.
 - **One RNG stream.** Every system draws from the one `SimRandom`, so a new system that draws shifts all later draws. The same seed won't give the same game across code versions, only within one version. Never pin a test to a literal state hash; compare two runs instead.

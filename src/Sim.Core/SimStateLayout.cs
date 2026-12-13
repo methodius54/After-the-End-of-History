@@ -1,9 +1,13 @@
+using Sim.Core.Data;
+
 namespace Sim.Core
 {
     /// <summary>
     /// Checks the structural invariants every system relies on: states, provinces and pops are
     /// laid out in contiguous ranges that cover everything, every back-reference agrees with the
-    /// ranges, and every owner index is valid. Run on loaded saves, so a corrupt or tampered file
+    /// ranges, every owner and region index is valid, each province's pops come in whole
+    /// identity groups of one pop per occupation in <see cref="Occupation"/> order, and every
+    /// slot controls a real nation. Run on loaded saves, so a corrupt or tampered file
     /// fails with a message instead of crashing a system later.
     /// </summary>
     public static class SimStateLayout
@@ -17,6 +21,8 @@ namespace Sim.Core
             {
                 if ((uint)state.States.Owner[s] >= (uint)state.NationCount)
                     return $"state {s} has owner {state.States.Owner[s]}, but there are {state.NationCount} nations.";
+                if ((uint)state.States.Region[s] >= (uint)state.Regions.Count)
+                    return $"state {s} is in region {state.States.Region[s]}, but there are {state.Regions.Count} regions.";
                 if (state.States.ProvinceStart[s] != nextProvince || state.States.ProvinceCount[s] <= 0)
                     return $"state {s}'s provinces don't start right after the previous state's, or it has none.";
                 if (state.States.PopStart[s] != nextPop)
@@ -34,6 +40,8 @@ namespace Sim.Core
                         return $"province {p} says it is in state {state.Provinces.State[p]}, but state {s}'s range holds it.";
                     if (state.Provinces.PopStart[p] != nextPop || state.Provinces.PopCount[p] <= 0)
                         return $"province {p}'s pops don't start right after the previous province's, or it has none.";
+                    if (state.Provinces.PopCount[p] % DataCounts.Occupations != 0)
+                        return $"province {p} has {state.Provinces.PopCount[p]} pops, not whole identity groups of {DataCounts.Occupations}.";
 
                     if (state.Provinces.PopCount[p] > state.Pops.Count - nextPop)
                         return $"province {p}'s pops run past the last pop.";
@@ -42,6 +50,10 @@ namespace Sim.Core
                     {
                         if (state.Pops.Province[i] != p)
                             return $"pop {i} says it is in province {state.Pops.Province[i]}, but province {p}'s range holds it.";
+                        if (state.Pops.Occupation[i] != (i - nextPop) % DataCounts.Occupations)
+                            return $"pop {i} has occupation {state.Pops.Occupation[i]}, out of order in its identity group.";
+                        if (state.Pops.Size[i] < 0)
+                            return $"pop {i} has a negative size.";
                     }
                     nextPop = popEnd;
                 }
@@ -55,6 +67,40 @@ namespace Sim.Core
                 return $"states cover {nextProvince} provinces, but there are {state.Provinces.Count}.";
             if (nextPop != state.Pops.Count)
                 return $"provinces cover {nextPop} pops, but there are {state.Pops.Count}.";
+
+            for (int slot = 0; slot < state.Slots.Count; slot++)
+            {
+                if ((uint)state.Slots.Nation[slot] >= (uint)state.NationCount)
+                    return $"slot {slot} controls nation {state.Slots.Nation[slot]}, but there are {state.NationCount} nations.";
+                if (state.Slots.Corporation[slot] != -1)
+                    return $"slot {slot} controls corporation {state.Slots.Corporation[slot]}, but corporations can't be slots yet.";
+                if (state.Slots.IsHuman[slot] > 1)
+                    return $"slot {slot} has IsHuman {state.Slots.IsHuman[slot]}, not 0 or 1.";
+            }
+
+            for (int r = 0; r < state.Regions.Count; r++)
+            {
+                if (state.Regions.Kind[r] != Stores.RegionKind.Earth)
+                    return $"region {r} has kind {(int)state.Regions.Kind[r]}, but only Earth regions exist in Phase 1.";
+            }
+
+            for (int i = 0; i < state.Pops.Count; i++)
+            {
+                int first = i - state.Pops.Occupation[i]; // the group's first pop (occupation order is checked above)
+                if (state.Pops.Culture[i] != state.Pops.Culture[first] || state.Pops.Language[i] != state.Pops.Language[first]
+                    || state.Pops.Religion[i] != state.Pops.Religion[first])
+                    return $"pop {i} has a different identity from the rest of its group.";
+                Fixed education = Fixed.Zero;
+                for (int level = 0; level < DataCounts.EducationLevels; level++)
+                {
+                    Fixed share = state.Pops.EducationShare[i * DataCounts.EducationLevels + level];
+                    if (share < Fixed.Zero || share > Fixed.One)
+                        return $"pop {i} has an education share outside 0 to 1.";
+                    education += share;
+                }
+                if (education != Fixed.One)
+                    return $"pop {i}'s education shares add up to {education}, not 1.";
+            }
             return null;
         }
     }
