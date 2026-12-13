@@ -95,7 +95,10 @@ public class SimTickTests
             for (int s = 0; s < naive.States.Count; s++)
             {
                 if (s % 7 == tick % 7)
+                {
                     Sim.Core.Systems.SyntheticLoad.WeeklyState(naive, s);
+                    Sim.Core.Systems.Staffing.WeeklyState(naive, s);
+                }
             }
             for (int s = 0; s < naive.States.Count; s++)
             {

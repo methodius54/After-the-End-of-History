@@ -64,9 +64,16 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 ### SG-009: minor nations copy a major's 2037 automation in the test world
 
 - **Where:** `TestWorldGenerator.GenerateEstablishments` in `src/Sim.Core/TestWorldGenerator.cs` (tagged).
-- **Why:** the data gives 2037 base automation only for the four majors (Phase 1 spec Appendix C). The spec derives other nations' figures from real output per worker in the scenario compiler (SPEC-016), which doesn't exist yet. The test world's other nations copy major `nation % 4`.
+- **Why:** the data gives 2037 base automation only for the four majors (Phase 1 spec Appendix C). The spec derives other nations' figures from real output per worker in the scenario compiler (SPEC-016), which doesn't exist yet. The test world's other nations copy China's or Russia's figures (alternately by nation id), the two less automated majors.
 - **Remove when:** the real start state (SPEC-016) computes base automation per nation.
 - **How:** read base automation per nation from scenario data and delete the copy.
+
+### SG-010: staff hired straight from the state's labour force
+
+- **Where:** `Staffing.WeeklyState` in `src/Sim.Core/Systems/Staffing.cs` (tagged).
+- **Why:** the labour market (spec 8.3: vacancies, matching, wages, education eligibility, employment status) is M3. Until then each occupation's labour force in a state (size × working share) is shared among the state's establishments in proportion to their targets, capped at the target. No one moves between states, and wages don't affect who is hired.
+- **Remove when:** M3's labour matching replaces the hiring pass.
+- **How:** keep the target pass; replace the hiring pass with the M3 matcher.
 
 ## Known limits
 

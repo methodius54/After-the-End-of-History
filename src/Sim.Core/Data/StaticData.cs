@@ -19,6 +19,8 @@ namespace Sim.Core.Data
         public readonly GenerationTable Generations;
         public readonly NeedsTable Needs;
         public readonly CapitalClassTable CapitalClasses;
+        /// <summary>Each generation's resolved recipe, derived from <see cref="Lines"/> and <see cref="Generations"/>.</summary>
+        public readonly GenerationRecipeTable Recipes;
 
         public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
             GenerationTable generations, NeedsTable needs, CapitalClassTable capitalClasses)
@@ -29,6 +31,7 @@ namespace Sim.Core.Data
             Lines = lines;
             Generations = generations;
             Needs = needs;
+            Recipes = GenerationRecipeTable.Build(lines, generations, System.Array.IndexOf(products.Id, "business_services"));
         }
     }
 

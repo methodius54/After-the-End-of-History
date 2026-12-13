@@ -56,7 +56,7 @@ namespace Sim.Core
     /// a size proportional to the state's population. Each establishment belongs entirely to
     /// its nation's domestic sector corporation for its building type. Automation is the
     /// 2037 base automation from the data, all as displacement (spec 5.3), averaged over the
-    /// building's lines; nations other than the majors copy a major's figures
+    /// building's lines; nations other than the majors copy China's or Russia's figures
     /// (STOPGAP(SG-009)).
     /// </para>
     /// <para>Generation runs once, outside the tick, so it may allocate.</para>
@@ -249,7 +249,8 @@ namespace Sim.Core
             for (int s = 0; s < state.States.Count; s++)
             {
                 int nation = state.States.Owner[s];
-                int major = nation < DataCounts.Majors ? nation : nation % DataCounts.Majors; // STOPGAP(SG-009)
+                // STOPGAP(SG-009): other nations copy China's or Russia's figures, the less automated majors.
+                int major = nation < DataCounts.Majors ? nation : (int)Major.China + nation % 2;
                 long people = 0;
                 for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
                     people += state.Pops.Size[i];
@@ -282,6 +283,10 @@ namespace Sim.Core
                     est.AutomationDisplacement[e] = automation / Fixed.FromInt(lineCount);
                 }
             }
+
+            // Start fully staffed where labour allows, as if every state's weekly job had run.
+            for (int s = 0; s < state.States.Count; s++)
+                Systems.Staffing.WeeklyState(state, s);
         }
 
         private static int BaseGenerationSlot(StaticData data, int line)
