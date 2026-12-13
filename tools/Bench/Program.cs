@@ -64,6 +64,7 @@ Console.WriteLine($"Allocated during ticks: {allocated} bytes");
 Console.WriteLine($"Final state hash: 0x{StateHash.Compute(state):X16}");
 PrintHashCost(state);
 PrintSaveCost(state);
+PrintProductionCost(state); // last: it changes corporations' cash
 Console.WriteLine();
 double secondsPerYear = totalSeconds / years;
 bool tickOk = maxAll < BudgetMs;
@@ -110,6 +111,25 @@ static void PrintSaveCost(SimState state)
                       $"{compressed.Length / 1024} KiB gzip (write {gzipWriteMs:F1} ms); reload hash {(same ? "matches" : "DIFFERS")}");
     if (!same)
         throw new InvalidOperationException("Loaded save hashes differently from the original state.");
+}
+
+// Daily production alone (median of 51): the M1 exit check is under 5 ms for ~14,000 establishments.
+static void PrintProductionCost(SimState state)
+{
+    int active = 0;
+    for (int e = 0; e < state.Establishments.Count; e++)
+        if (Sim.Core.Systems.Production.Utilisation(state, e) >= Fixed.Zero)
+            active++;
+    var ms = new double[51];
+    for (int i = 0; i < ms.Length; i++)
+    {
+        long t0 = Stopwatch.GetTimestamp();
+        Sim.Core.Systems.Production.Daily(state);
+        ms[i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+    }
+    Array.Sort(ms);
+    Console.WriteLine($"Production: median {ms[ms.Length / 2]:F2} ms, max {ms[^1]:F2} ms a day, " +
+                      $"{active} active of {state.Establishments.Count} establishments");
 }
 
 // Full-state hash time (median of 21): the cost of a desync check.

@@ -75,6 +75,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** M3's labour matching replaces the hiring pass.
 - **How:** keep the target pass; replace the hiring pass with the M3 matcher.
 
+### SG-011: production trades with nobody at reference prices
+
+- **Where:** `Production.Daily` and `Production.RunEstablishment` in `src/Sim.Core/Systems/Production.cs` (tagged).
+- **Why:** markets arrive in M2. Until then output is sold, and every input, electricity, compute, upkeep and robots bought, at reference price, with no counterparty: supply is unlimited, nothing is stored, prices never move, and money isn't conserved. Wages leave the owners' cash but reach no pop until M3.
+- **Remove when:** M2 (markets, inventories, input-limited output) and M3 (wages paid to pops).
+- **How:** route output to inventory and the regional market, buy inputs through it, add the input-limited term to output, and pay wages into pops' deposits.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.

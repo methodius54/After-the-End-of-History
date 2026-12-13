@@ -1,0 +1,246 @@
+using Sim.Core;
+using Sim.Core.Data;
+using Sim.Core.Stores;
+using Sim.Core.Systems;
+
+namespace Sim.Tests.Systems;
+
+/// <summary>
+/// Daily production checked by hand against the Phase 1 spec: Appendix B (recipes), Appendix C
+/// (upkeep, robots), section 5.3 (automation's running costs) and 8.4 (wages). The M1 exit check.
+/// </summary>
+public class ProductionTests
+{
+    private static readonly StaticData Data = TestData.Static;
+    private static int Line(string id) => Array.IndexOf(Data.Lines.Id, id);
+    private static int Product(string id) => Array.IndexOf(Data.Products.Id, id);
+    private static Fixed F(string text) => Sim.Scenario.FixedParser.TryParse(text, out var v, out _) ? v : throw new FormatException(text);
+
+    /// <summary>A small world whose state 0 has only <paramref name="line"/>, at <paramref name="levels"/> levels in <paramref name="slot"/>.</summary>
+    private static (SimState World, int Establishment) OneLine(string line, Fixed levels, Fixed ad, Fixed ag, int slot = -1)
+    {
+        var world = TestWorldGenerator.Generate(Data, 7, new TestWorldConfig { ProvinceCount = 10 });
+        Array.Clear(world.Establishments.Capital);
+        int l = Line(line);
+        if (slot < 0)
+            for (slot = 0; !Data.Generations.IsBase[Data.Lines.GenerationStart[l] + slot]; slot++) { }
+        world.Establishments.Capital[l * DataCounts.GenerationsPerLine + slot] =
+            levels * Data.CapitalClasses.Kappa[Data.Lines.CapitalClass[l]] * Fixed.FromInt(CapitalClassTable.MoneyUnitsPerLevelYear);
+        int e = Data.Lines.Building[l]; // state 0
+        world.Establishments.AutomationDisplacement[e] = ad;
+        world.Establishments.AutomationAugmentation[e] = ag;
+        for (int s = 0; s < world.States.Count; s++)
+            Staffing.WeeklyState(world, s);
+        return (world, e);
+    }
+
+    private static (Fixed Value, Fixed[] Flows) Run(SimState world, int e, Fixed? utilisation = null)
+    {
+        var flows = new Fixed[Data.Products.Count];
+        Fixed value = Production.RunEstablishment(world, e, utilisation ?? Production.Utilisation(world, e), flows);
+        return (value, flows);
+    }
+
+    private static void AssertNear(Fixed expected, Fixed actual, string what)
+    {
+        // Each product of two fixed-point numbers truncates at 0.0001; allow a few steps.
+        Assert.True(Fixed.Abs(expected - actual) <= Fixed.FromRaw(10), $"{what}: expected {expected}, got {actual}");
+    }
+
+    [Fact]
+    public void OneUnautomatedFarmLevel_MatchesAppendixB()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        var (value, flows) = Run(world, e);
+
+        Assert.Equal(F("9132"), flows[Product("grain")]);
+        Assert.Equal(-F("731"), flows[Product("fertiliser")]);
+        Assert.Equal(-F("274"), flows[Product("refined_fuel")]);
+        Assert.Equal(-F("36.5"), flows[Product("chemicals")]);
+        Assert.Equal(-F("110"), flows[Product("business_services")]);
+        Assert.Equal(-F("183"), flows[Product("electricity")]);       // 183 MWh at a = 0
+        Assert.Equal(-F("27"), flows[Product("machinery")]);          // upkeep at 0%
+        Assert.Equal(Fixed.Zero, flows[Product("compute")]);
+        Assert.Equal(Fixed.Zero, flows[Product("robots")]);
+
+        // 9,132 t × 0.3 − (731 × 0.55 + 274 × 0.14 + 36.5 × 1.4 + 110 × 1) − 183 × 0.1 − 27 × 1
+        AssertNear(F("2092.79"), value, "net value");
+    }
+
+    [Fact]
+    public void FullyDisplacedFarm_PaysAutomationsRunningCosts()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.One, Fixed.Zero);
+        var (_, flows) = Run(world, e);
+
+        Assert.Equal(F("9132"), flows[Product("grain")]);              // displacement doesn't add output
+        AssertNear(-F("237.9"), flows[Product("electricity")], "electricity"); // 183 × 1.3
+        AssertNear(-F("6.849"), flows[Product("compute")], "compute");          // 2,739.6 × 0.5% ÷ 2 per unit
+        Assert.Equal(-F("329"), flows[Product("machinery")]);         // upkeep at 100%
+        AssertNear(-F("0.91"), flows[Product("robots")], "robots");             // 0.91 × max(0, 2 − 1)
+    }
+
+    [Fact]
+    public void Augmentation_RaisesOutputAndInputsTogether()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, F("0.5"));
+        var (_, flows) = Run(world, e);
+
+        Assert.Equal(F("13698"), flows[Product("grain")]);             // × (1 + 0.5)
+        Assert.Equal(-F("1096.5"), flows[Product("fertiliser")]);
+        AssertNear(-F("210.45"), flows[Product("electricity")], "electricity"); // 183 × (1 + 0.3 × 0.5)
+        Assert.Equal(-F("178"), flows[Product("machinery")]);          // 27 + (329 − 27) × 0.5
+        Assert.Equal(Fixed.Zero, flows[Product("robots")]);            // 2a − 1 = 0
+    }
+
+    [Fact]
+    public void HalfStaffed_ProducesHalf_ButPaysFullUpkeep()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        var (_, flows) = Run(world, e, F("0.5"));
+        Assert.Equal(F("4566"), flows[Product("grain")]);
+        Assert.Equal(-F("91.5"), flows[Product("electricity")]);
+        Assert.Equal(-F("27"), flows[Product("machinery")]);
+    }
+
+    [Fact]
+    public void Utilisation_IsTheScarcestOccupation()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        Assert.Equal(Fixed.One, Production.Utilisation(world, e));
+        world.Establishments.Staff[e * DataCounts.Occupations + (int)Occupation.Professionals] = 1_250; // of 5,000
+        world.Establishments.Staff[e * DataCounts.Occupations + (int)Occupation.Farmers] = 120_000;     // of 240,000
+        Assert.Equal(F("0.25"), Production.Utilisation(world, e));
+    }
+
+    [Fact]
+    public void IdleEstablishment_HasNoUtilisation()
+    {
+        var (world, _) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        int refinery = Array.IndexOf(Data.Buildings.Id, "refinery");
+        Assert.True(Production.Utilisation(world, refinery) < Fixed.Zero);
+    }
+
+    [Fact]
+    public void DataCentreElectricity_DoesNotRiseWithAutomation()
+    {
+        var (world, e) = OneLine("data_centre/main", Fixed.One, Fixed.One, Fixed.Zero);
+        var (_, flows) = Run(world, e);
+        int g = Data.Lines.GenerationStart[Line("data_centre/main")];
+        Assert.Equal(-Data.Recipes.ElectricityAt0[g], flows[Product("electricity")]);
+    }
+
+    [Fact]
+    public void CognitiveLines_SpendThreePercentOnCompute()
+    {
+        var (world, e) = OneLine("business_services_office/main", Fixed.One, Fixed.One, Fixed.Zero);
+        var (_, flows) = Run(world, e);
+        int l = Line("business_services_office/main");
+        Fixed outputValue = Data.Lines.OutputQty[l] * Data.Products.ReferencePrice[Data.Lines.Output[l]];
+        AssertNear(-(outputValue * F("0.03") / Data.Products.ReferencePrice[Product("compute")]), flows[Product("compute")], "compute");
+    }
+
+    [Fact]
+    public void LegacyGeneration_UsesItsRecipeAndCeiling()
+    {
+        // Legacy integrated steel: iron ore × 1.15, automation capped at 0.5.
+        var (world, e) = OneLine("steel_mill/blast_furnace", Fixed.One, Fixed.One, Fixed.Zero, slot: 0);
+        var (_, flows) = Run(world, e);
+        int g = Data.Lines.GenerationStart[Line("steel_mill/blast_furnace")];
+        Fixed ore = Fixed.Zero;
+        for (int i = Data.Recipes.InputStart[g]; i < Data.Recipes.InputStart[g] + Data.Recipes.InputCount[g]; i++)
+            if (Data.Recipes.InputProduct[i] == Product("iron_ore"))
+                ore = Data.Recipes.InputQty[i];
+        Assert.Equal(-ore, flows[Product("iron_ore")]);
+        Assert.Equal(Fixed.Zero, flows[Product("robots")]); // a = 0.5, so 2a − 1 = 0
+        AssertNear(-(Data.Recipes.ElectricityAt0[g] * F("1.15")), flows[Product("electricity")], "electricity");
+    }
+
+    [Fact]
+    public void EveryLine_OneBaseLevel_ProducesItsRecipe()
+    {
+        for (int l = 0; l < Data.Lines.Count; l++)
+        {
+            var (world, e) = OneLine(Data.Lines.Id[l], Fixed.One, Fixed.Zero, Fixed.Zero);
+            var (_, flows) = Run(world, e, Fixed.One);
+            int output = Data.Lines.Output[l];
+            int g = Data.Lines.GenerationStart[l];
+            while (!Data.Generations.IsBase[g]) g++;
+            // Flows are net: add back running costs paid in the line's own output (a machinery
+            // works' machinery upkeep, a power plant's own electricity draw).
+            Fixed made = flows[output];
+            if (Data.Lines.UpkeepProduct[l] == output) made += Data.Recipes.UpkeepAt0[g];
+            if (output == Product("electricity")) made += Data.Recipes.ElectricityAt0[g];
+            Assert.Equal(Data.Recipes.OutputQty[g], made);
+            // At reference prices every line's base level makes about 2,740 money units a day.
+            Fixed outputValue = made * Data.Products.ReferencePrice[output];
+            Assert.InRange(outputValue.ToLongTruncated(), 2_712, 2_768);
+        }
+    }
+
+    [Fact]
+    public void Wages_AreStaffTimesWageOver360_WithTheAugmentationPremium()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        Fixed yearly = Fixed.Zero;
+        for (int o = 0; o < DataCounts.Occupations; o++)
+            yearly += world.States.Wage[o] * world.Establishments.Staff[e * DataCounts.Occupations + o];
+        Assert.Equal(yearly / 360, Production.DailyWages(world, e));
+
+        world.Establishments.AutomationAugmentation[e] = F("0.4");
+        Assert.Equal(yearly * F("1.2") / 360, Production.DailyWages(world, e));
+    }
+
+    [Fact]
+    public void Daily_PostsProfitToOwnersByShare()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        int a = world.Establishments.Owner[e * EstablishmentStore.MaxOwners];
+        int b = a + 1; // another corporation of the same nation
+        world.Establishments.Owner[e * EstablishmentStore.MaxOwners + 1] = b;
+        world.Establishments.OwnerShare[e * EstablishmentStore.MaxOwners] = F("0.75");
+        world.Establishments.OwnerShare[e * EstablishmentStore.MaxOwners + 1] = F("0.25");
+        Fixed cashA = world.Corporations.Cash[a], cashB = world.Corporations.Cash[b];
+
+        // Only this establishment produces in state 0; other states' establishments pay other corporations
+        // unless the same nation owns them, so compare against this establishment's own profit.
+        Fixed profit = Production.RunEstablishment(world, e, Production.Utilisation(world, e), Span<Fixed>.Empty)
+            - Production.DailyWages(world, e);
+        Fixed othersA = OtherProfit(world, a, e), othersB = OtherProfit(world, b, e);
+        Production.Daily(world);
+
+        Assert.Equal(cashA + profit * F("0.75") + othersA, world.Corporations.Cash[a]);
+        Assert.Equal(cashB + profit * F("0.25") + othersB, world.Corporations.Cash[b]);
+    }
+
+    /// <summary>What corporation <paramref name="c"/> earns today from establishments other than <paramref name="skip"/>.</summary>
+    private static Fixed OtherProfit(SimState world, int c, int skip)
+    {
+        Fixed total = Fixed.Zero;
+        for (int e = 0; e < world.Establishments.Count; e++)
+        {
+            if (e == skip) continue;
+            for (int k = 0; k < EstablishmentStore.MaxOwners; k++)
+                if (world.Establishments.Owner[e * EstablishmentStore.MaxOwners + k] == c)
+                {
+                    Fixed u = Production.Utilisation(world, e);
+                    if (u < Fixed.Zero) continue;
+                    total += (Production.RunEstablishment(world, e, u, Span<Fixed>.Empty) - Production.DailyWages(world, e))
+                        * world.Establishments.OwnerShare[e * EstablishmentStore.MaxOwners + k];
+                }
+        }
+        return total;
+    }
+
+    [Fact]
+    public void IdleEstablishments_LeaveCashAlone()
+    {
+        var world = TestWorldGenerator.Generate(Data, 7, new TestWorldConfig { ProvinceCount = 10 });
+        Array.Clear(world.Establishments.Capital);
+        for (int s = 0; s < world.States.Count; s++)
+            Staffing.WeeklyState(world, s);
+        var before = (Fixed[])world.Corporations.Cash.Clone();
+        Production.Daily(world);
+        Assert.Equal(before, world.Corporations.Cash);
+    }
+}

@@ -11,6 +11,12 @@ namespace Sim.Core.Stores
 
         /// <summary>Owning nation index.</summary>
         public readonly int[] Owner;
+        /// <summary>
+        /// Yearly money wage per worker by occupation, in money units ($1,000):
+        /// [state × <see cref="Data.DataCounts.Occupations"/> + occupation] (spec 8.4). Set at the
+        /// start; the yearly wage round arrives in M3.
+        /// </summary>
+        public readonly Fixed[] Wage;
         /// <summary>Market region index (Phase 1 spec section 3, SPEC-009 section 1).</summary>
         public readonly int[] Region;
         public readonly int[] ProvinceStart;
@@ -24,6 +30,7 @@ namespace Sim.Core.Stores
             Count = count;
             Owner = new int[count];
             Region = new int[count];
+            Wage = new Fixed[count * Data.DataCounts.Occupations];
             ProvinceStart = new int[count];
             ProvinceCount = new int[count];
             PopStart = new int[count];
@@ -39,6 +46,7 @@ namespace Sim.Core.Stores
             visitor.Array("States.PopStart", PopStart);
             visitor.Array("States.PopCount", PopCount);
             visitor.Array("States.Region", Region);
+            visitor.Array("States.Wage", Wage);
         }
     }
 }
