@@ -47,6 +47,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** the first real command lands (Phase 1). Possibly keep it later as a developer console command, if that becomes a feature.
 - **How:** rewrite `CommandTests` against the real command, then delete the enum value (leave its number unused, never reuse it), the factory and the processor cases.
 
+### SG-007: `main` is protected by a working rule, not by GitHub
+
+- **Where:** the repo `methodius54/After-the-End-of-History` on GitHub. The rule is written under "How to work" in `CLAUDE.md`.
+- **Why:** GitHub branch rules and rulesets on a private repo need GitHub Pro (the API answered 403 on 2026-12-13). Until then nothing stops a direct push to `main` or a merge with red CI; only the working rule does.
+- **Remove when:** the account moves to GitHub Pro, or the repo becomes public.
+- **How:** create a ruleset on the default branch that blocks deletion and force pushes, requires linear history, requires a pull request (0 approvals) and requires the `test` status check, up to date with `main`. Then drop the "can't enforce" sentence in `CLAUDE.md`.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.

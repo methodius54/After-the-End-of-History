@@ -19,7 +19,7 @@ Exit test: 10 game years run at under 100 ms per tick, and two runs with the sam
 
 Do not build later-phase systems (economy detail, politics, war, space, multiplayer networking, UI) unless asked. Stubs and interfaces are fine when Phase 0 needs them.
 
-**Phase 0 steps** (one feature branch each, merged to `main` when green):
+**Phase 0 steps** (one feature branch each, merged to `main` by pull request when green):
 
 - [x] 0. Guards: stopgaps register; banned-API analyzer for named APIs (`System.Random`, clock, GUIDs, `GetHashCode`) plus an IL-scan test (`DeterminismGuardTests`) for `float`/`double`/`decimal` and `foreach` over `Dictionary`/`HashSet` (not caught: enumeration via `IEnumerable`, LINQ or `CopyTo`)
 - [x] 1. `Fixed`: fixed-point struct (`src/Sim.Core/Fixed.cs`)
@@ -77,7 +77,8 @@ Target: about 3,000 provinces and 90,000 pops at under 100 ms per daily tick.
 
 - **Plan before large changes.** For anything touching more than a couple of files or a core data structure, outline the plan and wait for my OK.
 - **Small, testable steps.** One change at a time, each with its test, each leaving the build green.
-- **Standing approval to merge (given 2026-12-12).** When a step's build and tests are green, fast-forward merge its branch into `main` and push without asking. Still stop and ask for design questions, any new or changed `SimState` field, and anything beyond the current phase. Finishing a phase does not authorise starting the next.
+- **Changes reach `main` through pull requests (agreed 2026-12-13).** One feature branch per step. Push it, open a PR into `main` with `gh pr create`, wait for CI with `gh pr checks --watch`, then `gh pr merge --squash --delete-branch`. Never push to `main` directly, and never merge a PR whose CI is red or still running. GitHub can't enforce this on a private repo without Pro (SG-007), so it is a working rule. No qa/prod branches; tagged releases come once there is something to release.
+- **Standing approval to merge (given 2026-12-12, kept for PRs 2026-12-13).** When a step's local build and tests and its PR's CI are green, merge the PR without asking. Still stop and ask for design questions, any new or changed `SimState` field, and anything beyond the current phase. Finishing a phase does not authorise starting the next.
 - **Build for scalability and plug-and-play.** Development happens across many sessions and features get added piecemeal, so each system must be self-contained and easy to add or remove (see the `new-sim-system` skill). When a change creates a scalability limit or couples systems together, say so and record it under "Known limits" in `docs/stopgaps.md`.
 - **After any sim change,** run `dotnet test` (including the determinism test) and the budget benchmark, and report the results.
 - **Record every stopgap.** Any workaround, placeholder, pinned version or temporary shortcut gets an entry in `docs/stopgaps.md` and a `STOPGAP(SG-###)` tag at each code site, so it can be found and removed later without relying on memory. See the rules at the top of that file.
@@ -130,7 +131,7 @@ dotnet run -c Release --project tools/Bench           # 10-year budget benchmark
 dotnet run -c Release --project tools/Bench -- 1 42   # 1 year, seed 42
 ```
 
-CI (`.github/workflows/ci.yml`) runs the build, the tests, the benchmark and a cross-process hash comparison on every push and pull request.
+CI (`.github/workflows/ci.yml`) runs the build, the tests, the benchmark and a cross-process hash comparison on every pull request and on every push to `main`.
 
 Toolchain: .NET 10 SDK. csharp-ls is pinned to 0.28.0 (stopgap SG-001).
 
