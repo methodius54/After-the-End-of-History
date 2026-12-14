@@ -32,6 +32,30 @@ Phase 1 is the Earth economy with the four majors (US, China, Russia, Europe as 
 
 Out of Phase 1: national currencies, hot money and capital flight, stablecoins and CBDCs (Phase 3), war (Phase 4), space content (later; hooks only).
 
+### 1.1 Modding scope (architecture constraint, decided 2026-12-14)
+
+Modding is light, at Victoria II level. Nothing more is planned.
+
+| Moddable | How |
+| --- | --- |
+| Portraits | Custom portrait images in a portraits folder, mapped to leaders or characters by a plain data file |
+| Start state | Province ownership, which countries exist and where, and their starting data (pops, establishments, policies, start values in section 12) are read from plain data files at load |
+
+- **No scripting:** no events, code mods or plugins. Rules, formulas and coefficients stay in the shipped data and code and are not a supported mod surface.
+- **Start state is data, not code.** The scenario compiler (11.1) writes into the same external file format, so the shipped scenario is just the default start-state mod.
+- **Multiplayer:** the lobby hashes every loaded start-state and portrait file (a stable hash over sorted file paths and bytes). A client whose hash differs cannot join. Saves record the hash.
+
+### 1.2 Eras (design note, beyond Phase 1; decided 2026-12-14)
+
+Phase 1 builds no era logic. Keep the tech and world-state data shaped so these can be read later.
+
+- **Early tier, "Information Age":** Late Information Age (start), Second Space Race (reusable heavy lift plus lunar industry techs held by 2 or more majors), Fourth Industrial Revolution (general-purpose robotics plus advanced AI widespread), Early Fusion Age (commercial fusion held by 2 or more majors), and optionally Biotech (gene therapy, implants, life extension widespread). They can arrive in any order or overlap; the tier is complete when each has begun. If Biotech hasn't fired by then, it becomes a late-tier candidate.
+- **Late tier, "Interstellar Civilizational era":** Automation, Cislunar, Mature Fusion, Biotech (if not early) and Interstellar. It opens only after the whole early tier is complete.
+- **2–3 late ages per game,** picked by world state (key techs, resources exploited, which powers lead and what they prioritise), not a script. Each late age shows a visible leaning score during the early tier. When the early tier completes, the top 2–3 become this game's late ages and the rest close. Interstellar can only be the last age.
+- **Launch cost per kg** drives eras across both tiers (already a global value in the trade hooks, 11).
+- **Outside the tiers:** collapse ages pause tier progress until recovery; the Fragmented Age (hardened trade blocs) slows progress and ends when cross-bloc trade recovers.
+- Full text: the design doc's eras section.
+
 ## 2. Units, numbers and time
 
 ### 2.1 Money
@@ -105,9 +129,12 @@ Pop         { State, Occupation /*9 types*/, Education /*Basic..Advanced*/, Size
               NeedsMet, ConsumptionAboveNeedsLastYear, Militancy, Radicalism, LifeSatisfaction, SickShare }
 
 // Services layer (section 4.2): one row per state per category
-ServiceMarket { State, Category /*9*/, Capacity, Demand (pops, firms, state), Price, WaitingShare, Quality, ProvisionPublicShare }
+ServiceMarket { State, Category /*9*/, Capacity, Demand (pops, firms, state), Price, WaitingShare, Quality, ProvisionPublicShare,
+                StandInBase /*temporary until M3/M6, SPEC-021*/ }
 // Nation additions: AllocationRegime /*Market|StateGuided|Planned*/, PriorityList (goods/sectors), EmergencyAllocationActive,
 //   Sclerosis, DefenceSclerosis, MobilisationActive, per-good flags: ControlledPrice+QuotaPerHead, ExportControl
+//   Admin: GovOfficials, AdminCapacity, AdminBurden, AdminCoverage (5.6); Friction, DigitalGov, Corruption, DigitalReformSpend (5.10);
+//   ConditionSignals { AntiBureaucratic, BureaucraticReaction, DigitalLiberty, Technocratic } (5.10)
 // Generation additions: CumulativeWorldOutput, LearningRate, LearningFloor
 // Corporation additions: ContractShare per input, ContractPrice per input
 
@@ -169,8 +196,18 @@ Approved 2026-12-13 (review item 7, revised). Services are modelled differently 
 **Quality** per category per state (0 to 1.5, 1 = 2037 OECD average):
 
 ```latex
-Q = 0.5 	imes rac{	ext{staff per user}}{	ext{reference}} + 0.3 	imes 	ext{staff education index} + 0.2 	imes 	ext{compute support index}
+Q = \operatorname{clamp}_{0}^{1.5}\Big(0.5\,\min\big(1.5,\ S/S_{\text{ref}}\big) + 0.3\,E/E_{\text{ref}} + 0.2\,\min\big(2,\ C/C_{\text{ref}}\big)\Big)
 ```
+
+**Quality references (SPEC-020, resolved 2026-12-14).** Each term is normalised to its 2037 OECD-average value for that category, so each is 1 at the average and outcomes read deviations from 1.
+
+| Term | Definition | Reference |
+| --- | --- | --- |
+| Staff S | Providers' staff per user served | S_ref = the recipe's staff per lot at OECD-average 2037 automation × OECD-average use per head, per category (derived from data) |
+| Education E | Staff education index: tertiary 1.0, secondary 0.6, basic 0.3, weighted by staff shares | E_ref = the same index for OECD-average staffing of that category |
+| Compute C | Compute support bought per unit of service | C_ref = the OECD-average 2037 compute share for that category (not the 10% maximum) |
+
+**Stand-in buyer (SPEC-021, resolved 2026-12-14).** Until pops (M3) and the state (M6) buy services, each service market has a stand-in final buyer, `Services.StandInBase`, under the stand-in decision of 2026-12-13 (SG-012). It is sized at start to take what firms leave of each pool's capacity. Pops' part goes in M3 and the state's part in M6.
 
 **Outcomes** are what services do, and the reason to fund them:
 
@@ -210,7 +247,7 @@ The service buildings in Appendix B stay as the employers that hold capacity; th
 53 building types: 12 extraction, 13 processing, 8 advanced, 4 consumer, 3 defence, 3 energy, compute and telecoms (power plant, data centre, telecoms operator), 10 services and government (retail and logistics hub, business services office, financial services office, software and digital studio, hospital and care home, school and university, hospitality and leisure venue, government office, residential housing, construction company). Twelve types have several **lines** (68 recipes, counting the three new buildings in section 4.2). Recipes, staffing and base automation are in Appendices B and C.
 
 - An establishment assigns its capacity to lines by share. Switching capacity between lines is a refit (section 10.1). Metal mines are limited to the ores in the state; hydro, wind and solar to the state's potential.
-- **Business services** are an input to every goods, power and compute line: 4% of output value for extraction, 5% processing, 8% advanced, consumer and defence, 3% power and compute (already in the recipes).
+- **Business services** are an input to every goods, power and compute line: 4% of output value for extraction, 5% processing, 8% advanced, consumer and defence, 3% power and compute (already in the recipes). **Services inside manufacturing (approved 2026-12-14):** this input scales with the nation's income per head, linearly up to 1.5× at $80k a head (*estimate*), so richer economies buy more design, software, finance and logistics per unit of goods. Friction adds a compliance purchase on top (5.10).
 - Daily output = min(capacity, staff-limited output, input-limited output). Inputs scale with output.
 
 ### 5.2 Generations
@@ -245,14 +282,51 @@ Nine occupations (pop types): farmers F, labourers L, service workers V, skilled
 
 Residential housing is a state's whole housing stock. Its output is housing services (rent, actual or imputed). Its recipe is maintenance (~20% of gross rent); the rest is return on a large capital stock (κ = 20). It is local to the state, so rents rise where building lags population. Ownership and prices are in section 10.6.
 
-### 5.6 Administration
+### 5.6 Administration (SPEC-013, resolved 2026-12-14)
 
-The government office (state-owned only, sole employer of officials) produces administration, which gives the state **admin capacity**.
+The government office (state-owned only, sole employer of officials) is where admin capacity comes from. Capacity comes from **officials actually employed**; burdens scale with **the people the state deals with and the policies it has enacted**, not with GDP. Only tax collection and customs keep a small part tied to money flows. All coefficients are *estimates* in data.
 
-- Burdens that need capacity: tax collection, running state-owned firms, welfare (benefits, pensions, UBI, public health and education funding), tariffs and trade policy, retraining programmes, state-directed credit.
-- **Shortfall:** taxes leak (collection efficiency falls in proportion), state-owned firms lose productivity, and policies apply only partly.
-- Its cognitive automation path is admin tech: it raises capacity per official and displaces officials (a political faction later). Each era adds new burdens. Reforms take years and face the officials' bloc.
-- **Admin numbers are pending** (section 21). Build the burden and capacity accounting with placeholder coefficients in data.
+**Capacity.** The unit is the **admin point (AP)**: the work of one official with 2037 US-level tools.
+
+- Capacity = officials employed in government offices × productivity. Unfilled posts give nothing; government office levels cap how many officials can be employed.
+- Productivity = staff(a_ref) ÷ staff(a_d) × (1 + a_g) × (1 + 2 × D), using the government office staff curve with a_ref = 39% (US base automation) and D = digital government (5.10). Automation cuts officials but keeps capacity; augmentation and digital government raise it. A Chinese office at 3% automation gets about 0.3 AP per official.
+
+**Burdens (AP):**
+
+| Burden | Scales with | AP |
+| --- | --- | --- |
+| Core civil administration | Population | 2 per 1,000 people |
+| Local government | States | 500 per state |
+| Tax collection: people | Taxpayers by status | Formal 0.5, self-employed 3, gig 2 per 1,000; informal 0 |
+| Tax collection: instruments | Taxes enacted | 2,000 per tax; a wealth tax adds 20 per 1,000 capitalists |
+| Tax collection: flow | Revenue | 5 per $1bn collected |
+| Pensions | Pensioners | 1 per 1,000 |
+| Unemployment benefits | Claimants | 10 per 1,000 |
+| UBI | Population | 0.3 per 1,000 |
+| Public health and education | People covered × public share | 1 per 1,000 |
+| State-owned establishments | Establishments, staff | 200 each + 1 per 1,000 employees |
+| Tariffs and customs | Imports, schedules | 20 per $1bn of imports + 100 per partner with its own schedule |
+| Sanctions and export controls | Measures | 500 per sanctions target; 300 per good on a control list |
+| Price controls with quotas | People covered | 5 per 1,000 |
+| Subsidy programmes | Programmes | 500 each |
+| Stockpiles | Goods held | 200 per good |
+| Retraining | Trainees | 50 per 1,000 |
+| State-directed credit | Sectors, borrowers | 1,000 per listed sector + 2 per establishment receiving loans |
+| Sclerosis | All of the above | × (1 + 0.5 × s) |
+
+Anchors: the IRS has about 90,000 staff for about 200 million filers; Social Security about 57,000 staff for about 70 million beneficiaries. US check for 2037: about 1.7 million AP after sclerosis, about 210 government office levels at US automation.
+
+**Coverage and shortfall.** Coverage c = capacity ÷ burden.
+
+| Effect | Rule |
+| --- | --- |
+| Tax collection efficiency | 1 − 0.5 × (1 − c) |
+| State-owned establishment productivity | − 0.2 × (1 − c) |
+| Policies (subsidies, controls, programmes) | Apply at share c; the newest enacted fail first |
+| Above 1 | No bonus; idle officials are a cost |
+
+- **Start state:** government office levels and officials come from real public-administration employment, so starting coverage emerges (rich democracies near 1, Russia a little under, India well under).
+- Each era adds new burdens (AI regulation, carbon accounting, space governance). Reforms take years and face the officials' bloc.
 
 ### 5.7 Military procurement
 
@@ -277,7 +351,7 @@ Approved 2026-12-13 (review item 8, revised from the user's note: bureaucratisat
 Each nation has **sclerosis** s (0–1) and a separate **defence sclerosis** s_d.
 
 - **Grows** +0.01 a year in peace and stability, +0.005 a year more while incumbent corporations hold over 50% of a sector (Mancur Olson's argument in *The Rise and Decline of Nations*). *Guesses.*
-- **Costs:** build times and capital costs × (1 + s); procurement prices × (1 + 1.5 s_d); learning rates and the yearly automation drift × (1 − 0.5 s). With high wages and cheap imports this produces manufacturing decline.
+- **Costs:** capital costs × (1 + s) (build times now go through friction, 5.10); procurement prices × (1 + 1.5 s_d); learning rates and the yearly automation drift × (1 − 0.5 s). With high wages and cheap imports this produces manufacturing decline.
 - **Falls** through reform programmes (permitting reform, procurement reform): −0.03 a year while active, costing admin capacity and opposed by the blocs that benefit; −0.1 at once in a real crisis (war, banking crisis, declared emergency).
 - **Start (guesses):** US 0.6 overall, 0.8 defence; Europe 0.6 / 0.7; Japan 0.5 / 0.5; China 0.25 / 0.3; Russia 0.5 / 0.4 (the Ukraine war forced defence reform; corruption is a separate drag).
 - Anchors: US naval shipbuilding cost per ton and build time against China's; US transit and nuclear construction costs several times peer nations'.
@@ -289,6 +363,39 @@ Each nation has **sclerosis** s (0–1) and a separate **defence sclerosis** s_d
 - **Conversion:** civilian plants switch to a related military line in 3 months (vehicle plant to armoured vehicles, aerospace to military aircraft, shipyard to naval vessels, chemicals to munitions).
 - **Costs:** civilian output falls, inflation rises (state demand surges), labour is directed (wage rounds suspended for named sectors), war exhaustion builds. After demobilisation the capacity stays and s stays lower, drifting back up.
 
+### 5.10 Bureaucratic friction and digital government (approved 2026-12-14)
+
+Two national values tie sclerosis, admin coverage, admin tech and the officials' bloc together. The user's view: digitalisation can make governance far more frictionless, and ideologies move in reaction to these conditions.
+
+**Friction F** (0–1), monthly:
+
+```latex
+F = \operatorname{clamp}\big(0.5\,s + 0.3\,\max(0, 1 - c) + 0.2\,k\big) \times (1 - 0.6\,D)
+```
+
+s = sclerosis, c = admin coverage (5.6), k = corruption (0–1, scenario data), D = digital government.
+
+| Drag | Effect |
+| --- | --- |
+| Permits and building | Build times × (1 + F) |
+| Business compliance | Each establishment buys extra business and professional services worth (1% + 4% × F) of revenue |
+| Policy lag | A new policy takes 1 + 6 × F months to reach full effect |
+| Welfare take-up | Only 1 − 0.3 × F of eligible people receive benefits |
+| Tax compliance | Self-employed and gig compliance × (1 − 0.3 × F) |
+| Leakage | 5% × F of state spending lost to waste and corruption |
+
+Start (*estimates*): US 0.45, Europe 0.45, Japan 0.4, China 0.25, Russia 0.5, India 0.65.
+
+**Digital government D** (0–1), built by a reform programme:
+
+- **Inputs:** spending on software and digital services, compute and telecoms coverage, and the share of pops with secondary education or higher.
+- **Pace:** at most +0.05 a year; half that while the officials' bloc opposes it (in Phase 1: half rate where admin coverage is above 1).
+- **Effects:** admin productivity × (1 + 2D) (5.6); friction × (1 − 0.6D); gig and self-employed tax compliance rises toward formal levels; the informal share falls 2 points a year per 0.5 of D.
+- **Costs and risks:** officials displaced (a faction later); pops with basic education get half the take-up benefit; cyberattacks can switch D's benefits off for a time (later); high D raises surveillance capability (Surveillance State situation).
+- Anchors: Estonia's X-Road e-government; India's Aadhaar and UPI cutting leakage in benefit transfers. Start (*estimates*): Europe 0.4, US 0.3, Japan 0.25, China 0.5, Russia 0.35, India 0.35.
+
+**Ideology condition signals** (stored monthly per nation for the politics phase): visible high friction → anti-bureaucratic populism; rising D with displaced officials → bureaucratic-conservative reaction; high D with high surveillance → digital-liberty movement; high D with low friction and good outcomes → technocratic, algorithmic-governance currents (a possible new ideology family later).
+
 ## 6. Firms and corporations (SPEC-007)
 
 Two layers.
@@ -298,7 +405,19 @@ Two layers.
 
 **Intangible capital.** Each corporation spends a share of revenue on R&D, software and brands: pharmaceuticals 15%, chips and chip tools 12%, advanced manufacturing and defence 6%, consumer goods 4%, everything else 1%. The stock wears 15% a year. Intensity (stock ÷ revenue) raises productivity (up to +20%) and markup (+0.1 × intensity). It can be licensed, or stolen by espionage (later).
 
-**Market power.** HHI (0–1) per good per region from sales shares feeds markups (section 9.3). **Antitrust** levers: cap concentration, block mergers, break up a corporation by command (splits its establishments). Monopsony is in section 8.4.
+**Market power.** HHI (0–1) per good per region from sales shares feeds markups (section 9.3). **Domestic sector corporation in HHI (SPEC-019, resolved 2026-12-14; replaces the earlier "adds nothing" stopgap SG-017 now, and holds from M4 for the leftover share):** the domestic sector corporation stands in for many smaller firms, so it is not counted as one seller. Each building type has an `EquivalentFirmCount` N in data, drawn from real concentration. The domestic corporation adds share² ÷ N to the HHI instead of share². From M4, named corporations count at their real shares and only the leftover share held by the domestic corporation uses N. Starting values (*estimates*):
+
+| Industry | N |
+| --- | --- |
+| Advanced chips, commodity chips, aircraft, chip-making tools | 3–4 |
+| Shipbuilding, defence goods, nuclear fuel, telecoms operator | 5–6 |
+| Vehicles, refining, pharmaceuticals, mining, oil and gas fields | 8–15 |
+| Steel, chemicals, aluminium, cement and building materials, machinery, electronics | 15–25 |
+| Retail and logistics, business services, software, financial services | 30 |
+| Food processing, textiles and clothing, consumer goods | 50–60 |
+| Farms, ranches, plantations, logging, construction, housing, hospitality | 200 (effectively competitive) |
+
+A major alone in its regions then gets HHI ≈ 1/N, so its markup term (0.5 × HHI) runs from about 0.25 for chips to near zero for food. **Antitrust** levers: cap concentration, block mergers, break up a corporation by command (splits its establishments). Monopsony is in section 8.4.
 
 **Profit shifting.** A multinational books part of its profit in the lowest-tax nation where it operates: shifted share = min(0.5, 2 × tax-rate gap). A global minimum tax policy shrinks the gap. Tax havens are small scenario nations.
 
@@ -486,6 +605,25 @@ Credibility (0–1) rises while inflation stays near 2% under an independent cen
 - **Tariffs** (per good per partner), **producer subsidies**, **consumer subsidies** (per buyer class), **price caps** (imports stop while below the regional price; shortages are rationed), **price floors** (state buys surplus into stockpile). Every policy shows its budget cost and winners and losers.
 - Starting regional price factors are scenario data (for example gas 0.6 North America, 1.6 Europe, 1.3 China, 0.4 Russia).
 
+**Price floors (SPEC-022, resolved 2026-12-14).** A floor is support buying.
+
+- After clearing, the nation buys its own sellers' unsold output at the floor into its national stockpile (storage 0.1% a month; stockpile admin burden, 5.6). Funded from nowhere until state budgets (M6), with the cost recorded.
+- **Top-up:** while the regional price is below the floor, the nation's sellers are paid the floor on all their sales, including market sales. The state pays the difference (recorded).
+- **Price effect:** support buying counts as state-class demand (9.8 class 3) on the same day, so the gap rule lifts the regional price toward the floor and support buying shrinks as it gets there. In a shared region this also lifts neighbours' prices.
+- Only storable goods can have a floor (not networks or housing).
+
+**Price caps (SPEC-023, resolved 2026-12-14).** A cap is a domestic sub-market. While the regional price is above a nation's cap, the nation's own sellers in the region serve its buyers first at the cap. Foreign sellers stop selling to it, any domestic surplus is sold to the rest of the region at the market price, and a shortage is rationed by the allocation regime (9.7).
+
+- **Coverage:** goods first (step 2.5b). Electricity follows once the goods version passes its tests, with the same sub-market inside `Markets.AllocateNetworks`. Compute and telecoms cannot be capped in Phase 1. Housing uses rent control (10).
+- **Contracts:** contracted inputs priced above the cap are paid at the cap. The seller may end the contract at its next renewal without penalty.
+- **Black market:** none until admin coverage and friction are coded (stopgap). Then the off-book share of the capped nation's supply, sold at the uncapped price and untaxed, is:
+
+```latex
+\text{off-book share} = \min\!\Big(0.25,\ 0.5\big(P_{\text{uncapped}} / \text{cap} - 1\big)\Big) \times \big(1 - 0.5\,\min(c, 1)\big) \times (1 + F)
+```
+
+**Stand-in buyer's nation (SPEC-024, resolved 2026-12-14).** Until M3 brings real pops' demand, the goods stand-in final buyer (SG-012) in a region is split between nations by their share of the region's population, recounted each time it is used (no new saved field). Each nation's slice demands base × reference ÷ the price it faces, so a capped or subsidised slice buys more. This is how caps and consumer subsidies for pops find a nation's own demand.
+
 ### 9.7 Allocation regimes and standing policies
 
 Approved 2026-12-13 (review item 5, revised from the user's note: allocation is contingent on government type and pre-existing policy). Each nation has an **allocation regime**, set by its government type and changeable by reform:
@@ -503,6 +641,27 @@ Approved 2026-12-13 (review item 5, revised from the user's note: allocation is 
   - **Standing export controls:** licences or bans (China's rare-earth licensing, India's periodic rice export bans).
   - **Strategic reserves** (section 9.6).
 - **Cost:** one regime value per nation and a few flags per good per nation. The market pass is the same; only the order of buyer groups differs.
+
+### 9.8 Buyer classes and shortage allocation (SPEC-018, resolved 2026-12-14)
+
+`Market.DemandByClass[5]`, in index order:
+
+| Index | Class | Who is in it |
+| --- | --- | --- |
+| 0 | Contract | Establishment purchases covered by term contracts (9.7 defaults: 70% of intermediate and advanced inputs, 30% of commodities), and export term contracts (SPEC-009 section 5) |
+| 1 | Firm spot | Other establishment purchases: recipe inputs and upkeep not under contract, and capital-project materials (10.1). Stored as two sub-totals: **priority** (establishments in a sector on their nation's priority list) and **other** |
+| 2 | Pops | Household purchases |
+| 3 | State | Procurement (military goods outside backlogs), public provision inputs, government office inputs, state investment capital |
+| 4 | Export | Spot export bids from other regions (SPEC-009 section 4.4) |
+
+- **Stockpile buys are not a class.** They run after clearing and take only the surplus (9.6). Releases are supply. Made-to-order goods use backlogs (9.4).
+- **When a market is short**, in index order:
+  1. Class 0 (contracts) is filled first in every regime; planned economies treat plan orders as contracts.
+  2. The rest is split among the region's nations pro rata to their remaining demand, with Export as one more bucket. Supply from sellers in state-guided or planned nations serves their own nation's buyers before the Export bucket; market nations' sellers treat exports like any buyer.
+  3. Each nation orders its own share by regime: **market**: firm spot, pops and state pro rata (an emergency allocation law switches named goods to the state-guided order); **state-guided**: state and priority firm spot, then other firm spot, then pops; **planned**: the state's full order for the good (default state, priority firm spot, pops, other firm spot), prices fixed, the unfilled share shows as queues.
+- **Controlled price with quota:** the quota part of Pops demand is served right after contracts, in every regime.
+- **Consumer subsidies per buyer class** apply to class 2, or to classes 0 and 1 together (firms), chosen per subsidy.
+- **Cost:** class totals are summed daily. The per-nation split is computed only for short markets holding more than one nation.
 
 ## 10. Capital, finance and the credit cycle (SPEC-006 and finance additions)
 
@@ -658,6 +817,46 @@ Resolved 2026-12-13: all 18 items of the trade proposals review approved. Full r
 
 **Space hooks:** any node can be a market region (no assumption of a map province or coast); `Launch` edges from spaceport regions cost `LaunchCostPerKg` × the good's mass per lot (2037 ~$1,000–2,000/kg, *guess*); supply carries an origin tag. Phase 1 creates no launch edges and writes only `Earth`.
 
+### 11.1 Trade scenario data (SPEC-012, stopgap approved 2026-12-14)
+
+Approved as a stopgap: the method and values below are used until better data replaces them. Each value lives in scenario data, marked as a stopgap.
+
+| Data | Source and method |
+| --- | --- |
+| Sea edge lengths | Shortest sea routes between node points from a maritime network (for example Eurostat MARNET, as in the open-source `searoute` library), rounded to 10 km |
+| Land corridor lengths | Rail polylines (Natural Earth or OpenStreetMap) between each region's main hubs |
+| Port capacity per terminal kind | 2023–25 throughput per region ÷ 0.8 utilisation, grown to 2037 at the region's trade growth |
+| LNG terminals | Liquefaction and regasification by country from the IGU World LNG Report and GIIGNL, plus projects under construction, summed by region |
+| Electricity interconnectors | ENTSO-E (Europe), NERC and national grid data (North America), State Grid UHV lines (China); estimates elsewhere |
+| Gravity seed | CEPII BACI bilateral trade (HS6, 2022–24) mapped to the 49 goods and 26 regions, projected to 2037 by regional GDP growth; empty cells from a PPML gravity fit (distance elasticity about −0.9, *estimate*); then the setting changes below |
+
+**Calibration anchors** (tests should land near these before setting shocks):
+
+| Anchor | Figure | Source |
+| --- | --- | --- |
+| Hormuz | 20.9 Mb/d oil (1H 2025), about a quarter of seaborne oil; 11.4 Bcf/d LNG | EIA, World Oil Transit Chokepoints |
+| Malacca | 23.2 Mb/d, 29% of seaborne oil; 9.2 Bcf/d LNG | EIA |
+| Suez and SUMED; Bab el-Mandeb | 4.9; 4.2 Mb/d (1H 2025, reduced by Red Sea attacks) | EIA |
+| Danish Straits; Turkish Straits; Panama; Cape | 4.9; 3.7; 2.3; 9.1 Mb/d | EIA |
+| Saudi East–West pipeline | 7 Mb/d (reached March 2026) | Bloomberg |
+| Container freight | Drewry WCI $4,358 per 40 ft (10 Dec 2026); Shanghai–Rotterdam $4,244; Shanghai–Los Angeles $6,523 | Drewry via ShipUniverse |
+| War-risk insurance | Gulf 1–3% of hull value pre-war, 7.5–10% in July 2026; Bab el-Mandeb 0.5% | Al Jazeera, July 2026 |
+| LNG | Liquefaction 524.5 Mtpa (end-2025); trade 437 Mt (2025); US exports 110.7 Mt | IGU World LNG Report 2026 |
+| World fleet | 2.44 billion dwt, 112,500 ships (1 Jan 2025) | UNCTAD Review of Maritime Transport 2025 |
+| Sea distances (*approximate*) | Shanghai–Rotterdam via Suez ~19,500 km, via Cape ~25,500 km; Ras Tanura–Ningbo ~11,000 km; Houston–Rotterdam ~9,300 km; Shanghai–Los Angeles ~10,500 km; New York–Los Angeles via Panama ~9,700 km | Standard routes |
+
+**2037 start values** (*estimates*):
+
+| Item | Value |
+| --- | --- |
+| Chokepoints | Hormuz risky, war-risk premium 1% of hull value per transit; Bab el-Mandeb risky, 0.3%; Suez, Malacca, Panama, Danish and Turkish Straits open |
+| Hormuz bypasses | East–West 7 Mb/d; UAE 3 Mb/d (Habshan–Fujairah plus the planned second line) |
+| Freight at start | Container rate index 1.3× its long-run level; tanker and bulk 1.0× |
+| LNG liquefaction (Mtpa) | US South and Gulf 230; Gulf 110; Oceania 80; Canada 40; Siberia and Far East 45; West and Central Africa 40; East and Southern Africa 25; Southeast Asia 50; Levant and North Africa 30; Andean 15; Mexico and Caribbean 25 (~690) |
+| LNG regasification (Mtpa) | Japan and Korea 300; Coastal China 180; Europe's four regions 260 together; South Asia 90; Southeast Asia 90; others from GIIGNL (~1,300) |
+| Interconnectors (GW) | Within Europe 10–25 per pair; Central–Eastern Europe 3; Europe–Russia 0; US regions with each other 10; US–Canada 20; US–Mexico 2; North–Coastal China 80; none elsewhere |
+| Gravity seed changes | Russia–Europe trade near zero; Russia's trade redirected to China, India, Turkey and Central Asia; Taiwan folded into Coastal China with fab exports zero; the 2032–36 US tariffs applied |
+
 ## 12. Setting and start state
 
 The 2037 start state, from the user's setting decisions and the plausibility review fixes the user approved directly. All values are scenario data (`Sim.Scenario`); numbers marked *guess* need tuning. Other review suggestions are not adopted.
@@ -706,7 +905,7 @@ Each nation sets rates by policy. Every tax is levied on a base the sim already 
 | Resource royalties | Value of extraction output | Major revenue for petrostates | Scenario data (Saudi Arabia ~20%, Russia ~30% on oil and gas) |
 | Tariffs | Imports (section 9.6) | | Scenario data |
 
-- **Collection efficiency** = min(1, admin capacity ÷ admin burden) × compliance. Shortfall leaks revenue (section 5.6).
+- **Collection efficiency** = (1 − 0.5 × (1 − coverage)) × compliance (section 5.6), with compliance also reduced by friction (5.10).
 - **Avoidance:** top personal rates above 45% shift 1% of capitalists' income per point above into capital income or havens (*guess*). Tax havens are small scenario nations that attract shifted profit and wealth.
 - Anchors to check the totals against: general government revenue about 27–30% of GDP in the US, 40–45% in the EU, ~25% in China (with fees and land sales), ~33% in Russia (oil-dependent).
 
@@ -770,7 +969,7 @@ Approved 2026-12-13, lighter weight.
 
 - **Informal and gig work** are employment statuses (section 8.2). In the automation period, workers displaced from formal jobs go to gig work first where platform corporations operate (business services firms flagged as platforms), then informal work, then unemployment. Gig work pays wage × 0.8 with no benefits and little tax, so a rising gig share erodes the tax base and benefits coverage. Levers: platform worker classification (gig becomes formal: pay and tax rise, gig demand falls 30%, *guess*), portable benefits.
 - **Smuggling:** when a sanction, export control or tariff above 50% blocks a flow, a share leaks through third countries. Leak share = 20% base (*guess*) + 10% per neutral neighbour of the target + up to 20% more where the enforcing nation's admin capacity is short, minus 15% with secondary sanctions. Leaked goods arrive at a 20–40% premium via the third country, which earns the margin (Russia via Central Asia, Turkey and the Gulf, as in 2022–25). SPEC-009 scales the leak share by price incentive (× min(1, price gap ÷ price ÷ 0.3)) and by export-control coalition coverage, and routes leaked oil on the shadow fleet.
-- **Black markets:** under a binding price cap, up to 25% of supply (*guess*) is sold off-book at the uncapped price, untaxed. This blunts caps and rewards admin capacity.
+- **Black markets:** under a binding price cap, part of supply is sold off-book at the uncapped price, untaxed (formula in 9.6, SPEC-023). This blunts caps and rewards admin capacity.
 
 ## 16. Supply chain resilience
 
@@ -804,7 +1003,18 @@ Resolved 2026-12-13. Every command (architecture rule 5 in `game/CLAUDE.md`) car
 - **Debug commands** are exempt from checks and exist only in development builds; release builds reject them.
 - **AI nations** issue commands through the same path and checks as players.
 
-Data: `Command { Tick, SlotId, Kind, TargetId, Payload }`; `Slot { NationId | CorporationId, IsHuman }`. Validation is a pure function of the current state and the command.
+Data: `Command { Tick, SlotId, Kind, TargetId, Payload }`. Validation is a pure function of the current state and the command.
+
+**Slots (SPEC-017, resolved 2026-12-14):** one slot per nation, **slot id = nation id**, each with a controller: AI or Human(player). The lobby assigns players; hotjoin and leaving flip the controller by a command (so it is in the log). Corporation slots take ids `nationCount + corporationId`. Debug uses slot −1, development builds only. A human slot can hand a domain (for example trade policy, SPEC-009 section 14) to the AI by a command setting a per-domain autopilot flag; the AI then runs that domain and respects the player's locked settings.
+
+**Where AI decides (SPEC-017):** inside the tick, deterministically, on every client.
+
+- Order within tick t: apply the log's human commands for t, then the **AI phase**, then the economy. The AI reads state as it stood at the end of t − 1.
+- The AI produces `Command` values and passes each through the same `Validate` and `Apply` immediately. They are not stored: the sim keeps no queue, and the caller's log stays human-only (replays regenerate AI decisions).
+- Zero delay from AI decision to application. Rules that delay an effect (trade policy from the next month start) store it as pending state on the target (for example a tariff with an effective tick), the same for human and AI commands.
+- Stagger: each AI nation's monthly decisions run when `nationId % 30 == tick % 30` (SPEC-015); reactive checks (retaliation, sanctions) may run weekly.
+- AI code follows sim rules: fixed point, no allocations in the tick. Budget about 2 ms a tick for the AI phase (*estimate*).
+- Automatic rules (Taylor rule, fiscal doctrines, corporation decisions) are sim rules, not AI commands.
 
 ## 19. Suggested build order
 
@@ -821,6 +1031,8 @@ Each step gets unit tests and must keep the determinism test green.
 9. Energy transition pieces (heat pumps, storage line), smuggling, input inventories and sourcing risk, Gini.
 10. Trade: graph and route tables, freight, flows, term contracts, wedge table (tariffs, sanctions, controls), finance and insurance wedges, balance of payments and lending pool, sea-lane security (`spec-009-trade.md`).
 
+**Structural change test (approved 2026-12-14):** the start state should reproduce roughly real service shares of employment (US ~80%, EU ~75%, China ~half, India ~a third, *approximate*), and a long run with rising incomes should raise each nation's share. Mechanisms: budget shares (7.2), the Baumol effect (4.2), trade, and services inside manufacturing (5.1).
+
 **Invariants to test:** money is conserved except where banks create or destroy it (loan and repayment) or the central bank buys bonds; every unit of a good produced is consumed, stored, written off or in transit; no market price leaves 0.2–5× reference; same seed and commands give the same state hash.
 
 **Benchmarks to watch:** per-day cost of clearing (~2,000 markets), monthly corporation decisions staggered over 30 days, monthly pop updates staggered by state.
@@ -833,10 +1045,12 @@ GDP and growth, inflation and expectations, unemployment and employment status, 
 
 | Item | Status | What to build now |
 | --- | --- | --- |
-| SPEC-009 scenario data: edge lengths, port and interconnector capacities, gravity seed; anchor figures to verify | Rules resolved; data pending | Graph, freight and solver with test data from `spec-009-trade.md` |
-| Admin numbers: capacity per government office level and cost per burden | Pending | Coefficients in data |
+| SPEC-012 trade scenario data: stopgap values in 11.1; replace with compiled real data | Rules resolved; data pending | Graph, freight and solver with test data from `spec-009-trade.md` |
 | New service-building recipes (software studio, financial services office, telecoms operator), service outcome coefficients, provision shares, sclerosis rates | First guesses in this spec | Use as data; tune in playtests |
 | Militancy and radicalism scales (0–100 assumed); ageing raising healthcare demand | Assumed / open | As assumed |
+| Configurable states (provinces changing state over time) | Parked until the states module | Nothing yet; don't hard-code a fixed province-to-state map beyond the start data |
+| Admin, friction and digital-government coefficients (5.6, 5.10); corruption and start values per nation | First guesses (*estimates*) | Use as data; tune so start coverage and friction match the stated values |
+| Ideology condition signals (5.10) | Stored only | Politics phase reads them |
 
 ## Appendix A: reference prices (from SPEC-002)
 
