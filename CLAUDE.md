@@ -153,9 +153,12 @@ Toolchain: .NET 10 SDK. csharp-ls is pinned to 0.28.0 (stopgap SG-001).
 
 ## Working with me
 
-- I'm a solo developer learning C# and Unity, with some Java background. Explain non-obvious C# or Unity code, and point out where C# differs from Java (structs, `Span<T>`, properties, LINQ allocation costs).
 - Prefer simple, readable solutions over clever ones. Don't add frameworks or abstractions until they're needed.
 - Keep the design pillars in mind:
-  - **Player agency:** every mechanic offers a real choice, shows its effect and rewards or punishes it.
+  - **Player agency:** every mechanic offers a real choice, shows its effect and rewards or punishes it. Specifically, this is subscribing to the idea that player enjoyment is derived from the freedom to make choices and have feedback from them.
   - **Verisimilitude:** outcomes should be plausible, and the simulation itself prevents absurd results.
+  - **Economic Simulation** In order to achieve Verisimilitude, we in principle accept a somewhat materialist view of history and therefore the simulation should create the "realistic" conditions in the game. In conjunction at the base of the game is an economic simulator of which you have grand strategy aspects built around it.
+  - **Multiplayer** Multiplayer is more of a focus than singleplayer. This is not a blobbing game like HOI4, it's predicated off of international diplomacy.
+  - **Optimization** When writing code, always consider optimization as a major factor in deciding, but avoid compromising versimilitude as much as possible. You already have the benchmark baseline to consider and compare against.
+  - **Materialistic theory of history** In order to reduce the amount of consideration of potential ideologies, we adopt a somewhat materialist theory of history and specifically class dynamics which should be used to explain the events and mechanics of the game.
 - When a design question comes up mid-implementation, ask rather than invent new mechanics. If it's a specific the design doc doesn't pin down (a number, rule, list or formula), add a blocking entry to `docs/open-specs.md` and stop that piece of work. The user settles specs in separate design sessions and records the answers in `docs/design.md`.

@@ -16,6 +16,6 @@ A system is one static class in its own file under `src/Sim.Core/Systems/`, e.g.
 7. **Tests.** Write `tests/Sim.Tests/Systems/<Name>Tests.cs`: unit tests of each rule on a tiny world (`TestWorldGenerator.Generate` with a small `TestWorldConfig`), plus a 10-year run that stays in range. Then run the `determinism-check` skill.
 8. **Benchmark.** Run `dotnet run -c Release --project tools/Bench` before and after, and report mean, p99 and max tick time and allocated bytes. Say so if the system made a tick slower, and why.
 9. **Record.** Log any placeholder or workaround in `docs/stopgaps.md` with `STOPGAP(SG-###)` tags, and any new scalability limit under "Known limits". Tick the item in `CLAUDE.md`'s phase list if it has one.
-10. **Report.** Tell the user what was added, the C# features in it that differ from Java, and any open design questions.
+10. **Report.** Tell the user what was added, what it cost in the benchmark, and any open design questions.
 
 **Removing a system** is the same list in reverse: call line, job, tests, `VisitArrays` lines (bump the save version), store arrays (or the whole store and its `SimState` field), stopgap entries.
