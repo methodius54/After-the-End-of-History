@@ -45,6 +45,41 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14 (see Resolved).
 - **An answer needs:** yes (it goes when M3 and M6 bring pops' and the state's service demand), or another way to size demand until then.
 - **Known:** without it, the 7 categories no firm buys (everything but business services, and finance only once loans exist) have no demand at all, so their prices would fall to 0.2× reference and their providers would earn nothing. It's sized at start to take what firms leave of each pool's capacity, like the goods stand-in.
 
+#### SPEC-022: how a price floor pays sellers and moves the price
+
+- **Blocks:** price floors (step 2.5c). Caps, subsidies and command authority go ahead without it.
+- **Decided already (user, 2026-12-14):** a floor is support buying. After clearing, the nation buys its own sellers' unsold output at the floor into a national stockpile (spec 9.6's stock per good, with its 0.1% a month storage cost). Domestic buyers still pay the market price. Paid from nowhere until state budgets (M6), with the cost recorded.
+- **Question:** two rules the decision leaves open. (1) While the regional price is below the floor, are the nation's sellers also topped up to the floor on what they sell in the market, or paid the market price for those sales and the floor only for what the state buys? (2) Does the state's support buying count as demand in the price rule (SPEC-018's state class), so it lifts the regional price, or does it happen after the price is set and leave it alone?
+- **An answer needs:** a yes or no to each, and, if support buying moves the price, whether it counts on the day it happens or the next day.
+- **Known:**
+  - Without a top-up, a seller is paid less for units it sells than for units it fails to sell, so the rule rewards not selling.
+  - If support buying doesn't count as demand, the regional price never rises toward the floor: the state keeps buying the same surplus every day.
+  - In a region shared with other nations, either way the floor nation's purchases also lift (or don't lift) the price its neighbours pay.
+  - Only storable goods can have a floor: networks and housing can't be stockpiled.
+- **Starting point:** top up market sales to the floor (EU intervention buying sets a price no seller accepts less than), and count support buying as state demand on the same day, so the gap rule moves the price toward the floor.
+
+#### SPEC-023: what a price cap covers
+
+- **Blocks:** price caps (step 2.5b). Also needs SPEC-024.
+- **Decided already (user, 2026-12-14):** a cap is a domestic sub-market. While the regional price is above a nation's cap, the nation's own sellers in the region serve its buyers first at the cap; foreign sellers stop selling to it (imports stop); any domestic surplus is sold to the rest of the region at the market price; a shortage is rationed by the nation's allocation regime.
+- **Question:** (1) Which markets can be capped: goods only, or electricity, compute and telecoms too (real energy price caps, such as Britain's 2022 one, are on electricity)? Housing has its own lever (rent control, spec 10.x). (2) The spec's black market under a binding cap (spec 17: up to 25% of supply sold off-book at the uncapped price, blunted by admin capacity): now, or when admin capacity arrives (SPEC-013's coverage)? (3) Contracted inputs under a cap: are contract prices above the cap cut to the cap, or do contracts keep their price?
+- **An answer needs:** the list of capped market kinds, when black markets start, and the contract rule.
+- **Known:**
+  - Networks are shared out inside Production (`Markets.AllocateNetworks`), before goods clear, so capping them adds the sub-market there as well.
+  - The black market's 25% is a *guess* in the spec and is meant to scale with admin capacity, which has no system yet.
+- **Starting point:** goods only in 2.5 (networks once the goods version has been tested); black markets with admin capacity (a stopgap until then); contracts above the cap are paid at the cap.
+
+#### SPEC-024: the stand-in buyer's nation
+
+- **Blocks:** price caps (2.5b), and consumer subsidies for pops (the pops buyer class) in 2.5a. Subsidies for firms go ahead.
+- **Question:** the stand-in final buyer (SG-012) is one buyer per regional market, counted as pops, with no nation. A cap's domestic sub-market and a nation's subsidy for pops both need the nation's own pops' demand. Until M3 brings real pops' demand, how is the stand-in shared between the nations in a region?
+- **An answer needs:** the rule (for example, by the nations' shares of the region's population, or of its income once M3 has it) and whether the shares are fixed at start or follow population.
+- **Known:**
+  - Pops already know their state, so population per nation per region can be counted at any time; no new saved field is needed.
+  - The goods stand-in demands base × reference ÷ price, so a nation's share paying a capped or subsidised price would take more.
+  - The services stand-in is already per state (`Services.StandInBase`), so it has a nation.
+- **Starting point:** by population share, recounted when used (it's replaced in M3 anyway).
+
 ## Resolved
 
 All resolved on 2026-12-13 in the design sessions. Where the two documents differ, `docs/phase1-economy-spec.md` wins. It names older per-spec files (`spec-002-buildings.md` and others) and `resolutions-log.md` that hold the reasoning; those aren't in the repo.
