@@ -209,7 +209,8 @@ static void PrintMarketSteps(SimState state)
         int m = Sim.Core.Systems.Markets.RegionalMarket(state, s, slotsTable.SlotProduct[i - s * slotsTable.TotalSlots]);
         if (state.Markets.Demand[m] > state.Markets.Supply[m]) shortOrders++;
     }
-    Console.WriteLine($"Stock rows {rows}, orders {orders}, in short markets {shortOrders}");
+    // Orders in short markets take the slower share-out path (SPEC-018 allocation).
+    Console.WriteLine($"Input orders: {orders} of {rows} stock rows, {shortOrders} in short markets");
 }
 
 // Full-state hash time (median of 21): the cost of a desync check.
