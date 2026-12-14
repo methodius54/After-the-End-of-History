@@ -65,8 +65,8 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>
-        /// The market a line row sells into, or -1 if its output isn't traded in a goods or
-        /// housing market (networks and services, until M2.4).
+        /// The market a line row sells into, or -1 if its output isn't traded in a goods,
+        /// housing or network market (services, which clear in <see cref="Services"/>).
         /// </summary>
         public static int OutputMarket(SimState state, int stateId, int product)
         {
@@ -93,8 +93,7 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// Products traded in a regional market: goods other than housing (a rent market per
-        /// state), and the networks. Services are local to a state (spec 4.2) and stay at
-        /// reference price until the services layer (STOPGAP(SG-011), M2.4b).
+        /// state), and the networks. Services clear in the services layer (<see cref="Services"/>).
         /// </summary>
         public static bool IsRegionalProduct(ProductTable products, int p) =>
             products.Kind[p] == ProductKind.Network

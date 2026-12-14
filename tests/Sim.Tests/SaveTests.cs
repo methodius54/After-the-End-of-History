@@ -148,7 +148,8 @@ public class SaveTests
         "home nation", "owner", "owner shares", "automation", "capital slot", "negative capital",
         "staff over target", "negative staff", "negative wage", "negative output stock", "negative input stock", "price too high",
         "price too low", "negative stand-in", "fill ratio", "basis too wide", "basis on a markup good",
-        "world price too high", "world price on a markup good", "ask too high", "ask on a benchmark line" };
+        "world price too high", "world price on a markup good", "ask too high", "ask on a benchmark line",
+        "service price too high", "administration not public", "waiting share above 1", "quality too high" };
 
     [Theory]
     [MemberData(nameof(PhaseOneLayoutBreaks))]
@@ -201,6 +202,12 @@ public class SaveTests
             }
             case "ask on a benchmark line": state.Establishments.Price[Array.IndexOf(TestData.Static.Lines.Id, "farm/main")] = Fixed.One; break;
             case "world price on a markup good": state.Markets.WorldPrice[Array.IndexOf(TestData.Static.Products.Id, "machinery")] = Fixed.One; break;
+            case "service price too high": state.Services.Price[7] = Fixed.FromInt(1000); break;
+            case "administration not public":
+                state.Services.ProvisionPublicShare[Array.IndexOf(TestData.Static.Products.Id, "administration") - TestData.Static.FirstService] = Fixed.FromRatio(1, 2);
+                break;
+            case "waiting share above 1": state.Services.WaitingShare[4] = Fixed.FromInt(2); break;
+            case "quality too high": state.Services.Quality[4] = Fixed.FromInt(2); break;
         }
         Assert.NotNull(SimStateLayout.FindProblem(state));
     }

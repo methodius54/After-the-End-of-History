@@ -231,6 +231,27 @@ namespace Sim.Core
                         : markets.WorldPrice[p] != Fixed.Zero)
                     return $"product {p}'s world price {markets.WorldPrice[p]} is outside 0.2–5× reference, or set for a good not priced by benchmark.";
             }
+            var services = state.Services;
+            int categories = state.Data.ServiceCount;
+            int administration = System.Array.IndexOf(goods.Id, "administration") - state.Data.FirstService;
+            for (int r = 0; r < services.Count; r++)
+            {
+                Fixed reference = Systems.Services.ReferenceBatchPrice(state.Data, r % categories);
+                if (services.Price[r] < reference / 5 || services.Price[r] > reference * 5)
+                    return $"service row {r}'s price {services.Price[r]} is outside 0.2–5× reference.";
+                if (services.ProvisionPublicShare[r] < Fixed.Zero || services.ProvisionPublicShare[r] > Fixed.One
+                        || (r % categories == administration && services.ProvisionPublicShare[r] != Fixed.One))
+                    return $"service row {r}'s public share {services.ProvisionPublicShare[r]} is outside 0 to 1, or administration isn't fully public.";
+                if (services.WaitingShare[r] < Fixed.Zero || services.WaitingShare[r] > Fixed.One)
+                    return $"service row {r}'s waiting share {services.WaitingShare[r]} is outside 0 to 1.";
+                if (services.Quality[r] < Fixed.Zero || services.Quality[r] > Fixed.FromRatio(3, 2))
+                    return $"service row {r}'s quality {services.Quality[r]} is outside 0 to 1.5.";
+                if (services.Capacity[r] < Fixed.Zero || services.StandInBase[r] < Fixed.Zero)
+                    return $"service row {r} has negative capacity or stand-in demand.";
+                for (int b = 0; b < Stores.ServiceStore.Buyers; b++)
+                    if (services.Demand[r * Stores.ServiceStore.Buyers + b] < Fixed.Zero)
+                        return $"service row {r} has negative demand.";
+            }
             return null;
         }
     }

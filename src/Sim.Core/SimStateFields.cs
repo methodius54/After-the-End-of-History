@@ -71,6 +71,7 @@ namespace Sim.Core
             state.Establishments.VisitArrays(ref visitor);
             state.Markets.VisitArrays(ref visitor);
             state.Nations.VisitArrays(ref visitor);
+            state.Services.VisitArrays(ref visitor);
         }
     }
 }

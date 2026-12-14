@@ -38,7 +38,19 @@ namespace Sim.Core.Data
             Recipes = GenerationRecipeTable.Build(lines, generations, products);
             StockSlots = StockSlotTable.Build(buildings, lines, generations, Recipes, products);
             Networks = NetworkTable.Build(products, buildings, lines);
+            FirstService = products.Count;
+            for (int p = products.Count - 1; p >= 0 && products.Kind[p] == ProductKind.Service; p--)
+                FirstService = p;
+            ServiceCount = products.Count - FirstService;
+            for (int p = 0; p < FirstService; p++)
+                if (products.Kind[p] == ProductKind.Service)
+                    throw new System.ArgumentException("Service categories must come last in the product list.");
         }
+
+        /// <summary>The first service category's product index; categories are the last <see cref="ServiceCount"/> products.</summary>
+        public readonly int FirstService;
+        /// <summary>Number of service categories (9).</summary>
+        public readonly int ServiceCount;
     }
 
     /// <summary>Goods, networks and service categories (Phase 1 spec 4.1, 4.2, Appendices A and D).</summary>
@@ -63,6 +75,8 @@ namespace Sim.Core.Data
         public readonly int[] LeadTimeMonths;
         /// <summary>Sector markup μ_sector of markup-priced goods (Phase 1 spec 9.3); zero for the rest.</summary>
         public readonly Fixed[] Markup;
+        /// <summary>Service categories that can serve other states over telecoms (spec 4.2): business, finance, software.</summary>
+        public readonly bool[] IsDigital;
 
         public ProductTable(int count)
         {
@@ -79,6 +93,7 @@ namespace Sim.Core.Data
             IsStrategic = new bool[count];
             IsMadeToOrder = new bool[count];
             Markup = new Fixed[count];
+            IsDigital = new bool[count];
             LeadTimeMonths = new int[count];
         }
     }
