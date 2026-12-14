@@ -1,4 +1,5 @@
 using Sim.Core.Data;
+using Sim.Core.Stores;
 
 namespace Sim.Core
 {
@@ -184,6 +185,25 @@ namespace Sim.Core
                 else if (markets.Basis[m] != Fixed.Zero)
                     return $"market {m} has a basis but its good isn't priced by benchmark.";
             }
+            for (int m = 0; m < markets.Count; m++)
+            {
+                Fixed sum = Fixed.Zero;
+                for (int c = 0; c < MarketStore.BuyerClasses; c++)
+                {
+                    Fixed d = markets.DemandByClass[m * MarketStore.BuyerClasses + c];
+                    if (d < Fixed.Zero)
+                        return $"market {m} has negative demand in buyer class {c}.";
+                    sum += d;
+                }
+                if (sum != markets.Demand[m])
+                    return $"market {m}'s demand by class sums to {sum}, not its demand {markets.Demand[m]}.";
+            }
+            for (int n = 0; n < state.NationCount; n++)
+                if (state.Nations.Regime[n] > AllocationRegime.Planned)
+                    return $"nation {n} has an unknown allocation regime {state.Nations.Regime[n]}.";
+            foreach (byte flag in state.Nations.Priority)
+                if (flag > 1)
+                    return "a nation's priority list holds a value other than 0 or 1.";
             var goods = state.Data.Products;
             int lineCount = state.Data.Lines.Count;
             for (int row = 0; row < est.LineRowCount; row++)

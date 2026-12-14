@@ -56,6 +56,7 @@ namespace Sim.Core
         public readonly CorporationStore Corporations;
         public readonly EstablishmentStore Establishments;
         public readonly MarketStore Markets;
+        public readonly NationStore Nations;
 
         /// <summary>
         /// Per-tick work buffers. Not state: never hashed or saved, and every system that uses
@@ -81,7 +82,8 @@ namespace Sim.Core
             Corporations = new CorporationStore(counts.Corporations);
             Establishments = new EstablishmentStore(counts.States, data.Buildings.Count, data.Lines.Count, data.StockSlots.TotalSlots);
             Markets = new MarketStore(counts.Regions, data.Products.Count, counts.States);
-            Scratch = new SimScratch(Establishments, Markets);
+            Nations = new NationStore(counts.Nations, data.Buildings.Count);
+            Scratch = new SimScratch(this);
         }
 
         /// <summary>The entity counts this state was built with.</summary>

@@ -17,14 +17,50 @@ namespace Sim.Core
         /// <summary>Per market: offers and orders seen so far in the share-out, and what they got.</summary>
         public readonly Fixed[] OfferedSoFar, SoldSoFar, OrderedSoFar, BoughtSoFar;
 
-        public SimScratch(EstablishmentStore establishments, MarketStore markets)
+        /// <summary>
+        /// Nations present in each region, as (region, nation) <b>pairs</b> numbered region by
+        /// region in ascending nation order, rebuilt daily by <c>Systems.Markets</c> from the
+        /// states' owners: [region × nations + nation] → pair, or -1.
+        /// </summary>
+        public readonly int[] PairOf;
+        /// <summary>Each region's first pair and number of pairs.</summary>
+        public readonly int[] RegionPairStart, RegionPairCount;
+        /// <summary>The nation of each pair.</summary>
+        public readonly int[] PairNation;
+        /// <summary>
+        /// Per buyer group, [pair × product count + product]: establishments' spot demand split
+        /// into the nation's priority-list buyers and the rest; what the allocation grants each;
+        /// and the running totals of the cumulative share-out within each.
+        /// </summary>
+        public readonly Fixed[] PriorityDemand, OtherDemand, PriorityGrant, OtherGrant,
+            PriorityOrderedSoFar, PriorityBoughtSoFar, OtherOrderedSoFar, OtherBoughtSoFar;
+
+        public SimScratch(SimState state)
         {
+            var establishments = state.Establishments;
+            var markets = state.Markets;
             Offer = new Fixed[establishments.LineRowCount];
             Order = new Fixed[establishments.StockRowCount];
             OfferedSoFar = new Fixed[markets.Count];
             SoldSoFar = new Fixed[markets.Count];
             OrderedSoFar = new Fixed[markets.Count];
             BoughtSoFar = new Fixed[markets.Count];
+
+            // At most one pair per state.
+            int pairs = state.States.Count;
+            PairOf = new int[state.Regions.Count * state.NationCount];
+            RegionPairStart = new int[state.Regions.Count];
+            RegionPairCount = new int[state.Regions.Count];
+            PairNation = new int[pairs];
+            int groups = pairs * state.Data.Products.Count;
+            PriorityDemand = new Fixed[groups];
+            OtherDemand = new Fixed[groups];
+            PriorityGrant = new Fixed[groups];
+            OtherGrant = new Fixed[groups];
+            PriorityOrderedSoFar = new Fixed[groups];
+            PriorityBoughtSoFar = new Fixed[groups];
+            OtherOrderedSoFar = new Fixed[groups];
+            OtherBoughtSoFar = new Fixed[groups];
         }
     }
 }

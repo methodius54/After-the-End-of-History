@@ -320,6 +320,28 @@ namespace Sim.Core
 
             InitialiseMarkets(state);
             StartAtMarkupEquilibrium(state);
+            GenerateAllocationRegimes(state);
+        }
+
+        /// <summary>
+        /// Allocation regimes (spec 9.7): the US and Europe use the market regime, China and
+        /// Russia are state-guided. Test values for the other nations, from the nation id so no
+        /// random draw shifts the rest of the world: every third nation (id divisible by 3) is
+        /// state-guided, the rest market. State-guided nations start with the default priority
+        /// list from <c>buildings.csv</c>.
+        /// </summary>
+        private static void GenerateAllocationRegimes(SimState state)
+        {
+            int buildings = state.Data.Buildings.Count;
+            for (int n = 0; n < state.NationCount; n++)
+            {
+                bool guided = n < DataCounts.Majors
+                    ? n == (int)Major.China || n == (int)Major.Russia
+                    : n % 3 == 0;
+                state.Nations.Regime[n] = guided ? AllocationRegime.StateGuided : AllocationRegime.Market;
+                for (int b = 0; b < buildings; b++)
+                    state.Nations.Priority[n * buildings + b] = (byte)(guided && state.Data.Buildings.DefaultPriority[b] ? 1 : 0);
+            }
         }
 
         /// <summary>

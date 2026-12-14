@@ -1,55 +1,59 @@
 # Building types (53). Phase 1 spec section 5.1 and 4.2. category is for grouping and checks only.
-id,name,category,state_owned_only
-farm,Farm,extraction,no
-ranch,Ranch,extraction,no
-plantation,Plantation,extraction,no
-logging_camp,Logging camp,extraction,no
-oil_field,Oil field,extraction,no
-gas_field,Gas field,extraction,no
-coal_mine,Coal mine,extraction,no
-uranium_mine,Uranium mine,extraction,no
-metal_mine,Metal mine,extraction,no
-rare_earth_mine,Rare earth mine,extraction,no
-lithium_operation,Lithium operation,extraction,no
-potash_mine,Potash and phosphate mine,extraction,no
-steel_mill,Steel mill,processing,no
-aluminium_smelter,Aluminium smelter,processing,no
-refinery,Refinery,processing,no
-chemical_plant,Chemical plant,processing,no
-plastics_plant,Plastics plant,processing,no
-fertiliser_plant,Fertiliser plant,processing,no
-cement_works,Cement works,processing,no
-sawmill,Sawmill,processing,no
-textile_mill,Textile mill,processing,no
-glassworks,Glassworks,processing,no
-battery_plant,Battery plant,processing,no
-magnet_refinery,Magnet and rare earth refinery,processing,no
-nuclear_fuel_plant,Nuclear fuel plant,processing,no
-commodity_fab,Commodity chip fab,advanced,no
-advanced_fab,Advanced fab,advanced,no
-chip_tool_works,Chip tool works,advanced,no
-electronics_plant,Electronics plant,advanced,no
-machinery_works,Machinery works,advanced,no
-robotics_plant,Robotics plant,advanced,no
-vehicle_plant,Vehicle plant,advanced,no
-aerospace_shipyard,Aerospace and shipyard,advanced,no
-food_processor,Food processor,consumer,no
-garment_factory,Garment factory,consumer,no
-household_goods_factory,Household goods factory,consumer,no
-pharma_plant,Pharma plant,consumer,no
-arms_plant,Arms plant,defence,no
-armour_works,Armour works,defence,no
-military_yard,Military aerospace and naval yard,defence,no
-power_plant,Power plant,energy,no
-data_centre,Data centre,energy,no
-telecoms_operator,Telecoms operator,energy,no
-retail_hub,Retail and logistics hub,services,no
-business_services_office,Business services office,services,no
-financial_services_office,Financial services office,services,no
-software_studio,Software and digital studio,services,no
-hospital,Hospital and care home,services,no
-school,School and university,services,no
-hospitality_venue,Hospitality and leisure venue,services,no
-government_office,Government office,services,yes
-residential_housing,Residential housing,services,no
-construction_company,Construction company,services,no
+# priority: on the default strategic-sector priority list of state-guided nations (spec 9.7: defence,
+# state-owned establishments, energy, chips). Energy is power plants and fuel producers (oil, gas, coal,
+# uranium, refining, nuclear fuel), not data centres or telecoms. STOPGAP(SG-018): state-owned
+# establishments are stood in for by government offices until state ownership exists (M4).
+id,name,category,state_owned_only,priority
+farm,Farm,extraction,no,no
+ranch,Ranch,extraction,no,no
+plantation,Plantation,extraction,no,no
+logging_camp,Logging camp,extraction,no,no
+oil_field,Oil field,extraction,no,yes
+gas_field,Gas field,extraction,no,yes
+coal_mine,Coal mine,extraction,no,yes
+uranium_mine,Uranium mine,extraction,no,yes
+metal_mine,Metal mine,extraction,no,no
+rare_earth_mine,Rare earth mine,extraction,no,no
+lithium_operation,Lithium operation,extraction,no,no
+potash_mine,Potash and phosphate mine,extraction,no,no
+steel_mill,Steel mill,processing,no,no
+aluminium_smelter,Aluminium smelter,processing,no,no
+refinery,Refinery,processing,no,yes
+chemical_plant,Chemical plant,processing,no,no
+plastics_plant,Plastics plant,processing,no,no
+fertiliser_plant,Fertiliser plant,processing,no,no
+cement_works,Cement works,processing,no,no
+sawmill,Sawmill,processing,no,no
+textile_mill,Textile mill,processing,no,no
+glassworks,Glassworks,processing,no,no
+battery_plant,Battery plant,processing,no,no
+magnet_refinery,Magnet and rare earth refinery,processing,no,no
+nuclear_fuel_plant,Nuclear fuel plant,processing,no,yes
+commodity_fab,Commodity chip fab,advanced,no,yes
+advanced_fab,Advanced fab,advanced,no,yes
+chip_tool_works,Chip tool works,advanced,no,yes
+electronics_plant,Electronics plant,advanced,no,no
+machinery_works,Machinery works,advanced,no,no
+robotics_plant,Robotics plant,advanced,no,no
+vehicle_plant,Vehicle plant,advanced,no,no
+aerospace_shipyard,Aerospace and shipyard,advanced,no,no
+food_processor,Food processor,consumer,no,no
+garment_factory,Garment factory,consumer,no,no
+household_goods_factory,Household goods factory,consumer,no,no
+pharma_plant,Pharma plant,consumer,no,no
+arms_plant,Arms plant,defence,no,yes
+armour_works,Armour works,defence,no,yes
+military_yard,Military aerospace and naval yard,defence,no,yes
+power_plant,Power plant,energy,no,yes
+data_centre,Data centre,energy,no,no
+telecoms_operator,Telecoms operator,energy,no,no
+retail_hub,Retail and logistics hub,services,no,no
+business_services_office,Business services office,services,no,no
+financial_services_office,Financial services office,services,no,no
+software_studio,Software and digital studio,services,no,no
+hospital,Hospital and care home,services,no,no
+school,School and university,services,no,no
+hospitality_venue,Hospitality and leisure venue,services,no,no
+government_office,Government office,services,yes,yes
+residential_housing,Residential housing,services,no,no
+construction_company,Construction company,services,no,no

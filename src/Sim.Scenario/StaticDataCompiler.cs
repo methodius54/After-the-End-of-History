@@ -119,6 +119,7 @@ namespace Sim.Scenario
                 table.Name[i] = row.RequiredText("name");
                 table.Category[i] = row.RequiredText("category");
                 table.StateOwnedOnly[i] = row.YesNo("state_owned_only");
+                table.DefaultPriority[i] = row.YesNo("priority");
             }
             return table;
         }

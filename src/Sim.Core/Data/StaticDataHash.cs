@@ -27,6 +27,7 @@ namespace Sim.Core.Data
             var b = data.Buildings;
             h = Strings(h, b.Id); h = Strings(h, b.Name); h = Strings(h, b.Category);
             h = Array(h, b.StateOwnedOnly); h = Array(h, b.LineStart); h = Array(h, b.LineCount);
+            h = Array(h, b.DefaultPriority);
 
             var l = data.Lines;
             h = Strings(h, l.Id);
