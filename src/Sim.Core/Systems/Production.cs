@@ -273,6 +273,80 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>
+        /// One line of an establishment for a day at <paramref name="utilisation"/>, with no
+        /// input shortage: returns what its inputs, electricity, compute, upkeep and robots cost
+        /// at today's prices (goods at the state's regional market price; networks and services
+        /// at reference, STOPGAP(SG-011)), and gives its output quantity and that output's value
+        /// at reference price. Wages and the cost of capital are left to the caller. Changes
+        /// nothing. The same recipe arithmetic as <see cref="RunEstablishment"/>, which a test
+        /// checks at reference prices.
+        /// </summary>
+        public static Fixed LineCost(SimState state, int e, int line, Fixed utilisation, out Fixed outputQty, out Fixed outputValueAtReference)
+        {
+            var data = state.Data;
+            var lines = data.Lines;
+            var recipes = data.Recipes;
+            var prices = data.Products.ReferencePrice;
+            var est = state.Establishments;
+            int stateId = e / data.Buildings.Count;
+            Fixed ad = est.AutomationDisplacement[e];
+            Fixed ag = est.AutomationAugmentation[e];
+            int row = stateId * lines.Count + line;
+            int output = lines.Output[line];
+            Fixed kappa = data.CapitalClasses.Kappa[lines.CapitalClass[line]];
+            Fixed computeShare = lines.Path[line] == AutomationPath.Cognitive ? CognitiveComputeShare : PhysicalComputeShare;
+
+            Fixed cost = Fixed.Zero;
+            outputQty = Fixed.Zero;
+            outputValueAtReference = Fixed.Zero;
+            for (int slot = 0; slot < lines.GenerationCount[line]; slot++)
+            {
+                Fixed capital = est.Capital[row * DataCounts.GenerationsPerLine + slot];
+                if (capital == Fixed.Zero)
+                    continue;
+                int g = lines.GenerationStart[line] + slot;
+                ClampAutomation(data.Generations.AutomationCeiling[g], ad, ag, out _, out Fixed agEff, out Fixed a);
+
+                Fixed installed = capital / kappa / CapitalClassTable.MoneyUnitsPerLevelYear;
+                Fixed levelsRun = installed * utilisation;
+                Fixed scale = levelsRun * (Fixed.One + agEff);
+
+                Fixed outQty = scale * recipes.OutputQty[g];
+                Fixed outValue = outQty * prices[output];
+                outputQty += outQty;
+                outputValueAtReference += outValue;
+
+                int inEnd = recipes.InputStart[g] + recipes.InputCount[g];
+                for (int i = recipes.InputStart[g]; i < inEnd; i++)
+                    cost += TodaysValue(state, stateId, recipes.InputProduct[i], scale * recipes.InputQty[i]);
+
+                Fixed power = levelsRun * recipes.ElectricityAt0[g] * (Fixed.One + recipes.ElectricityAutomationRise[g] * a);
+                cost += TodaysValue(state, stateId, recipes.ElectricityProduct, power);
+                cost += outValue * computeShare * a * recipes.ComputeMultiplier[g];
+
+                Fixed upkeep = installed * (recipes.UpkeepAt0[g] + (recipes.UpkeepAt100[g] - recipes.UpkeepAt0[g]) * a);
+                cost += TodaysValue(state, stateId, lines.UpkeepProduct[line], upkeep);
+                Fixed robotShare = Fixed.Max(Fixed.Zero, Two * a - Fixed.One);
+                if (robotShare != Fixed.Zero)
+                    cost += TodaysValue(state, stateId, recipes.RobotsProduct, installed * recipes.RobotsAt100[g] * robotShare);
+            }
+            return cost;
+        }
+
+        /// <summary>
+        /// The value of <paramref name="qty"/> of a product in a state today: goods at the
+        /// regional market price, networks and services at reference (STOPGAP(SG-011), until M2.4).
+        /// </summary>
+        private static Fixed TodaysValue(SimState state, int stateId, int product, Fixed qty)
+        {
+            var products = state.Data.Products;
+            if (!StockSlotTable.IsStockable(products, product))
+                return qty * products.ReferencePrice[product];
+            int m = Markets.RegionalMarket(state, stateId, product);
+            return Fixed.MulDiv(qty, state.Markets.Price[m], products.Batch[product]);
+        }
+
+        /// <summary>
         /// Runs one establishment for a day at <paramref name="utilisation"/>, with no input
         /// shortage, and returns the value of its output less its inputs, electricity, compute,
         /// upkeep and robots, all at reference price. Changes nothing. If <paramref name="flows"/>

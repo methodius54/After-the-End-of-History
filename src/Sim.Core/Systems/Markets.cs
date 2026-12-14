@@ -26,7 +26,8 @@ namespace Sim.Core.Systems
     /// </para>
     /// <para>
     /// <b>Settlement.</b> At today's price: sellers' owners receive quantity × price ÷ batch and
-    /// buyers' owners pay it. Unsold goods stay in stock; unsold housing is lost (it can't be
+    /// buyers' owners pay it. For markup goods each seller receives its own asking price and
+    /// buyers pay the market's (the sellers' average). Unsold goods stay in stock; unsold housing is lost (it can't be
     /// stored).
     /// </para>
     /// <para>
@@ -34,8 +35,9 @@ namespace Sim.Core.Systems
     /// P += P × k × g, clamped to 0.2–5× reference. Benchmark goods (raw goods, fuels, metals,
     /// bulk chemicals) apply it to one world price on world supply and demand, and each
     /// region's price is the world price plus a basis that moves with the regional gap
-    /// (<see cref="BasisRule"/>). Housing and, for now, markup goods apply it per market
-    /// (STOPGAP(SG-014): markup pricing replaces it for manufactured goods in M2.3b).
+    /// (<see cref="BasisRule"/>). Housing applies it per market. Markup goods
+    /// (manufactured goods) don't: their price is the average of their sellers' asking prices,
+    /// which corporations set monthly (<see cref="Pricing"/>, spec 9.3).
     /// </para>
     /// <para>
     /// STOPGAP(SG-012): the stand-in final buyer takes its base quantity × reference ÷ price (it
@@ -53,6 +55,7 @@ namespace Sim.Core.Systems
 
         public static void Daily(SimState state)
         {
+            AverageAskingPrices(state, state.Scratch.Offer);
             AddStandInDemand(state);
             SettleEstablishments(state);
             UpdatePrices(state);
@@ -177,7 +180,9 @@ namespace Sim.Core.Systems
                             scratch.SoldSoFar[m] = upTo;
                         }
                         est.OutputStock[row] = product == housing ? Fixed.Zero : est.OutputStock[row] - sold;
-                        cash += Fixed.MulDiv(sold, markets.Price[m], data.Products.Batch[product]);
+                        // Markup goods sell at the seller's own asking price; the rest at the market's.
+                        Fixed price = data.Products.Pricing[product] == PricingRegime.Markup ? est.Price[row] : markets.Price[m];
+                        cash += Fixed.MulDiv(sold, price, data.Products.Batch[product]);
                     }
 
                     // Purchases, one input stock slot at a time.
@@ -249,12 +254,55 @@ namespace Sim.Core.Systems
                     markets.Price[m] = Fixed.Clamp(markets.WorldPrice[p] + markets.Basis[m],
                         reference * MinPriceFactor, reference * MaxPriceFactor);
                 }
-                else
+                else if (products.Pricing[p] != PricingRegime.Markup)
                 {
-                    // STOPGAP(SG-014): markup goods move by the gap rule until markup pricing (M2.3b).
+                    // Housing (rent). Markup goods' prices come from their sellers' asks.
                     markets.Price[m] = GapRule(markets.Price[m], reference, products.DailyRate[p],
                         markets.Supply[m], markets.Demand[m]);
                 }
+            }
+        }
+
+        /// <summary>
+        /// For markup goods: each regional market's price becomes the average of its sellers'
+        /// asking prices (<c>Establishments.Price</c>), weighted by <paramref name="weight"/> per
+        /// line row (today's offers in the daily job). Every seller sells the same share of its
+        /// offer, so this is also the average price of what is sold, give or take truncation.
+        /// Buyers and the stand-in pay it; a market with no weight keeps yesterday's price.
+        /// Uses the <c>OfferedSoFar</c> and <c>SoldSoFar</c> scratch buffers, which
+        /// <see cref="AddStandInDemand"/> clears again for settlement.
+        /// </summary>
+        public static void AverageAskingPrices(SimState state, Fixed[] weight)
+        {
+            var data = state.Data;
+            var products = data.Products;
+            var markets = state.Markets;
+            var scratch = state.Scratch;
+            var lines = data.Lines;
+            Fixed[] qty = scratch.OfferedSoFar, value = scratch.SoldSoFar;
+            Array.Clear(qty, 0, qty.Length);
+            Array.Clear(value, 0, value.Length);
+            for (int row = 0; row < weight.Length; row++)
+            {
+                Fixed w = weight[row];
+                if (w == Fixed.Zero)
+                    continue;
+                int line = row % lines.Count;
+                int product = lines.Output[line];
+                if (products.Pricing[product] != PricingRegime.Markup)
+                    continue;
+                int m = RegionalMarket(state, row / lines.Count, product);
+                qty[m] += w;
+                value[m] += Fixed.MulDiv(w, state.Establishments.Price[row], products.Batch[product]);
+            }
+            for (int m = 0; m < markets.RegionalCount; m++)
+            {
+                if (qty[m] == Fixed.Zero)
+                    continue;
+                int product = m % products.Count;
+                Fixed reference = products.ReferencePrice[product] * products.Batch[product];
+                markets.Price[m] = Fixed.Clamp(Fixed.MulDiv(value[m], products.Batch[product], qty[m]),
+                    reference * MinPriceFactor, reference * MaxPriceFactor);
             }
         }
 

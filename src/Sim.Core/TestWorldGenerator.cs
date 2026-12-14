@@ -319,7 +319,56 @@ namespace Sim.Core
                 Systems.Staffing.WeeklyState(state, s);
 
             InitialiseMarkets(state);
+            StartAtMarkupEquilibrium(state);
         }
+
+        /// <summary>
+        /// Prices for markup goods (spec 9.3) start where corporations' pricing would take them,
+        /// not at reference: from reference, iterate every corporation's target price (inputs
+        /// re-priced each round) until it settles, set each market to its sellers' average, and
+        /// scale the stand-in buyer's base so it still takes the same quantity at that price.
+        /// Starting at reference instead would move many prices by a third or more over two years,
+        /// and the stand-in (which spends a fixed amount) would leave hundreds of markets short.
+        /// </summary>
+        private static void StartAtMarkupEquilibrium(SimState state)
+        {
+            var data = state.Data;
+            var est = state.Establishments;
+            var markets = state.Markets;
+            int lines = data.Lines.Count;
+
+            var weight = new Fixed[est.LineRowCount];
+            for (int row = 0; row < est.LineRowCount; row++)
+            {
+                int line = row % lines, s = row / lines;
+                int product = data.Lines.Output[line];
+                if (data.Products.Pricing[product] != PricingRegime.Markup)
+                    continue;
+                est.Price[row] = data.Products.ReferencePrice[product] * data.Products.Batch[product];
+                int e = s * data.Buildings.Count + data.Lines.Building[line];
+                Fixed utilisation = Systems.Production.Utilisation(state, e);
+                if (utilisation > Fixed.Zero)
+                    Systems.Production.LineCost(state, e, line, utilisation, out weight[row], out _);
+            }
+
+            for (int round = 0; round < MarkupEquilibriumRounds; round++)
+            {
+                for (int c = 0; c < state.Corporations.Count; c++)
+                    Systems.Pricing.SetCorporationPrices(state, c, capped: false);
+                Systems.Markets.AverageAskingPrices(state, weight);
+            }
+
+            for (int m = 0; m < markets.RegionalCount; m++)
+            {
+                int product = m % data.Products.Count;
+                if (data.Products.Pricing[product] == PricingRegime.Markup && markets.StandInBase[m] != Fixed.Zero)
+                    markets.StandInBase[m] = Fixed.MulDiv(markets.StandInBase[m], markets.Price[m],
+                        Systems.Markets.ReferenceBatchPrice(state, m));
+            }
+        }
+
+        /// <summary>Rounds of the markup equilibrium: enough that a further round moves no price by more than 0.1%.</summary>
+        public const int MarkupEquilibriumRounds = 30;
 
         /// <summary>
         /// Prices at reference, input stocks at their target, and the stand-in buyer

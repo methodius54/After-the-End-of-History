@@ -96,13 +96,6 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** corporations set stock policies (M4 or the resilience work), and the offer rate is settled with markup pricing (M2.3) or in a design session.
 - **How:** replace `InputStockDays` with a per-corporation, per-input policy (a spec field) and revisit `StockAdjustmentDays`.
 
-### SG-014: the gap rule prices manufactured goods
-
-- **Where:** `Markets.UpdatePrices` in `src/Sim.Core/Systems/Markets.cs` (tagged).
-- **Why:** goods with markup pricing (textiles and everything above them in the chain, spec 9.1) get their price from corporations monthly (9.3), which arrives in M2.3. Until then every good, markup goods included, moves by the gap rule with its data-file rate.
-- **Remove when:** M2.3 (markup pricing).
-- **How:** skip markup goods in `UpdatePrices` and let the monthly corporation job set their price.
-
 ### SG-015: a benchmark good's regional basis has no transport or tariff term
 
 - **Where:** `Markets.BasisRule` in `src/Sim.Core/Systems/Markets.cs` (tagged).
@@ -110,11 +103,31 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** M8 (trade flows and routes).
 - **How:** add the delivered-cost and tariff terms to the basis from SPEC-009's flows.
 
+### SG-016: a placeholder cost of capital (WACC 8%)
+
+- **Where:** `Pricing.Wacc` in `src/Sim.Core/Systems/Pricing.cs` (tagged).
+- **Why:** markup pricing's unit cost includes WACC × capital (spec 9.3), and WACC comes from loan rates, bond yields and the equity index (spec 10, M4), none of which exist yet. 8% is a placeholder, not a spec number.
+- **Remove when:** M4 (corporations and money).
+- **How:** read each corporation's WACC from its funding costs.
+
+### SG-017: markup pricing terms that wait for later systems
+
+- **Where:** `Pricing` in `src/Sim.Core/Systems/Pricing.cs` (tagged).
+- **Why:** spec 9.3's markup has parts whose inputs don't exist yet:
+  - **HHI adds nothing.** Every corporation is a domestic sector corporation, which stands in for a nation's many smaller firms, so it doesn't concentrate a market (SPEC-019; the user approved this as the stopgap until M4, 2026-12-14). Counted as one seller it would make each major a monopolist at home (HHI 1, prices about 35% higher).
+  - **Intangible intensity is 0** (intangible capital arrives in M4).
+  - **Expected inflation is taken as under 4% a year**, so the 2%-a-month limit always applies (inflation expectations arrive in M6).
+  - **A seller priced 10% above the regional average loses no buyers.** With one corporation per industry per nation, sellers only compete across nations in shared regions; named corporations (M4) are where the rule matters. Sellers keep selling in proportion to their offers.
+  - **The unit cost is today's**, worked out from current prices on pricing day, not last month's average, which would need cost and output accumulators the spec doesn't name.
+- **Remove when:** each item's system arrives: M4 (HHI with named corporations, intangibles, buyer shares), M6 (inflation expectations).
+- **How:** add each term in `Pricing.TargetPrice` and `MoveToward`'s limit, and a buyer-share weight in `Markets` settlement.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
 
 - **Fixed corporation count.** Corporations are allocated once (one domestic sector corporation per building type per nation, D5). Named corporations (M4) and new ones founded in play need either spare rows or a layout decision. Establishments don't have this limit: every state has a row for every building type, idle until it has capital.
+- **One asking price per line row.** The spec's `Corporation.PriceByGoodRegion` is held per line row (`Establishments.Price`), because each establishment has one owner until M4. Establishments with up to 4 owners (M4) need a decision: whose price a jointly owned row sells at. `Pricing` also finds a domestic sector corporation's establishments from its id (nation × building type), which named corporations won't follow.
 - **Fixed pop count.** Pops are stored contiguously by province with start/count ranges, so creating or removing pops (migration, births of new groups, assimilation splits) needs a layout decision: spare capacity per province, periodic compaction, or something else. Since M0.5 (D1) a province's identity groups are also fixed at generation: people move between a group's 9 occupation pops (sizes can reach zero), but a culture, language or religion not already present in a province cannot appear there until this is solved (migration, assimilation; M5 at the latest).
 - **Hand-registered fields.** Each array appears in three places in its store (`src/Sim.Core/Stores/`): its declaration, its allocation in the constructor, and one line in the store's `VisitArrays` (which feeds the hash, the save and the load). Stores keep each system's fields together, so adding or removing a system touches its own store and one line in `SimStateFields.Visit`, not a shared list. `SaveTests.Visit_CoversEverySimStateField` and `StateHashTests.EveryField_AffectsTheHash` look inside every store and catch an array left out.
 - **Hash cost grows with state size.** About 3.2 ms for the Phase 0 state (~3.5 MB). Hashing every tick for desync checks may need a cheaper or partial hash later.

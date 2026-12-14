@@ -185,6 +185,16 @@ namespace Sim.Core
                     return $"market {m} has a basis but its good isn't priced by benchmark.";
             }
             var goods = state.Data.Products;
+            int lineCount = state.Data.Lines.Count;
+            for (int row = 0; row < est.LineRowCount; row++)
+            {
+                int product = state.Data.Lines.Output[row % lineCount];
+                Fixed reference = goods.ReferencePrice[product] * goods.Batch[product];
+                if (goods.Pricing[product] == PricingRegime.Markup
+                        ? est.Price[row] < reference / 5 || est.Price[row] > reference * 5
+                        : est.Price[row] != Fixed.Zero)
+                    return $"line row {row}'s asking price {est.Price[row]} is outside 0.2–5× reference, or set for a good not priced by markup.";
+            }
             for (int p = 0; p < goods.Count; p++)
             {
                 Fixed reference = goods.ReferencePrice[p] * goods.Batch[p];

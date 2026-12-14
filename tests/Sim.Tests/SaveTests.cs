@@ -148,7 +148,7 @@ public class SaveTests
         "home nation", "owner", "owner shares", "automation", "capital slot", "negative capital",
         "staff over target", "negative staff", "negative wage", "negative output stock", "negative input stock", "price too high",
         "price too low", "negative stand-in", "fill ratio", "basis too wide", "basis on a markup good",
-        "world price too high", "world price on a markup good" };
+        "world price too high", "world price on a markup good", "ask too high", "ask on a benchmark line" };
 
     [Theory]
     [MemberData(nameof(PhaseOneLayoutBreaks))]
@@ -193,6 +193,13 @@ public class SaveTests
             }
             case "basis on a markup good": state.Markets.Basis[Array.IndexOf(TestData.Static.Products.Id, "machinery")] = Fixed.One; break;
             case "world price too high": state.Markets.WorldPrice[Array.IndexOf(TestData.Static.Products.Id, "grain")] *= 6; break;
+            case "ask too high":
+            {
+                int row = Array.FindIndex(state.Establishments.Price, p => p != Fixed.Zero);
+                state.Establishments.Price[row] *= 6;
+                break;
+            }
+            case "ask on a benchmark line": state.Establishments.Price[Array.IndexOf(TestData.Static.Lines.Id, "farm/main")] = Fixed.One; break;
             case "world price on a markup good": state.Markets.WorldPrice[Array.IndexOf(TestData.Static.Products.Id, "machinery")] = Fixed.One; break;
         }
         Assert.NotNull(SimStateLayout.FindProblem(state));
