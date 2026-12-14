@@ -166,30 +166,23 @@ static void PrintProductionCost(SimState state)
     PrintMarketSteps(state);
 }
 
-// Markets.Daily step by step (median of 51 each), the same calls in the same order.
+// Markets.Daily step by step (median of 51 each), through the step list Daily itself runs.
 static void PrintMarketSteps(SimState state)
 {
-    string[] names = { "asking prices", "pairs", "demand", "shortages", "seller qty", "buyers", "stand-in", "seller pay", "prices" };
+    string[] names = Sim.Core.Systems.Markets.DailyStepNames;
     var steps = new double[names.Length][];
     for (int k = 0; k < names.Length; k++)
         steps[k] = new double[51];
-    var t = new long[names.Length + 1];
     for (int i = 0; i < 51; i++)
     {
         Sim.Core.Systems.Production.Daily(state);
-        t[0] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.AverageAskingPrices(state, state.Scratch.Offer); t[1] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.BuildPairs(state); t[2] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.CollectDemand(state); t[3] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.AllocateShortages(state); t[4] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.SellerQuantities(state); t[5] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.BuyerPurchases(state); t[6] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.StandInPayments(state); t[7] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.SellerPayments(state); t[8] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Markets.UpdatePrices(state); t[9] = Stopwatch.GetTimestamp();
-        Sim.Core.Systems.Services.Daily(state);
         for (int k = 0; k < names.Length; k++)
-            steps[k][i] = (t[k + 1] - t[k]) * 1000.0 / Stopwatch.Frequency;
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            Sim.Core.Systems.Markets.DailyStep(state, k);
+            steps[k][i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        }
+        Sim.Core.Systems.Services.Daily(state);
     }
     var parts = new string[names.Length];
     for (int k = 0; k < names.Length; k++)

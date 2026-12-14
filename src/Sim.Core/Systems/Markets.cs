@@ -56,12 +56,37 @@ namespace Sim.Core.Systems
 
         public static void Daily(SimState state)
         {
-            AverageAskingPrices(state, state.Scratch.Offer);
-            BuildPairs(state);
-            CollectDemand(state);
-            AllocateShortages(state);
-            SettleEstablishments(state);
-            UpdatePrices(state);
+            for (int step = 0; step < DailyStepNames.Length; step++)
+                DailyStep(state, step);
+        }
+
+        /// <summary>
+        /// The daily job's steps, in order. The one list of them: <see cref="Daily"/> runs them
+        /// through <see cref="DailyStep"/>, and Bench times each one the same way.
+        /// </summary>
+        internal static readonly string[] DailyStepNames =
+        {
+            "asking prices", "pairs", "demand", "shortages",
+            "seller qty", "buyers", "stand-in", "seller pay", // settlement (see SellerQuantities)
+            "prices",
+        };
+
+        /// <summary>Runs step <paramref name="step"/> of the daily job (see <see cref="DailyStepNames"/>).</summary>
+        internal static void DailyStep(SimState state, int step)
+        {
+            switch (step)
+            {
+                case 0: AverageAskingPrices(state, state.Scratch.Offer); break;
+                case 1: BuildPairs(state); break;
+                case 2: CollectDemand(state); break;
+                case 3: AllocateShortages(state); break;
+                case 4: SellerQuantities(state); break;
+                case 5: BuyerPurchases(state); break;
+                case 6: StandInPayments(state); break;
+                case 7: SellerPayments(state); break;
+                case 8: UpdatePrices(state); break;
+                default: throw new ArgumentOutOfRangeException(nameof(step));
+            }
         }
 
         /// <summary>
@@ -284,7 +309,7 @@ namespace Sim.Core.Systems
         /// Numbers the (region, nation) pairs present today from the states' owners, region by
         /// region in ascending nation order, into the scratch pair tables.
         /// </summary>
-        internal static void BuildPairs(SimState state)
+        private static void BuildPairs(SimState state)
         {
             var scratch = state.Scratch;
             int nations = state.NationCount;
@@ -338,7 +363,7 @@ namespace Sim.Core.Systems
         /// in <see cref="MarketStore.Demand"/>. Sets each market's overall fill ratio and clears
         /// its share-out counters.
         /// </summary>
-        internal static void CollectDemand(SimState state)
+        private static void CollectDemand(SimState state)
         {
             var data = state.Data;
             var markets = state.Markets;
@@ -436,7 +461,7 @@ namespace Sim.Core.Systems
         /// serve the list first. SPEC-018 is the later answer. STOPGAP(SG-019): made-to-order
         /// goods are rationed here too, rather than queued as order backlogs (spec 9.4).
         /// </summary>
-        internal static void AllocateShortages(SimState state)
+        private static void AllocateShortages(SimState state)
         {
             var markets = state.Markets;
             var scratch = state.Scratch;
@@ -471,9 +496,13 @@ namespace Sim.Core.Systems
             }
         }
 
+        /// <summary>A seller's own price for its sales: its ask for markup goods, else the market price.</summary>
+        private static Fixed SellerPrice(SimState state, int row, int product, int market) =>
+            state.Data.Products.Pricing[product] == PricingRegime.Markup ? state.Establishments.Price[row] : state.Markets.Price[market];
+
         /// <summary>
-        /// Settles every establishment's sales and purchases in four passes, so that the money
-        /// buyers pay is exactly the money sellers receive:
+        /// Settlement, daily steps 4 to 7: settles every establishment's sales and purchases in
+        /// four passes, so that the money buyers pay is exactly the money sellers receive:
         /// <list type="number">
         /// <item>Sellers: units sold (all of the offer if the market is short, else a share);
         /// <c>Scratch.Offer</c> is overwritten with it.</item>
@@ -484,19 +513,7 @@ namespace Sim.Core.Systems
         /// their own price (their asking price for markup goods, else the market price).</item>
         /// </list>
         /// </summary>
-        private static void SettleEstablishments(SimState state)
-        {
-            SellerQuantities(state);
-            BuyerPurchases(state);
-            StandInPayments(state);
-            SellerPayments(state);
-        }
-
-        /// <summary>A seller's own price for its sales: its ask for markup goods, else the market price.</summary>
-        private static Fixed SellerPrice(SimState state, int row, int product, int market) =>
-            state.Data.Products.Pricing[product] == PricingRegime.Markup ? state.Establishments.Price[row] : state.Markets.Price[market];
-
-        internal static void SellerQuantities(SimState state)
+        private static void SellerQuantities(SimState state)
         {
             var data = state.Data;
             var est = state.Establishments;
@@ -537,7 +554,7 @@ namespace Sim.Core.Systems
             }
         }
 
-        internal static void BuyerPurchases(SimState state)
+        private static void BuyerPurchases(SimState state)
         {
             var data = state.Data;
             var est = state.Establishments;
@@ -614,7 +631,7 @@ namespace Sim.Core.Systems
             }
         }
 
-        internal static void StandInPayments(SimState state)
+        private static void StandInPayments(SimState state)
         {
             var markets = state.Markets;
             var scratch = state.Scratch;
@@ -627,7 +644,7 @@ namespace Sim.Core.Systems
             }
         }
 
-        internal static void SellerPayments(SimState state)
+        private static void SellerPayments(SimState state)
         {
             var data = state.Data;
             var est = state.Establishments;
@@ -679,7 +696,7 @@ namespace Sim.Core.Systems
             return bought;
         }
 
-        internal static void UpdatePrices(SimState state)
+        private static void UpdatePrices(SimState state)
         {
             var markets = state.Markets;
             var products = state.Data.Products;

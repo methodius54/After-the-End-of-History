@@ -51,6 +51,17 @@ public class MarketsTests
         Assert.Equal(Ref / 5, Markets.GapRule(Ref / 5, Ref, F("0.05"), Fixed.FromInt(10), Fixed.One));
     }
 
+    [Fact]
+    public void DailySteps_EveryNamedStepRuns_AndNoMore()
+    {
+        // Daily and Bench both walk DailyStepNames, so a step added to DailyStep must be named.
+        var world = TestWorldGenerator.Generate(Data, 5, new TestWorldConfig { ProvinceCount = 40 });
+        Production.Daily(world);
+        for (int step = 0; step < Markets.DailyStepNames.Length; step++)
+            Markets.DailyStep(world, step);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Markets.DailyStep(world, Markets.DailyStepNames.Length));
+    }
+
     // ---- Clearing and settlement ----
 
     /// <summary>
