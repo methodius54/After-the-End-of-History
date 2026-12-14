@@ -21,6 +21,8 @@ namespace Sim.Core.Data
         public readonly CapitalClassTable CapitalClasses;
         /// <summary>Each generation's resolved recipe, derived from <see cref="Lines"/> and <see cref="Generations"/>.</summary>
         public readonly GenerationRecipeTable Recipes;
+        /// <summary>The goods each building keeps in input stock, derived from the recipes.</summary>
+        public readonly StockSlotTable StockSlots;
 
         public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
             GenerationTable generations, NeedsTable needs, CapitalClassTable capitalClasses)
@@ -32,6 +34,7 @@ namespace Sim.Core.Data
             Generations = generations;
             Needs = needs;
             Recipes = GenerationRecipeTable.Build(lines, generations, products);
+            StockSlots = StockSlotTable.Build(buildings, lines, generations, Recipes, products);
         }
     }
 

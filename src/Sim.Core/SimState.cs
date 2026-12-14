@@ -55,6 +55,13 @@ namespace Sim.Core
         public readonly SlotStore Slots;
         public readonly CorporationStore Corporations;
         public readonly EstablishmentStore Establishments;
+        public readonly MarketStore Markets;
+
+        /// <summary>
+        /// Per-tick work buffers. Not state: never hashed or saved, and every system that uses
+        /// one overwrites it before reading it within the same tick.
+        /// </summary>
+        public readonly SimScratch Scratch;
 
         /// <summary>Allocates every array at its final size. All values start at zero.</summary>
         public SimState(StaticData data, in SimStateCounts counts, SimRandom random)
@@ -72,7 +79,9 @@ namespace Sim.Core
             Pops = new PopStore(counts.Pops);
             Slots = new SlotStore(counts.Slots);
             Corporations = new CorporationStore(counts.Corporations);
-            Establishments = new EstablishmentStore(counts.States, data.Buildings.Count, data.Lines.Count);
+            Establishments = new EstablishmentStore(counts.States, data.Buildings.Count, data.Lines.Count, data.StockSlots.TotalSlots);
+            Markets = new MarketStore(counts.Regions, data.Products.Count, counts.States);
+            Scratch = new SimScratch(Establishments, Markets);
         }
 
         /// <summary>The entity counts this state was built with.</summary>

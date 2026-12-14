@@ -48,6 +48,7 @@ namespace Sim.Core
             // 2. Daily systems.
             SyntheticLoad.Daily(state); // STOPGAP(SG-005)
             Production.Daily(state);
+            Markets.Daily(state);
 
             // 3. Weekly systems: today's 1/7 of the states, in ascending id.
             for (int s = FirstStateInBucket(tick, WeeklyBuckets); s < state.States.Count; s += WeeklyBuckets)

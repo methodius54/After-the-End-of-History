@@ -93,6 +93,7 @@ public class SimTickTests
             int tick = naive.Tick;
             Sim.Core.Systems.SyntheticLoad.Daily(naive);
             Sim.Core.Systems.Production.Daily(naive);
+            Sim.Core.Systems.Markets.Daily(naive);
             for (int s = 0; s < naive.States.Count; s++)
             {
                 if (s % 7 == tick % 7)
@@ -139,6 +140,27 @@ public class SimTickTests
             SimTick.Run(b);
         }
         Assert.Equal(StateHash.Compute(a), StateHash.Compute(b));
+    }
+
+    [Fact]
+    public void ScratchBuffers_CarryNothingBetweenTicks()
+    {
+        // SimState.Scratch isn't hashed or saved, which is only safe if every buffer is written
+        // before it is read within a tick. Fill them with junk before each tick: the result
+        // must match a clean run exactly.
+        var clean = TestWorldGenerator.Generate(TestData.Static, 3, new TestWorldConfig { ProvinceCount = 200 });
+        var poisoned = TestWorldGenerator.Generate(TestData.Static, 3, new TestWorldConfig { ProvinceCount = 200 });
+        var junk = Fixed.FromInt(123_456);
+        foreach (var field in typeof(SimScratch).GetFields())
+            Assert.Equal(typeof(Fixed[]), field.FieldType); // extend the poisoning if this fails
+        for (int i = 0; i < 10; i++)
+        {
+            foreach (var field in typeof(SimScratch).GetFields())
+                Array.Fill((Fixed[])field.GetValue(poisoned.Scratch)!, junk);
+            SimTick.Run(clean);
+            SimTick.Run(poisoned);
+        }
+        Assert.Equal(StateHash.Compute(clean), StateHash.Compute(poisoned));
     }
 
     private static bool ChangedInRange(Fixed[] before, Fixed[] after, SimState state, int stateId)

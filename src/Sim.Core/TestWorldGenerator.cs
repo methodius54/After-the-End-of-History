@@ -317,13 +317,77 @@ namespace Sim.Core
             // Start fully staffed where labour allows, as if every state's weekly job had run.
             for (int s = 0; s < state.States.Count; s++)
                 Systems.Staffing.WeeklyState(state, s);
+
+            InitialiseMarkets(state);
+        }
+
+        /// <summary>
+        /// Prices at reference, input stocks at their target, and the stand-in buyer
+        /// (STOPGAP(SG-012)) sized to take each market's starting surplus: a region's output
+        /// less what its establishments use, at reference price; all of a state's housing. So
+        /// markets start balanced wherever supply covers use, and prices hold until something
+        /// changes.
+        /// </summary>
+        private static void InitialiseMarkets(SimState state)
+        {
+            var data = state.Data;
+            var markets = state.Markets;
+            var slots = data.StockSlots;
+            int buildings = data.Buildings.Count;
+            int productCount = data.Products.Count;
+
+            for (int m = 0; m < markets.Count; m++)
+                markets.Price[m] = Systems.Markets.ReferenceBatchPrice(state, m);
+
+            var need = new Fixed[slots.MaxSlotsPerBuilding];
+            var upkeep = new Fixed[slots.MaxSlotsPerBuilding];
+            var capacity = new Fixed[slots.MaxLinesPerBuilding];
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                Fixed utilisation = Systems.Production.Utilisation(state, e);
+                if (utilisation < Fixed.Zero)
+                    continue;
+                System.Array.Clear(need, 0, need.Length);
+                System.Array.Clear(upkeep, 0, upkeep.Length);
+                Systems.Production.Needs(state, e, utilisation, need, upkeep, capacity);
+                int s = e / buildings, b = e % buildings;
+                for (int k = 0; k < slots.BuildingCount[b]; k++)
+                    state.Establishments.InputStock[s * slots.TotalSlots + slots.BuildingStart[b] + k] =
+                        (need[k] + upkeep[k]) * Systems.Production.InputStockDays;
+            }
+
+            var supply = new Fixed[state.Regions.Count * productCount];
+            var use = new Fixed[state.Regions.Count * productCount];
+            var flows = new Fixed[productCount];
+            RegionalFlows(state, supply, use, flows);
+            for (int cell = 0; cell < supply.Length; cell++)
+                if (StockSlotTable.IsStockable(data.Products, cell % productCount))
+                    markets.StandInBase[cell] = Fixed.Max(Fixed.Zero, supply[cell] - use[cell]);
+
+            int housing = Systems.Markets.HousingProduct(data.Products);
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                Fixed utilisation = Systems.Production.Utilisation(state, e);
+                if (utilisation < Fixed.Zero)
+                    continue;
+                System.Array.Clear(flows, 0, flows.Length);
+                Systems.Production.RunEstablishment(state, e, utilisation, flows);
+                if (flows[housing] > Fixed.Zero)
+                    markets.StandInBase[markets.RegionalCount + e / buildings] += flows[housing];
+            }
         }
 
         /// <summary>Supply a region aims for, as a multiple of its establishments' use: a little spare.</summary>
         private static readonly Fixed SupplyHeadroom = Fixed.FromRatio(105, 100);
-        /// <summary>A region × product counts as short below this share of its establishments' use.</summary>
-        private static readonly Fixed ShortThreshold = Fixed.FromRatio(99, 100);
-        private const int MaxBalancePasses = 20;
+        /// <summary>
+        /// A region × product counts as short below this share of its establishments' use. All
+        /// of it: a market whose supply starts even slightly short has no stand-in buyer to
+        /// give way (SG-012), and with nothing else bending to price it climbs to 5× reference.
+        /// </summary>
+        private static readonly Fixed ShortThreshold = Fixed.One;
+        private const int MaxBalancePasses = 30;
+        /// <summary>New producers a short region × product may get in states with spare labour.</summary>
+        private const int MaxFallbacks = 3;
         /// <summary>Most a producer's capital grows in one pass, so labour competition can show up before it overshoots.</summary>
         private static readonly Fixed MaxGrowthPerPass = Fixed.FromInt(3);
         /// <summary>Producers staffed at least this well are grown; the rest lack workers.</summary>
@@ -367,13 +431,16 @@ namespace Sim.Core
             var flows = new Fixed[productCount];
             var previous = new Fixed[regions * productCount];
             var noGain = new int[regions * productCount];
+            var fallbacks = new int[regions * productCount];
             var largestState = LargestStatePerRegion(state);
+            var spareLabour = new long[state.States.Count];
 
             for (int pass = 0; pass < MaxBalancePasses; pass++)
             {
                 for (int s = 0; s < state.States.Count; s++)
                     Systems.Staffing.WeeklyState(state, s);
                 RegionalFlows(state, supply, use, flows, healthy);
+                SpareLabour(state, spareLabour);
 
                 bool changed = false;
                 for (int r = 0; r < regions; r++)
@@ -383,14 +450,24 @@ namespace Sim.Core
                         int cell = r * productCount + p;
                         if (!IsRegionalProduct(products, p) || use[cell] == Fixed.Zero || supply[cell] >= use[cell] * ShortThreshold)
                             continue;
-                        // A cell whose supply hasn't risen for 3 passes in a row can't hire, so
-                        // leave it short. One bad pass isn't enough: other industries growing in
-                        // the same states compete for the same workers.
+                        Fixed wanted = use[cell] * SupplyHeadroom;
+                        // A cell whose supply hasn't risen for 3 passes in a row can't hire where
+                        // its producers are (one bad pass isn't enough: industries growing in the
+                        // same states compete for the same workers). Its fallback is a new
+                        // producer for the shortfall in the region's state with the most spare
+                        // labour, at most MaxFallbacks times; after that it stays short.
                         if (pass > 0)
                             noGain[cell] = supply[cell] > previous[cell] ? 0 : noGain[cell] + 1;
-                        if (noGain[cell] >= 3)
+                        if (noGain[cell] >= 3 || (supply[cell] > Fixed.Zero && healthy[cell] == Fixed.Zero))
+                        {
+                            if (fallbacks[cell] >= MaxFallbacks)
+                                continue;
+                            fallbacks[cell]++;
+                            noGain[cell] = 0;
+                            changed = true;
+                            AddProducer(state, MostSpareLabour(state, r, spareLabour), p, wanted - supply[cell]);
                             continue;
-                        Fixed wanted = use[cell] * SupplyHeadroom;
+                        }
                         if (supply[cell] == Fixed.Zero)
                         {
                             changed = true;
@@ -399,8 +476,6 @@ namespace Sim.Core
                         }
                         // Grow only producers that are nearly fully staffed: capital added where
                         // the state has no workers left would never run.
-                        if (healthy[cell] == Fixed.Zero)
-                            continue;
                         changed = true;
                         Fixed factor = Fixed.Min(MaxGrowthPerPass, (healthy[cell] + wanted - supply[cell]) / healthy[cell]);
                         for (int s = 0; s < state.States.Count; s++)
@@ -489,6 +564,32 @@ namespace Sim.Core
             int building = data.Lines.Building[line];
             state.Establishments.Capital[(stateId * data.Lines.Count + line) * DataCounts.GenerationsPerLine + slot] += capital;
             state.Corporations.Cash[state.States.Owner[stateId] * data.Buildings.Count + building] += capital * Fixed.FromRatio(2, 100);
+        }
+
+        /// <summary>Each state's working-age people not employed by any establishment.</summary>
+        private static void SpareLabour(SimState state, long[] spare)
+        {
+            var pops = state.Pops;
+            for (int s = 0; s < state.States.Count; s++)
+            {
+                long labour = 0;
+                for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
+                    labour += (Fixed.FromInt(pops.Size[i]) * pops.WorkingShare[i]).ToLongTruncated();
+                int buildings = state.Data.Buildings.Count;
+                for (int k = s * buildings * DataCounts.Occupations; k < (s + 1) * buildings * DataCounts.Occupations; k++)
+                    labour -= state.Establishments.Staff[k];
+                spare[s] = labour;
+            }
+        }
+
+        /// <summary>The state in <paramref name="region"/> with the most spare labour (lowest id on a tie).</summary>
+        private static int MostSpareLabour(SimState state, int region, long[] spare)
+        {
+            int best = -1;
+            for (int s = 0; s < state.States.Count; s++)
+                if (state.States.Region[s] == region && (best < 0 || spare[s] > spare[best]))
+                    best = s;
+            return best;
         }
 
         /// <summary>The most populous state of each region (lowest id on a tie); -1 for an empty region.</summary>
