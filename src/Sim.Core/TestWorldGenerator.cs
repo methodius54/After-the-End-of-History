@@ -338,6 +338,9 @@ namespace Sim.Core
 
             for (int m = 0; m < markets.Count; m++)
                 markets.Price[m] = Systems.Markets.ReferenceBatchPrice(state, m);
+            for (int p = 0; p < productCount; p++)
+                if (data.Products.Pricing[p] == PricingRegime.Benchmark)
+                    markets.WorldPrice[p] = data.Products.ReferencePrice[p] * data.Products.Batch[p];
 
             var need = new Fixed[slots.MaxSlotsPerBuilding];
             var upkeep = new Fixed[slots.MaxSlotsPerBuilding];

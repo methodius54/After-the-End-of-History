@@ -103,6 +103,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** M2.3 (markup pricing).
 - **How:** skip markup goods in `UpdatePrices` and let the monthly corporation job set their price.
 
+### SG-015: a benchmark good's regional basis has no transport or tariff term
+
+- **Where:** `Markets.BasisRule` in `src/Sim.Core/Systems/Markets.cs` (tagged).
+- **Why:** spec 9.2's basis is transport cost from the cheapest supplier + tariffs + a shortage term. Goods don't move between regions until trade (M8), and the test world gives every region its own producers of what it uses (M2.1a), so the cheapest supplier is local and transport is zero; tariffs need trade. The plan's "transport term from test-data distances" was dropped: it would be route data M8 replaces, with no flows to use it. Only the shortage term runs, so a region short of a benchmark good can price only 50% above the world price. And with no trade to close regional gaps, the world gap counts unmet demand no other region can serve: on seed 123456789, one region short of livestock (91% of its use) lifts the world livestock price to 2× reference over five years, until the other regions' bases reach −50% and hold their own prices near reference. Balanced seeds (2037, 99) don't show it.
+- **Remove when:** M8 (trade flows and routes).
+- **How:** add the delivered-cost and tariff terms to the basis from SPEC-009's flows.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
