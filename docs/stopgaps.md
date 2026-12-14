@@ -136,11 +136,19 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** investment (M4) or state procurement (M6), whichever comes first.
 - **How:** an order queue per made-to-order market (the spec's `Establishment.Backlog`), filled in order, with the backlog raising the quoted price.
 
+### SG-020: contract shares fixed by good
+
+- **Where:** `Contracts.Share` in `src/Sim.Core/Systems/Contracts.cs` (tagged).
+- **Why:** each corporation chooses how much of each input it buys under contract (spec 9.7, a corporation field). Until corporations make decisions (M4), every establishment contracts the spec's defaults: 30% of commodities (benchmark-priced goods), 70% of everything else.
+- **Remove when:** M4 (corporations decide).
+- **How:** a contract share per corporation and input, set with its inventory policy.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
 
 - **Fixed corporation count.** Corporations are allocated once (one domestic sector corporation per building type per nation, D5). Named corporations (M4) and new ones founded in play need either spare rows or a layout decision. Establishments don't have this limit: every state has a row for every building type, idle until it has capital.
+- **One contract price per input stock row.** Like asking prices, the spec's per-corporation `ContractPrice` is held per establishment and input (`Establishments.ContractPrice`); jointly owned establishments (M4) need a rule for whose contract applies.
 - **One asking price per line row.** The spec's `Corporation.PriceByGoodRegion` is held per line row (`Establishments.Price`), because each establishment has one owner until M4. Establishments with up to 4 owners (M4) need a decision: whose price a jointly owned row sells at. `Pricing` also finds a domestic sector corporation's establishments from its id (nation × building type), which named corporations won't follow.
 - **Fixed pop count.** Pops are stored contiguously by province with start/count ranges, so creating or removing pops (migration, births of new groups, assimilation splits) needs a layout decision: spare capacity per province, periodic compaction, or something else. Since M0.5 (D1) a province's identity groups are also fixed at generation: people move between a group's 9 occupation pops (sizes can reach zero), but a culture, language or religion not already present in a province cannot appear there until this is solved (migration, assimilation; M5 at the latest).
 - **Hand-registered fields.** Each array appears in three places in its store (`src/Sim.Core/Stores/`): its declaration, its allocation in the constructor, and one line in the store's `VisitArrays` (which feeds the hash, the save and the load). Stores keep each system's fields together, so adding or removing a system touches its own store and one line in `SimStateFields.Visit`, not a shared list. `SaveTests.Visit_CoversEverySimStateField` and `StateHashTests.EveryField_AffectsTheHash` look inside every store and catch an array left out.

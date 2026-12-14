@@ -79,14 +79,16 @@ public class AllocationTests
     [Fact]
     public void StateGuided_ServesThePriorityListFirst()
     {
+        // 120 offered, 100 asked by each. Contracts first (30% of gas orders): 30 each. The
+        // other 60 goes to the priority list first: the power plant's 70 of spot gets all 60.
         var g = new GasMarket();
         g.Owners(2, 2, AllocationRegime.StateGuided, AllocationRegime.StateGuided); // China
         g.Offer("120");
         g.Order(g.PowerPlant, "100");
         g.Order(g.Fertiliser, "100");
         Markets.Daily(g.World);
-        Assert.Equal(F("100"), g.Bought(g.PowerPlant));
-        Assert.Equal(F("20"), g.Bought(g.Fertiliser));
+        Assert.Equal(F("90"), g.Bought(g.PowerPlant));
+        Assert.Equal(F("30"), g.Bought(g.Fertiliser));
     }
 
     [Fact]
@@ -120,18 +122,20 @@ public class AllocationTests
     [Fact]
     public void StandIn_IsOneMoreBucket_AndTakesTheRemainder()
     {
-        // 100 offered; the power plant asks 100 and the stand-in 100: each nation and the
-        // stand-in get half. Nothing is lost: the seller sells all 100.
+        // 100 offered; the power plant asks 100 (30 under contract) and the stand-in 100.
+        // Contracts first, then the other 70 split by spot demand, 70 : 100. Nothing is lost:
+        // the seller sells all 100 and the stand-in takes the rest.
         var g = new GasMarket();
         g.Owners(0, 0, AllocationRegime.Market, AllocationRegime.Market);
         g.World.Markets.StandInBase[g.Market] = F("100"); // at reference price: 100 a day
         g.Offer("100");
         g.Order(g.PowerPlant, "100");
         Markets.Daily(g.World);
-        Assert.Equal(F("50"), g.Bought(g.PowerPlant));
+        Assert.Equal(F("30") + Fixed.MulDiv(F("70"), F("70"), F("170")), g.Bought(g.PowerPlant));
         Assert.Equal(Fixed.Zero, g.World.Establishments.OutputStock[g.Seller]);
         int classes = MarketStore.BuyerClasses;
-        Assert.Equal(F("100"), g.World.Markets.DemandByClass[g.Market * classes + (int)BuyerClass.FirmSpot]);
+        Assert.Equal(F("70"), g.World.Markets.DemandByClass[g.Market * classes + (int)BuyerClass.FirmSpot]);
+        Assert.Equal(F("30"), g.World.Markets.DemandByClass[g.Market * classes + (int)BuyerClass.Contract]);
         Assert.Equal(F("100"), g.World.Markets.DemandByClass[g.Market * classes + (int)BuyerClass.Pops]);
         Assert.Equal(F("200"), g.World.Markets.Demand[g.Market]);
     }
@@ -139,7 +143,9 @@ public class AllocationTests
     [Fact]
     public void Shortages_HandOutNoMoreThanSupply_ToTheLastUnit()
     {
-        // Awkward thirds: 100 for 300 of demand split 100 / 100 / stand-in 100.
+        // 100 for 300 of demand (two plants and the stand-in, 100 each). Contracts take 30 + 30;
+        // the other 40 splits by spot demand 70 : 70 : 100, so the stand-in keeps at least
+        // 40 × 100 ÷ 240 = 16.6666, and each plant gets 30 + 11.6666 (give or take truncation).
         var g = new GasMarket();
         g.Owners(2, 0, AllocationRegime.StateGuided, AllocationRegime.Market);
         g.World.Markets.StandInBase[g.Market] = F("100");
@@ -149,7 +155,82 @@ public class AllocationTests
         Markets.Daily(g.World);
         Fixed toFirms = g.Bought(g.PowerPlant) + g.Bought(g.Fertiliser);
         Assert.True(toFirms <= F("100"));
-        Assert.True(F("100") - toFirms >= F("33.3333"), $"the stand-in's remainder is {F("100") - toFirms}");
-        Assert.Equal(F("33.3333"), g.Bought(g.PowerPlant));
+        Assert.True(F("100") - toFirms >= F("16.6666"), $"the stand-in's remainder is {F("100") - toFirms}");
+        Assert.True(Fixed.Abs(g.Bought(g.PowerPlant) - F("41.6666")) <= Fixed.FromRaw(1), $"the plant got {g.Bought(g.PowerPlant)}");
+    }
+
+    // ---- Contracts (M2.2b) ----
+
+    [Fact]
+    public void Contracts_AreServedBeforeSpot()
+    {
+        // Gas is a commodity: 30% of an order is contracted. 100 offered; the power plant asks
+        // 100 (30 contract, 70 spot) and the stand-in 100. Contracts first: 30. The other 70
+        // splits by spot demand, 70 : 100, so the plant gets 30 + 70 × 70 ÷ 170.
+        var g = new GasMarket();
+        g.Owners(0, 0, AllocationRegime.Market, AllocationRegime.Market);
+        g.World.Markets.StandInBase[g.Market] = F("100");
+        g.Offer("100");
+        g.Order(g.PowerPlant, "100");
+        Markets.Daily(g.World);
+        Assert.Equal(F("30") + Fixed.MulDiv(F("70"), F("70"), F("170")), g.Bought(g.PowerPlant));
+        Assert.Equal(F("30"), g.World.Markets.DemandByClass[g.Market * MarketStore.BuyerClasses + (int)BuyerClass.Contract]);
+    }
+
+    [Fact]
+    public void ContractPart_IsPaidAtTheContractPrice()
+    {
+        // Plenty of gas at a market price of 2 a batch, with the plant's contract at 1: it pays
+        // 30 × 1 + 70 × 2 batches' worth.
+        var g = new GasMarket();
+        g.Owners(0, 0, AllocationRegime.Market, AllocationRegime.Market);
+        g.World.Markets.Price[g.Market] = F("2");
+        g.World.Establishments.ContractPrice[g.PowerPlant] = F("1");
+        g.Offer("200");
+        g.Order(g.PowerPlant, "100");
+        var est = g.World.Establishments;
+        int e = g.StateA * Data.Buildings.Count + Building("power_plant");
+        int owner = est.Owner[e * EstablishmentStore.MaxOwners];
+        int sellerOwner = est.Owner[(g.StateA * Data.Buildings.Count + Building("gas_field")) * EstablishmentStore.MaxOwners];
+        Fixed before = g.World.Corporations.Cash[owner];
+        Markets.Daily(g.World);
+        Fixed batch = Data.Products.Batch[Product("natural_gas")];
+        Fixed expected = Fixed.MulDiv(F("30"), F("1"), batch) + Fixed.MulDiv(F("70"), F("2"), batch);
+        if (owner != sellerOwner)
+            Assert.Equal(before - expected, g.World.Corporations.Cash[owner]);
+    }
+
+    [Fact]
+    public void Settlement_SellersReceiveExactlyWhatBuyersPay()
+    {
+        // No stand-in: money only moves between corporations, so their total is unchanged, to
+        // the last unit, short or not.
+        foreach (string supply in new[] { "77.7777", "400" })
+        {
+            var g = new GasMarket();
+            g.Owners(2, 0, AllocationRegime.StateGuided, AllocationRegime.Market);
+            g.World.Establishments.ContractPrice[g.PowerPlant] = Markets.ReferenceBatchPrice(g.World, g.Market) * F("0.8");
+            g.Offer(supply);
+            g.Order(g.PowerPlant, "123.4567");
+            g.Order(g.Fertiliser, "98.7654");
+            Fixed before = Fixed.Zero;
+            foreach (var c in g.World.Corporations.Cash)
+                before += c;
+            Markets.Daily(g.World);
+            Fixed after = Fixed.Zero;
+            foreach (var c in g.World.Corporations.Cash)
+                after += c;
+            Assert.Equal(before, after);
+        }
+    }
+
+    [Fact]
+    public void ContractPrice_MovesAThirdOfTheWayEachMonth()
+    {
+        var g = new GasMarket();
+        g.World.Markets.Price[g.Market] = F("40");
+        g.World.Establishments.ContractPrice[g.PowerPlant] = F("10");
+        Contracts.MonthlyState(g.World, g.StateA);
+        Assert.Equal(F("20"), g.World.Establishments.ContractPrice[g.PowerPlant]);
     }
 }

@@ -373,11 +373,13 @@ namespace Sim.Core
                     Systems.Production.LineCost(state, e, line, utilisation, out weight[row], out _);
             }
 
+            Systems.Contracts.IndexAllToMarket(state);
             for (int round = 0; round < MarkupEquilibriumRounds; round++)
             {
                 for (int c = 0; c < state.Corporations.Count; c++)
                     Systems.Pricing.SetCorporationPrices(state, c, capped: false);
                 Systems.Markets.AverageAskingPrices(state, weight);
+                Systems.Contracts.IndexAllToMarket(state); // contracts start at the market price
             }
 
             for (int m = 0; m < markets.RegionalCount; m++)

@@ -145,6 +145,7 @@ public class MarketsTests
     {
         var g = new GrainMarket();
         g.World.Markets.Price[g.Market] = Fixed.FromInt(40); // 0.4 a t
+        g.World.Establishments.ContractPrice[g.BuyerB] = Fixed.FromInt(40); // contract at the same price
         g.Offer(g.SellerA, "1000");
         g.Order(g.BuyerB, "1000");
         int seller = g.World.States.Owner[g.StateA] * Data.Buildings.Count + Array.IndexOf(Data.Buildings.Id, "farm");

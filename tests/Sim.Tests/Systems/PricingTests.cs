@@ -49,6 +49,7 @@ public class PricingTests
         var world = SmallWorld();
         for (int m = 0; m < world.Markets.Count; m++)
             world.Markets.Price[m] = Markets.ReferenceBatchPrice(world, m);
+        Contracts.IndexAllToMarket(world);
         int buildings = Data.Buildings.Count, checkedCount = 0;
         for (int e = 0; e < world.Establishments.Count; e++)
         {

@@ -32,7 +32,7 @@ namespace Sim.Core.Persistence
     /// </remarks>
     public static class SaveGame
     {
-        public const ushort MajorVersion = 8;
+        public const ushort MajorVersion = 9;
         public const ushort MinorVersion = 0;
 
         /// <summary>Largest entity count a save may declare: guards against a corrupt file asking for gigabytes.</summary>

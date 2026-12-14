@@ -198,6 +198,14 @@ namespace Sim.Core
                 if (sum != markets.Demand[m])
                     return $"market {m}'s demand by class sums to {sum}, not its demand {markets.Demand[m]}.";
             }
+            var stockSlots = state.Data.StockSlots;
+            for (int row = 0; row < est.StockRowCount; row++)
+            {
+                int product = stockSlots.SlotProduct[row % stockSlots.TotalSlots];
+                Fixed reference = state.Data.Products.ReferencePrice[product] * state.Data.Products.Batch[product];
+                if (est.ContractPrice[row] < reference / 5 || est.ContractPrice[row] > reference * 5)
+                    return $"input stock row {row}'s contract price {est.ContractPrice[row]} is outside 0.2–5× reference.";
+            }
             for (int n = 0; n < state.NationCount; n++)
                 if (state.Nations.Regime[n] > AllocationRegime.Planned)
                     return $"nation {n} has an unknown allocation regime {state.Nations.Regime[n]}.";

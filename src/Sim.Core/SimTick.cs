@@ -62,6 +62,7 @@ namespace Sim.Core
             for (int s = FirstStateInBucket(tick, MonthlyBuckets); s < state.States.Count; s += MonthlyBuckets)
             {
                 SyntheticLoad.MonthlyState(state, s); // STOPGAP(SG-005)
+                Contracts.MonthlyState(state, s);
             }
             for (int c = FirstStateInBucket(tick, MonthlyBuckets); c < state.Corporations.Count; c += MonthlyBuckets)
                 Pricing.MonthlyCorporation(state, c);

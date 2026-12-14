@@ -275,8 +275,8 @@ namespace Sim.Core.Systems
         /// <summary>
         /// One line of an establishment for a day at <paramref name="utilisation"/>, with no
         /// input shortage: returns what its inputs, electricity, compute, upkeep and robots cost
-        /// at today's prices (goods at the state's regional market price; networks and services
-        /// at reference, STOPGAP(SG-011)), and gives its output quantity and that output's value
+        /// at today's prices (goods at the blend of the establishment's contract price and the
+        /// regional market price; networks and services at reference, STOPGAP(SG-011)), and gives its output quantity and that output's value
         /// at reference price. Wages and the cost of capital are left to the caller. Changes
         /// nothing. The same recipe arithmetic as <see cref="RunEstablishment"/>, which a test
         /// checks at reference prices.
@@ -289,6 +289,7 @@ namespace Sim.Core.Systems
             var prices = data.Products.ReferencePrice;
             var est = state.Establishments;
             int stateId = e / data.Buildings.Count;
+            int building = e - stateId * data.Buildings.Count;
             Fixed ad = est.AutomationDisplacement[e];
             Fixed ag = est.AutomationAugmentation[e];
             int row = stateId * lines.Count + line;
@@ -318,31 +319,37 @@ namespace Sim.Core.Systems
 
                 int inEnd = recipes.InputStart[g] + recipes.InputCount[g];
                 for (int i = recipes.InputStart[g]; i < inEnd; i++)
-                    cost += TodaysValue(state, stateId, recipes.InputProduct[i], scale * recipes.InputQty[i]);
+                    cost += TodaysValue(state, stateId, building, recipes.InputProduct[i], scale * recipes.InputQty[i]);
 
                 Fixed power = levelsRun * recipes.ElectricityAt0[g] * (Fixed.One + recipes.ElectricityAutomationRise[g] * a);
-                cost += TodaysValue(state, stateId, recipes.ElectricityProduct, power);
+                cost += TodaysValue(state, stateId, building, recipes.ElectricityProduct, power);
                 cost += outValue * computeShare * a * recipes.ComputeMultiplier[g];
 
                 Fixed upkeep = installed * (recipes.UpkeepAt0[g] + (recipes.UpkeepAt100[g] - recipes.UpkeepAt0[g]) * a);
-                cost += TodaysValue(state, stateId, lines.UpkeepProduct[line], upkeep);
+                cost += TodaysValue(state, stateId, building, lines.UpkeepProduct[line], upkeep);
                 Fixed robotShare = Fixed.Max(Fixed.Zero, Two * a - Fixed.One);
                 if (robotShare != Fixed.Zero)
-                    cost += TodaysValue(state, stateId, recipes.RobotsProduct, installed * recipes.RobotsAt100[g] * robotShare);
+                    cost += TodaysValue(state, stateId, building, recipes.RobotsProduct, installed * recipes.RobotsAt100[g] * robotShare);
             }
             return cost;
         }
 
         /// <summary>
-        /// The value of <paramref name="qty"/> of a product in a state today: goods at the
-        /// regional market price, networks and services at reference (STOPGAP(SG-011), until M2.4).
+        /// What <paramref name="qty"/> of a product costs the establishment today: goods at its
+        /// blend of contract and market price (<see cref="Contracts.BlendedPrice"/>), networks and
+        /// services at reference (STOPGAP(SG-011), until M2.4).
         /// </summary>
-        private static Fixed TodaysValue(SimState state, int stateId, int product, Fixed qty)
+        private static Fixed TodaysValue(SimState state, int stateId, int building, int product, Fixed qty)
         {
             var products = state.Data.Products;
             if (!StockSlotTable.IsStockable(products, product))
                 return qty * products.ReferencePrice[product];
+            var slots = state.Data.StockSlots;
             int m = Markets.RegionalMarket(state, stateId, product);
+            int start = slots.BuildingStart[building];
+            for (int k = start; k < start + slots.BuildingCount[building]; k++)
+                if (slots.SlotProduct[k] == product)
+                    return Fixed.MulDiv(qty, Contracts.BlendedPrice(state, stateId * slots.TotalSlots + k, m, product), products.Batch[product]);
             return Fixed.MulDiv(qty, state.Markets.Price[m], products.Batch[product]);
         }
 
