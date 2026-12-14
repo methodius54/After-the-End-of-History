@@ -97,6 +97,8 @@ namespace Sim.Core.Systems
             Span<Fixed> carried = stackalloc Fixed[slots.MaxLinesPerBuilding];
             Span<Fixed> networkNeed = stackalloc Fixed[networkCount];
 
+            scratch.ActiveCount = 0;
+
             // Pass 1: every establishment's needs, carried stock, input-limited share and network
             // orders. Network producers aren't held back by network shortages (a power station
             // serves its own load first), so they finish their day now and today's network
@@ -112,6 +114,7 @@ namespace Sim.Core.Systems
                     int stockStart = s * slots.TotalSlots + slots.BuildingStart[b];
 
                     Fixed utilisation = Utilisation(state, e);
+                    scratch.Utilisation[e] = utilisation;
                     if (utilisation < Fixed.Zero)
                     {
                         // Idle: offers and orders nothing.
@@ -123,6 +126,7 @@ namespace Sim.Core.Systems
                             scratch.NetworkOrder[e * networkCount + n] = Fixed.Zero;
                         continue;
                     }
+                    scratch.Active[scratch.ActiveCount++] = e;
 
                     // 1. What a full day would use, per stock slot and network, and carried
                     //    output stock (written off above the cap).
@@ -166,8 +170,9 @@ namespace Sim.Core.Systems
 
             // Pass 2: everyone else runs at the smaller of its input-limited share and the share
             // of each network order it was granted, and draws (buys) only what it uses.
-            for (int e = 0; e < est.Count; e++)
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
                 int b = e % buildings;
                 if (networks.BuildingMakes[b] != 0)
                 {
@@ -181,9 +186,7 @@ namespace Sim.Core.Systems
                     }
                     continue;
                 }
-                Fixed utilisation = Utilisation(state, e);
-                if (utilisation < Fixed.Zero)
-                    continue;
+                Fixed utilisation = scratch.Utilisation[e];
                 Fixed inputShare = scratch.InputShare[e];
                 Fixed granted = Fixed.One;
                 for (int n = 0; n < networkCount; n++)

@@ -110,9 +110,11 @@ namespace Sim.Core.Systems
                 scratch.PoolAutomation[pool] += scratch.ServiceAutomation[row];
             }
 
-            // Demand: firms' orders, then the stand-in for the pops (and none from the state yet).
-            for (int e = 0; e < state.Establishments.Count; e++)
+            // Demand: firms' orders (idle establishments order nothing), then the stand-in for the
+            // pops (and none from the state yet).
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
                 int rowStart = e / buildings * categories;
                 for (int c = 0; c < categories; c++)
                     services.Demand[(rowStart + c) * buyers + (int)ServiceBuyer.Firms] += scratch.ServiceOrder[e * categories + c];
@@ -126,8 +128,9 @@ namespace Sim.Core.Systems
             }
 
             // Firms pay for what they're served.
-            for (int e = 0; e < state.Establishments.Count; e++)
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
                 int rowStart = e / buildings * categories;
                 Fixed paid = Fixed.Zero;
                 for (int c = 0; c < categories; c++)

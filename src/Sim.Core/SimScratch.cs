@@ -29,6 +29,16 @@ namespace Sim.Core
         /// </summary>
         public readonly Fixed[] Need, Upkeep, Carried, InputShare;
         /// <summary>
+        /// Production's first pass, for everyone after it that day: each establishment's
+        /// utilisation (-1 if idle, <c>Production.Utilisation</c>), and the establishments that
+        /// aren't idle, in ascending id, the first <see cref="ActiveCount"/> entries of
+        /// <see cref="Active"/>. Idle establishments offer and order nothing, so loops over
+        /// orders can walk this list instead of every establishment (about half are idle).
+        /// </summary>
+        public readonly Fixed[] Utilisation;
+        public readonly int[] Active;
+        public int ActiveCount;
+        /// <summary>
         /// What each establishment was granted of each network today, as <see cref="NetworkOrder"/>.
         /// Written by <c>Markets.AllocateNetworks</c>, read by Production.
         /// </summary>
@@ -91,6 +101,8 @@ namespace Sim.Core
             Upkeep = new Fixed[establishments.StockRowCount];
             Carried = new Fixed[establishments.LineRowCount];
             InputShare = new Fixed[establishments.Count];
+            Utilisation = new Fixed[establishments.Count];
+            Active = new int[establishments.Count];
             ProducerDemand = new Fixed[markets.Count];
             StandInGrant = new Fixed[markets.Count];
             NetworkTaken = new Fixed[markets.Count];

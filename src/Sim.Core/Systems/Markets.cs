@@ -171,8 +171,9 @@ namespace Sim.Core.Systems
             }
 
             // Demand by group: producers, then each (region, nation) pair's priority and other buyers.
-            for (int e = 0; e < state.Establishments.Count; e++)
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
                 int s = e / buildings, b = e - s * buildings;
                 bool producer = networks.BuildingMakes[b] != 0;
                 int marketBase = state.States.Region[s] * products;
@@ -240,9 +241,10 @@ namespace Sim.Core.Systems
                 }
             }
 
-            // Each establishment's grant.
-            for (int e = 0; e < state.Establishments.Count; e++)
+            // Each establishment's grant (idle ones order nothing, and nobody reads their grant).
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
                 int s = e / buildings, b = e - s * buildings;
                 bool producer = networks.BuildingMakes[b] != 0;
                 int marketBase = state.States.Region[s] * products;
@@ -350,33 +352,30 @@ namespace Sim.Core.Systems
                 if (!IsNetworkMarket(state, m))
                     Array.Clear(markets.DemandByClass, m * classes, classes);
 
-            for (int s = 0; s < state.States.Count; s++)
+            // Idle establishments order nothing: only the active ones.
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
+                int s = e / buildings, b = e - s * buildings;
                 int marketBase = state.States.Region[s] * products;
-                for (int b = 0; b < buildings; b++)
+                int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
+                int groupBase = BuyerGroupBase(state, s, b, out bool priority);
+                for (int k = 0; k < slots.BuildingCount[b]; k++)
                 {
-                    int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
-                    int groupBase = -1;
-                    bool priority = false;
-                    for (int k = 0; k < slots.BuildingCount[b]; k++)
-                    {
-                        Fixed order = scratch.Order[slotStart + k];
-                        if (order == Fixed.Zero)
-                            continue;
-                        if (groupBase < 0)
-                            groupBase = BuyerGroupBase(state, s, b, out priority);
-                        int product = slots.SlotProduct[slots.BuildingStart[b] + k];
-                        int m = marketBase + product;
-                        Fixed contract = Contracts.ContractPart(data.Products, product, order);
-                        Fixed spot = order - contract;
-                        markets.DemandByClass[m * classes + (int)BuyerClass.Contract] += contract;
-                        markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += spot;
-                        int group = groupBase + product;
-                        if (priority)
-                            scratch.PriorityDemand[group] += spot;
-                        else
-                            scratch.OtherDemand[group] += spot;
-                    }
+                    Fixed order = scratch.Order[slotStart + k];
+                    if (order == Fixed.Zero)
+                        continue;
+                    int product = slots.SlotProduct[slots.BuildingStart[b] + k];
+                    int m = marketBase + product;
+                    Fixed contract = Contracts.ContractPart(data.Products, product, order);
+                    Fixed spot = order - contract;
+                    markets.DemandByClass[m * classes + (int)BuyerClass.Contract] += contract;
+                    markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += spot;
+                    int group = groupBase + product;
+                    if (priority)
+                        scratch.PriorityDemand[group] += spot;
+                    else
+                        scratch.OtherDemand[group] += spot;
                 }
             }
 
@@ -388,8 +387,9 @@ namespace Sim.Core.Systems
                     int m = r * data.Products.Count + networks.Product[n];
                     scratch.NetworkTaken[m] = scratch.StandInGrant[m];
                 }
-            for (int e = 0; e < state.Establishments.Count; e++)
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
                 for (int n = 0; n < networks.Count; n++)
                 {
                     Fixed drawn = scratch.NetworkOrder[e * networks.Count + n];
@@ -546,72 +546,71 @@ namespace Sim.Core.Systems
             var slots = data.StockSlots;
             int buildings = data.Buildings.Count;
             int products = data.Products.Count;
-            for (int s = 0; s < state.States.Count; s++)
+            var networks = data.Networks;
+            // Idle establishments order nothing: only the active ones buy.
+            for (int a = 0; a < scratch.ActiveCount; a++)
             {
+                int e = scratch.Active[a];
+                int s = e / buildings, b = e - s * buildings;
                 int marketBase = state.States.Region[s] * products;
-                for (int b = 0; b < buildings; b++)
+                Fixed paid = Fixed.Zero;
+                int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
+                int groupBase = -1;
+                bool priority = false;
+                for (int k = 0; k < slots.BuildingCount[b]; k++)
                 {
-                    Fixed paid = Fixed.Zero;
-                    int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
-                    int groupBase = -1;
-                    bool priority = false;
-                    for (int k = 0; k < slots.BuildingCount[b]; k++)
+                    int stockRow = slotStart + k;
+                    Fixed order = scratch.Order[stockRow];
+                    if (order == Fixed.Zero)
+                        continue;
+                    int product = slots.SlotProduct[slots.BuildingStart[b] + k];
+                    int m = marketBase + product;
+                    Fixed contractOrder = Contracts.ContractPart(data.Products, product, order);
+                    Fixed spotOrder = order - contractOrder;
+                    Fixed contractBought, spotBought;
+                    if (markets.Demand[m] <= markets.Supply[m])
                     {
-                        int stockRow = slotStart + k;
-                        Fixed order = scratch.Order[stockRow];
-                        if (order == Fixed.Zero)
-                            continue;
-                        int product = slots.SlotProduct[slots.BuildingStart[b] + k];
-                        int m = marketBase + product;
-                        Fixed contractOrder = Contracts.ContractPart(data.Products, product, order);
-                        Fixed spotOrder = order - contractOrder;
-                        Fixed contractBought, spotBought;
-                        if (markets.Demand[m] <= markets.Supply[m])
-                        {
-                            contractBought = contractOrder;
-                            spotBought = spotOrder;
-                        }
-                        else
-                        {
-                            // Short: contracts first, one ratio for all of them; then this
-                            // buyer's share of its group's spot grant.
-                            Fixed contractDemand = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
-                            contractBought = ShareOut(contractOrder, contractDemand, Fixed.Min(contractDemand, markets.Supply[m]),
-                                ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
-                            if (groupBase < 0)
-                                groupBase = BuyerGroupBase(state, s, b, out priority);
-                            int g = groupBase + product;
-                            spotBought = priority
-                                ? ShareOut(spotOrder, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
-                                : ShareOut(spotOrder, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
-                        }
-                        Fixed batch = data.Products.Batch[product];
-                        Fixed payment = Fixed.MulDiv(contractBought, est.ContractPrice[stockRow], batch)
-                                        + Fixed.MulDiv(spotBought, markets.Price[m], batch);
-                        est.InputStock[stockRow] += contractBought + spotBought;
-                        scratch.MarketBought[m] += contractBought + spotBought;
-                        scratch.BuyerPaid[m] += payment;
-                        paid += payment;
+                        contractBought = contractOrder;
+                        spotBought = spotOrder;
                     }
-                    // Networks: what it drew today, within its grant.
-                    var networks = data.Networks;
-                    int e = s * buildings + b;
-                    for (int n = 0; n < networks.Count; n++)
+                    else
                     {
-                        Fixed order = scratch.NetworkOrder[e * networks.Count + n];
-                        if (order == Fixed.Zero)
-                            continue;
-                        int product = networks.Product[n];
-                        int m = marketBase + product;
-                        Fixed bought = order; // what it drew, within its grant (AllocateNetworks)
-                        Fixed payment = Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
-                        scratch.MarketBought[m] += bought;
-                        scratch.BuyerPaid[m] += payment;
-                        paid += payment;
+                        // Short: contracts first, one ratio for all of them; then this
+                        // buyer's share of its group's spot grant.
+                        Fixed contractDemand = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
+                        contractBought = ShareOut(contractOrder, contractDemand, Fixed.Min(contractDemand, markets.Supply[m]),
+                            ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
+                        if (groupBase < 0)
+                            groupBase = BuyerGroupBase(state, s, b, out priority);
+                        int g = groupBase + product;
+                        spotBought = priority
+                            ? ShareOut(spotOrder, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
+                            : ShareOut(spotOrder, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
                     }
-                    if (paid != Fixed.Zero)
-                        Production.PayOwners(state, e, -paid);
+                    Fixed batch = data.Products.Batch[product];
+                    Fixed payment = Fixed.MulDiv(contractBought, est.ContractPrice[stockRow], batch)
+                                    + Fixed.MulDiv(spotBought, markets.Price[m], batch);
+                    est.InputStock[stockRow] += contractBought + spotBought;
+                    scratch.MarketBought[m] += contractBought + spotBought;
+                    scratch.BuyerPaid[m] += payment;
+                    paid += payment;
                 }
+                // Networks: what it drew today, within its grant.
+                for (int n = 0; n < networks.Count; n++)
+                {
+                    Fixed order = scratch.NetworkOrder[e * networks.Count + n];
+                    if (order == Fixed.Zero)
+                        continue;
+                    int product = networks.Product[n];
+                    int m = marketBase + product;
+                    Fixed bought = order; // what it drew, within its grant (AllocateNetworks)
+                    Fixed payment = Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
+                    scratch.MarketBought[m] += bought;
+                    scratch.BuyerPaid[m] += payment;
+                    paid += payment;
+                }
+                if (paid != Fixed.Zero)
+                    Production.PayOwners(state, e, -paid);
             }
         }
 
