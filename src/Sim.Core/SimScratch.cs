@@ -15,6 +15,11 @@ namespace Sim.Core
         /// overwrites it with the quantity sold during settlement.
         /// </summary>
         public readonly Fixed[] Offer;
+        /// <summary>
+        /// What each establishment asks of each network today: [establishment × network count +
+        /// network]. Written by Production, read by Markets.
+        /// </summary>
+        public readonly Fixed[] NetworkOrder;
         /// <summary>Quantity each input stock row orders today. Written by Production, read by Markets.</summary>
         public readonly Fixed[] Order;
         /// <summary>Per market: offers and orders seen so far in the share-out, and what they got.</summary>
@@ -50,6 +55,7 @@ namespace Sim.Core
             var markets = state.Markets;
             Offer = new Fixed[establishments.LineRowCount];
             Order = new Fixed[establishments.StockRowCount];
+            NetworkOrder = new Fixed[establishments.Count * state.Data.Networks.Count];
             OfferedSoFar = new Fixed[markets.Count];
             SoldSoFar = new Fixed[markets.Count];
             OrderedSoFar = new Fixed[markets.Count];
