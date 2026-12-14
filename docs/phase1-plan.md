@@ -66,6 +66,8 @@ Each milestone lists its main new state (all named in the spec, so approved) and
 ### M2. Markets and services
 
 2.1 Market arrays (good × region; housing per state), daily clearing in index order, the gap rule, inventory cap and write-off.
+
+*Decided 2026-12-13 (user):* the test world gets a **stand-in final buyer** per market (a stopgap until pops, investment, state procurement and trade arrive in M3, M4, M6 and M8) and is **sized from demand**. Measured before: each good was made at about $1.8tn a year regardless of need; machinery was used at 6.5× its production, chemicals, components, gas, coal and business services were short, and five region × good cells had use but no producer. *Step 2.1a, done:* `TestWorldGenerator` grows producers until every region makes at least 99% of what its own establishments use of each good and network (+5% headroom), at the utilisation staffing reaches, growing only producers that are at least 95% staffed and adding one where a region has none. Best effort: a region short of the right workers stays short (seed 2037 balances fully; seed 99 leaves grain in one region at 56%, farmers being scarce there).
 2.2 Allocation regimes (market, state-guided, planned), rolling input contracts, made-to-order backlogs.
 2.3 Commodity benchmarks and regional basis (transport term from test-data distances until M8), markup pricing with HHI.
 2.4 Services layer: the 9 categories per state, capacity, demand, provision models, waiting share, quality and outcomes; electricity, compute and telecoms networks (telecoms prices wait on SPEC-014).

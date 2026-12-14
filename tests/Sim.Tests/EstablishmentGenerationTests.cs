@@ -136,6 +136,31 @@ public class EstablishmentGenerationTests
     }
 
     [Fact]
+    public void EveryRegion_MakesWhatItsEstablishmentsUse()
+    {
+        // No trade until M8, so each region must cover its own industries' use of every good and
+        // network, at the utilisation staffing actually reached.
+        int products = Data.Products.Count;
+        var supply = new Fixed[World.Regions.Count * products];
+        var use = new Fixed[World.Regions.Count * products];
+        TestWorldGenerator.RegionalFlows(World, supply, use, new Fixed[products]);
+        int checkedCells = 0;
+        for (int r = 0; r < World.Regions.Count; r++)
+        {
+            for (int p = 0; p < products; p++)
+            {
+                int cell = r * products + p;
+                if (!TestWorldGenerator.IsRegionalProduct(Data.Products, p) || use[cell] == Fixed.Zero)
+                    continue;
+                checkedCells++;
+                Assert.True(supply[cell] * 100 >= use[cell] * 99,
+                    $"region {r} makes {supply[cell]} {Data.Products.Id[p]} a day but uses {use[cell]}");
+            }
+        }
+        Assert.True(checkedCells > 26 * 30, $"only {checkedCells} region × product cells have any use");
+    }
+
+    [Fact]
     public void Corporations_StartWithWorkingCash()
     {
         Assert.All(World.Corporations.Cash, cash => Assert.True(cash >= Fixed.Zero));
