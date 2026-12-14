@@ -17,10 +17,11 @@ namespace Sim.Core.Systems
     /// <para>
     /// <b>Allocation.</b> One fill ratio per market. If supply covers demand, every buyer gets
     /// its order and sellers sell in proportion; otherwise every seller sells out and buyers get
-    /// the same share of their orders. Shares are cumulative over sellers and buyers in
-    /// ascending index order (truncation leftovers go to later ones), so the quantities sold
-    /// and bought are equal to the last unit. The stand-in buyer comes last. Allocation regimes
-    /// (who is served first when short) arrive in M2.2.
+    /// the same share of their orders, the stand-in buyer included. Shares are cumulative over
+    /// sellers and buyers in ascending index order (truncation leftovers go to later ones), so
+    /// the quantities sold and bought are equal to the last unit. The stand-in comes last in
+    /// that order, so it takes the final leftovers. Allocation regimes (who is served first
+    /// when short) arrive in M2.2.
     /// </para>
     /// <para>
     /// <b>Settlement.</b> At today's price: sellers' owners receive quantity × price ÷ batch and
@@ -29,8 +30,8 @@ namespace Sim.Core.Systems
     /// </para>
     /// <para>
     /// <b>Price.</b> g = (D − S) ÷ max(D, S); no move when |g| &lt; 1%; otherwise P += P × k × g,
-    /// clamped to 0.2–5× reference. The gap rule covers every good for now: markup pricing
-    /// replaces it for manufactured goods in M2.3.
+    /// clamped to 0.2–5× reference. STOPGAP(SG-014): the gap rule covers every good for now;
+    /// markup pricing replaces it for manufactured goods in M2.3.
     /// </para>
     /// <para>
     /// STOPGAP(SG-012): the stand-in final buyer takes its base quantity × reference ÷ price (it
@@ -215,8 +216,9 @@ namespace Sim.Core.Systems
             {
                 if (!Clears(state, m))
                     continue;
-                // STOPGAP(SG-012): the stand-in buyer, served last, takes what is left of its
-                // demand (all of it unless short) and pays nobody; nothing to post.
+                // STOPGAP(SG-012): the stand-in buyer, last in the share-out, takes what is left
+                // (its demand times the fill ratio, plus leftovers) and pays nobody: nothing to post.
+                // STOPGAP(SG-014): every good moves by the gap rule until markup pricing (M2.3).
                 int p = MarketProduct(state, m);
                 markets.Price[m] = GapRule(markets.Price[m], ReferenceBatchPrice(state, m), products.DailyRate[p],
                     markets.Supply[m], markets.Demand[m]);

@@ -85,9 +85,23 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 ### SG-012: the stand-in final buyer
 
 - **Where:** `MarketStore.StandInBase` (`src/Sim.Core/Stores/MarketStore.cs`), `Markets.StandInDemand` and `Markets.UpdatePrices` (`src/Sim.Core/Systems/Markets.cs`), and `TestWorldGenerator.InitialiseMarkets` (all tagged).
-- **Why:** in M2 nothing buys finished goods: no pops spending (M3), no investment (M4), no state procurement (M6), no trade (M8). Without a buyer, consumer, military and capital goods markets would sit at 0.2× reference with everything written off. Decided by the user 2026-12-13. Each goods market and each state's housing market has a stand-in buyer that, at reference price, takes the market's starting surplus (a region's output less what its establishments use; all of a state's housing). It spends a fixed amount, so it buys base × reference ÷ price. It is served last, and pays nobody: money from nowhere. `StandInBase` is a `SimState` field the spec doesn't name, approved with the mechanism.
+- **Why:** in M2 nothing buys finished goods: no pops spending (M3), no investment (M4), no state procurement (M6), no trade (M8). Without a buyer, consumer, military and capital goods markets would sit at 0.2× reference with everything written off. Decided by the user 2026-12-13. Each goods market and each state's housing market has a stand-in buyer that, at reference price, takes the market's starting surplus (a region's output less what its establishments use; all of a state's housing). It spends a fixed amount, so it buys base × reference ÷ price. When a market is short it gets the same fill ratio as everyone else (it comes last in the share-out, taking the rounding leftovers). It pays nobody: money from nowhere. `StandInBase` is a `SimState` field the spec doesn't name, approved with the mechanism.
 - **Remove when:** the real buyers arrive. Shrink it as each does: pops (M3), investment and capital spending (M4), state procurement (M6), exports (M8). Delete it when the last does.
 - **How:** remove `StandInBase`, its demand in `Markets`, and its sizing in the generator; bump the save version.
+
+### SG-013: fixed stock rules
+
+- **Where:** `Production.InputStockDays` and `Production.StockAdjustmentDays` in `src/Sim.Core/Systems/Production.cs` (tagged).
+- **Why:** the spec has each corporation set an input stock policy per input from 10 days (just in time) to 60 (just in case), with a disruption memory (section 16), but corporation decisions arrive in M4 and the resilience work later. Until then every establishment aims at 10 days. Separately, the spec counts inventory in market supply (9.4) without saying how fast a seller offers it; offering a 30-day stock at once would swamp a market that balances day to day, so buyers close a tenth of their gap to target a day and sellers offer a tenth of carried stock a day. Both numbers are test values, not spec.
+- **Remove when:** corporations set stock policies (M4 or the resilience work), and the offer rate is settled with markup pricing (M2.3) or in a design session.
+- **How:** replace `InputStockDays` with a per-corporation, per-input policy (a spec field) and revisit `StockAdjustmentDays`.
+
+### SG-014: the gap rule prices manufactured goods
+
+- **Where:** `Markets.UpdatePrices` in `src/Sim.Core/Systems/Markets.cs` (tagged).
+- **Why:** goods with markup pricing (textiles and everything above them in the chain, spec 9.1) get their price from corporations monthly (9.3), which arrives in M2.3. Until then every good, markup goods included, moves by the gap rule with its data-file rate.
+- **Remove when:** M2.3 (markup pricing).
+- **How:** skip markup goods in `UpdatePrices` and let the monthly corporation job set their price.
 
 ## Known limits
 

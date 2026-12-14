@@ -142,6 +142,27 @@ public class SimTickTests
         Assert.Equal(StateHash.Compute(a), StateHash.Compute(b));
     }
 
+    [Fact]
+    public void ScratchBuffers_CarryNothingBetweenTicks()
+    {
+        // SimState.Scratch isn't hashed or saved, which is only safe if every buffer is written
+        // before it is read within a tick. Fill them with junk before each tick: the result
+        // must match a clean run exactly.
+        var clean = TestWorldGenerator.Generate(TestData.Static, 3, new TestWorldConfig { ProvinceCount = 200 });
+        var poisoned = TestWorldGenerator.Generate(TestData.Static, 3, new TestWorldConfig { ProvinceCount = 200 });
+        var junk = Fixed.FromInt(123_456);
+        foreach (var field in typeof(SimScratch).GetFields())
+            Assert.Equal(typeof(Fixed[]), field.FieldType); // extend the poisoning if this fails
+        for (int i = 0; i < 10; i++)
+        {
+            foreach (var field in typeof(SimScratch).GetFields())
+                Array.Fill((Fixed[])field.GetValue(poisoned.Scratch)!, junk);
+            SimTick.Run(clean);
+            SimTick.Run(poisoned);
+        }
+        Assert.Equal(StateHash.Compute(clean), StateHash.Compute(poisoned));
+    }
+
     private static bool ChangedInRange(Fixed[] before, Fixed[] after, SimState state, int stateId)
     {
         int start = state.States.PopStart[stateId];

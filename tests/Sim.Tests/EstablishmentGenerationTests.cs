@@ -153,7 +153,7 @@ public class EstablishmentGenerationTests
                 if (!TestWorldGenerator.IsRegionalProduct(Data.Products, p) || use[cell] == Fixed.Zero)
                     continue;
                 checkedCells++;
-                Assert.True(supply[cell] * 100 >= use[cell] * 99,
+                Assert.True(supply[cell] >= use[cell],
                     $"region {r} makes {supply[cell]} {Data.Products.Id[p]} a day but uses {use[cell]}");
             }
         }

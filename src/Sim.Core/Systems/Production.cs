@@ -50,8 +50,8 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// Input stock an establishment aims to hold, in days of use: the spec's just-in-time end
-        /// (spec 16: 10 to 60 days, set per corporation). A test value until corporations choose
-        /// it (M4 and the resilience work).
+        /// (spec 16: 10 to 60 days, set per corporation). STOPGAP(SG-013): a test value until
+        /// corporations choose it (M4 and the resilience work).
         /// </summary>
         public const int InputStockDays = 10;
         /// <summary>Output stock is capped at this many days of capacity; the excess is written off (spec 9.4).</summary>
@@ -60,6 +60,7 @@ namespace Sim.Core.Systems
         /// Stock gaps close over this many days: buyers order a tenth of their shortfall below
         /// target a day, and sellers offer a tenth of carried stock a day. Without it a 30-day
         /// stock offered at once would swamp a market that balances day to day.
+        /// STOPGAP(SG-013): a test value; the spec doesn't say how fast stock is offered.
         /// </summary>
         public const int StockAdjustmentDays = 10;
 
