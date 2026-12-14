@@ -17,10 +17,25 @@ public class ProductionTests
     private static Fixed F(string text) => Sim.Scenario.FixedParser.TryParse(text, out var v, out _) ? v : throw new FormatException(text);
 
     /// <summary>A small world whose state 0 has only <paramref name="line"/>, at <paramref name="levels"/> levels in <paramref name="slot"/>.</summary>
-    private static (SimState World, int Establishment) OneLine(string line, Fixed levels, Fixed ad, Fixed ag, int slot = -1)
+    private static (SimState World, int Establishment) OneLine(string line, Fixed levels, Fixed ad, Fixed ag, int slot = -1,
+        bool keepNetworks = false)
     {
         var world = TestWorldGenerator.Generate(Data, 7, new TestWorldConfig { ProvinceCount = 10 });
-        Array.Clear(world.Establishments.Capital);
+        // Only this line runs. With keepNetworks, so do the network producers (power plants, data
+        // centres, telecom operators), with plenty of input stock so networks are never short:
+        // Production.Daily runs nothing on a network it can't get.
+        var est0 = world.Establishments;
+        for (int row = 0; row < world.States.Count * Data.Lines.Count; row++)
+        {
+            if (keepNetworks && Data.Networks.BuildingMakes[Data.Lines.Building[row % Data.Lines.Count]] != 0)
+                continue;
+            Array.Clear(est0.Capital, row * DataCounts.GenerationsPerLine, DataCounts.GenerationsPerLine);
+        }
+        if (keepNetworks)
+            for (int st = 0; st < world.States.Count; st++)
+                for (int b = 0; b < Data.Buildings.Count; b++)
+                    if (Data.Networks.BuildingMakes[b] != 0)
+                        FillInputStock(world, st * Data.Buildings.Count + b);
         int l = Line(line);
         if (slot < 0)
             for (slot = 0; !Data.Generations.IsBase[Data.Lines.GenerationStart[l] + slot]; slot++) { }
@@ -196,7 +211,7 @@ public class ProductionTests
     {
         // Goods and networks are bought and sold in Markets.Daily; Production.Daily posts the
         // rest: services at reference price (SG-011) and wages. Only this establishment is active.
-        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero, keepNetworks: true);
         FillInputStock(world, e);
         int a = world.Establishments.Owner[e * EstablishmentStore.MaxOwners];
         int b = a + 1; // another corporation of the same nation
@@ -228,7 +243,7 @@ public class ProductionTests
     [Fact]
     public void ShortInputs_LimitOutput_AndUpkeepDoesNot()
     {
-        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero, keepNetworks: true);
         FillInputStock(world, e);
         int slotStart = Data.StockSlots.BuildingStart[e % Data.Buildings.Count];
         int fertiliser = Array.IndexOf(Data.StockSlots.SlotProduct, Product("fertiliser"), slotStart); // absolute index; state 0

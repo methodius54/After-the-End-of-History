@@ -76,19 +76,22 @@ namespace Sim.Core.Systems
             var markets = state.Markets;
             var scratch = state.Scratch;
             var slots = data.StockSlots;
+            var networks = data.Networks;
             int buildings = data.Buildings.Count;
             int lines = data.Lines.Count;
+            int networkCount = networks.Count;
 
             System.Array.Clear(markets.Supply, 0, markets.Supply.Length);
             System.Array.Clear(markets.Demand, 0, markets.Demand.Length);
 
             // Per-establishment work space, allocated on the stack once for the whole job.
-            Span<Fixed> need = stackalloc Fixed[slots.MaxSlotsPerBuilding];
-            Span<Fixed> upkeep = stackalloc Fixed[slots.MaxSlotsPerBuilding];
             Span<Fixed> carried = stackalloc Fixed[slots.MaxLinesPerBuilding];
-            int networkCount = data.Networks.Count;
-            Span<Fixed> networkDraw = stackalloc Fixed[networkCount];
+            Span<Fixed> networkNeed = stackalloc Fixed[networkCount];
 
+            // Pass 1: every establishment's needs, carried stock, input-limited share and network
+            // orders. Network producers aren't held back by network shortages (a power station
+            // serves its own load first), so they finish their day now and today's network
+            // supply is known.
             for (int s = 0; s < state.States.Count; s++)
             {
                 for (int b = 0; b < buildings; b++)
@@ -112,16 +115,20 @@ namespace Sim.Core.Systems
                         continue;
                     }
 
-                    // 1. What a full day would use, per stock slot, and carried output stock
-                    //    (written off above the cap).
-                    need.Slice(0, slotCount).Clear();
-                    upkeep.Slice(0, slotCount).Clear();
-                    Needs(state, e, utilisation, need, upkeep, carried);
+                    // 1. What a full day would use, per stock slot and network, and carried
+                    //    output stock (written off above the cap).
+                    Span<Fixed> need = scratch.Need.AsSpan(stockStart, slotCount);
+                    Span<Fixed> upkeep = scratch.Upkeep.AsSpan(stockStart, slotCount);
+                    need.Clear();
+                    upkeep.Clear();
+                    networkNeed.Clear();
+                    Needs(state, e, utilisation, need, upkeep, carried, networkNeed);
                     for (int l = 0; l < lineCount; l++)
                     {
                         int row = s * lines + lineStart + l;
                         carried[l] = Fixed.Min(est.OutputStock[row], carried[l] * OutputStockDays);
                         est.OutputStock[row] = carried[l];
+                        scratch.Carried[row] = carried[l];
                     }
 
                     // 2. Input-limited share: the scarcest recipe input in stock (upkeep never limits).
@@ -129,58 +136,117 @@ namespace Sim.Core.Systems
                     for (int k = 0; k < slotCount; k++)
                         if (need[k] > Fixed.Zero)
                             inputShare = Fixed.Min(inputShare, est.InputStock[stockStart + k] / need[k]);
+                    scratch.InputShare[e] = inputShare;
 
-                    // 3. Network-limited share: yesterday's fill of each network the building draws
-                    //    (today's isn't known until the markets clear, after production).
-                    Fixed share = inputShare;
-                    int draws = data.Networks.BuildingDraws[b];
-                    for (int n = 0; n < networkCount; n++)
-                        if ((draws & (1 << n)) != 0)
-                            share = Fixed.Min(share, markets.FillRatio[Markets.RegionalMarket(state, s, data.Networks.Product[n])]);
-
-                    // 4. Run: output into stock (goods, housing, networks) or sold at reference
-                    //    (services); network draws are bought in their markets.
-                    networkDraw.Clear();
-                    Fixed profit = Run(state, e, utilisation, share, Span<Fixed>.Empty, networkDraw, viaMarkets: true)
-                        - DailyWages(state, e);
-                    PayOwners(state, e, profit);
-
-                    // Order what the networks would supply at the input-limited share, so a
-                    // network's fill measures what it can carry rather than chasing yesterday's.
+                    // 3. Order what the networks would supply at that share.
                     for (int n = 0; n < networkCount; n++)
                     {
-                        Fixed order = share == Fixed.Zero ? Fixed.Zero : Fixed.MulDiv(networkDraw[n], inputShare, share);
+                        Fixed order = networkNeed[n] * inputShare;
                         scratch.NetworkOrder[e * networkCount + n] = order;
                         if (order != Fixed.Zero)
-                            markets.Demand[Markets.RegionalMarket(state, s, data.Networks.Product[n])] += order;
+                            markets.Demand[Markets.RegionalMarket(state, s, networks.Product[n])] += order;
                     }
 
-                    // 5. Use stock, then order to bring it back to target.
-                    for (int k = 0; k < slotCount; k++)
-                    {
-                        int row = stockStart + k;
-                        Fixed before = est.InputStock[row];
-                        Fixed used = need[k] * share;
-                        used += Fixed.Min(before - used, upkeep[k]); // unpaid upkeep is M4's wear
-                        est.InputStock[row] = before - used;
-                        Fixed daily = need[k] + upkeep[k];
-                        Fixed order = Fixed.Max(Fixed.Zero, daily + (daily * InputStockDays - before) / StockAdjustmentDays);
-                        scratch.Order[row] = order;
-                        if (order != Fixed.Zero)
-                            markets.Demand[Markets.RegionalMarket(state, s, slots.SlotProduct[slots.BuildingStart[b] + k])] += order;
-                    }
+                    if (networks.BuildingMakes[b] != 0)
+                        FinishDay(state, e, utilisation, inputShare);
+                }
+            }
 
-                    // 6. Offer today's output and a tenth of carried stock.
-                    for (int l = 0; l < lineCount; l++)
+            // Today's network supply, shared out by the allocation rules.
+            Markets.AllocateNetworks(state);
+
+            // Pass 2: everyone else runs at the smaller of its input-limited share and the share
+            // of each network order it was granted, and draws (buys) only what it uses.
+            for (int e = 0; e < est.Count; e++)
+            {
+                int b = e % buildings;
+                if (networks.BuildingMakes[b] != 0)
+                {
+                    // Producers ran in full; they buy no more than they were granted (they cover
+                    // any rest from their own output, which only matters if a network can't
+                    // supply even its own producers).
+                    for (int n = 0; n < networkCount; n++)
                     {
-                        int row = s * lines + lineStart + l;
-                        int m = Markets.OutputMarket(state, s, data.Lines.Output[lineStart + l]);
-                        Fixed offer = m < 0 ? Fixed.Zero : est.OutputStock[row] - carried[l] + carried[l] / StockAdjustmentDays;
-                        scratch.Offer[row] = offer;
-                        if (offer != Fixed.Zero)
-                            markets.Supply[m] += offer;
+                        int i = e * networkCount + n;
+                        scratch.NetworkOrder[i] = Fixed.Min(scratch.NetworkOrder[i], scratch.NetworkGrant[i]);
+                    }
+                    continue;
+                }
+                Fixed utilisation = Utilisation(state, e);
+                if (utilisation < Fixed.Zero)
+                    continue;
+                Fixed inputShare = scratch.InputShare[e];
+                Fixed granted = Fixed.One;
+                for (int n = 0; n < networkCount; n++)
+                {
+                    int i = e * networkCount + n;
+                    Fixed order = scratch.NetworkOrder[i];
+                    if (order != Fixed.Zero && scratch.NetworkGrant[i] < order)
+                        granted = Fixed.Min(granted, scratch.NetworkGrant[i] / order);
+                }
+                Fixed share = inputShare * granted;
+                if (granted != Fixed.One)
+                {
+                    for (int n = 0; n < networkCount; n++)
+                    {
+                        int i = e * networkCount + n;
+                        scratch.NetworkOrder[i] = Fixed.Min(scratch.NetworkGrant[i], scratch.NetworkOrder[i] * granted);
                     }
                 }
+                FinishDay(state, e, utilisation, share);
+            }
+        }
+
+        /// <summary>
+        /// The rest of an establishment's day once its share is known: runs it, pays wages and
+        /// posts non-market profit, uses input stock and orders it back toward target, and offers
+        /// output. Reads the needs and carried stock pass 1 left in scratch.
+        /// </summary>
+        private static void FinishDay(SimState state, int e, Fixed utilisation, Fixed share)
+        {
+            var data = state.Data;
+            var est = state.Establishments;
+            var markets = state.Markets;
+            var scratch = state.Scratch;
+            var slots = data.StockSlots;
+            int buildings = data.Buildings.Count;
+            int lines = data.Lines.Count;
+            int s = e / buildings, b = e - s * buildings;
+            int lineStart = data.Buildings.LineStart[b];
+            int lineCount = data.Buildings.LineCount[b];
+            int slotCount = slots.BuildingCount[b];
+            int stockStart = s * slots.TotalSlots + slots.BuildingStart[b];
+
+            // Run: output into stock (goods, housing, networks) or sold at reference (services).
+            Fixed profit = Run(state, e, utilisation, share, Span<Fixed>.Empty, viaMarkets: true) - DailyWages(state, e);
+            PayOwners(state, e, profit);
+
+            // Use stock, then order to bring it back to target.
+            for (int k = 0; k < slotCount; k++)
+            {
+                int row = stockStart + k;
+                Fixed need = scratch.Need[row], upkeep = scratch.Upkeep[row];
+                Fixed before = est.InputStock[row];
+                Fixed used = need * share;
+                used += Fixed.Min(before - used, upkeep); // unpaid upkeep is M4's wear
+                est.InputStock[row] = before - used;
+                Fixed daily = need + upkeep;
+                Fixed order = Fixed.Max(Fixed.Zero, daily + (daily * InputStockDays - before) / StockAdjustmentDays);
+                scratch.Order[row] = order;
+                if (order != Fixed.Zero)
+                    markets.Demand[Markets.RegionalMarket(state, s, slots.SlotProduct[slots.BuildingStart[b] + k])] += order;
+            }
+
+            // Offer today's output and a tenth of carried stock.
+            for (int l = 0; l < lineCount; l++)
+            {
+                int row = s * lines + lineStart + l;
+                Fixed carried = scratch.Carried[row];
+                int m = Markets.OutputMarket(state, s, data.Lines.Output[lineStart + l]);
+                Fixed offer = m < 0 ? Fixed.Zero : est.OutputStock[row] - carried + carried / StockAdjustmentDays;
+                scratch.Offer[row] = offer;
+                if (offer != Fixed.Zero)
+                    markets.Supply[m] += offer;
             }
         }
 
@@ -202,8 +268,20 @@ namespace Sim.Core.Systems
         /// indexed by the building's slot, added to). <paramref name="capacity"/> gets each line's
         /// output a day at full staffing, by line within the building.
         /// </summary>
-        public static void Needs(SimState state, int e, Fixed utilisation, Span<Fixed> need, Span<Fixed> upkeep, Span<Fixed> capacity)
+        public static void Needs(SimState state, int e, Fixed utilisation, Span<Fixed> need, Span<Fixed> upkeep, Span<Fixed> capacity) =>
+            Needs(state, e, utilisation, need, upkeep, capacity, Span<Fixed>.Empty);
+
+        /// <summary>
+        /// As above, and adds to <paramref name="networkNeed"/> (if not empty; indexed in
+        /// <see cref="NetworkTable"/> order) a full day's draw of each network: recipe network
+        /// inputs, electricity, and compute as automation rises. The same arithmetic as
+        /// <see cref="Run"/> at an input share of 1.
+        /// </summary>
+        public static void Needs(SimState state, int e, Fixed utilisation, Span<Fixed> need, Span<Fixed> upkeep, Span<Fixed> capacity,
+            Span<Fixed> networkNeed)
         {
+            var networks = state.Data.Networks;
+            bool withNetworks = networkNeed.Length > 0;
             var data = state.Data;
             var lines = data.Lines;
             var recipes = data.Recipes;
@@ -241,6 +319,18 @@ namespace Sim.Core.Systems
                         int k = slots.RecipeInputSlot[i];
                         if (k >= 0)
                             need[k] += scale * recipes.InputQty[i];
+                        else if (withNetworks && networks.IndexOf[recipes.InputProduct[i]] >= 0)
+                            networkNeed[networks.IndexOf[recipes.InputProduct[i]]] += scale * recipes.InputQty[i];
+                    }
+                    if (withNetworks)
+                    {
+                        Fixed levelsRun = installed * utilisation;
+                        networkNeed[networks.IndexOf[recipes.ElectricityProduct]] +=
+                            levelsRun * recipes.ElectricityAt0[g] * (Fixed.One + recipes.ElectricityAutomationRise[g] * a);
+                        Fixed outValue = scale * recipes.OutputQty[g] * state.Data.Products.ReferencePrice[lines.Output[line]];
+                        Fixed computeShare = lines.Path[line] == AutomationPath.Cognitive ? CognitiveComputeShare : PhysicalComputeShare;
+                        networkNeed[networks.IndexOf[recipes.ComputeProduct]] +=
+                            outValue * computeShare * a * recipes.ComputeMultiplier[g] / state.Data.Products.ReferencePrice[recipes.ComputeProduct];
                     }
                     upkeep[slots.UpkeepSlot[line]] += installed * (recipes.UpkeepAt0[g] + (recipes.UpkeepAt100[g] - recipes.UpkeepAt0[g]) * a);
                     Fixed robotShare = Fixed.Max(Fixed.Zero, Two * a - Fixed.One);
@@ -395,18 +485,18 @@ namespace Sim.Core.Systems
         /// test world.
         /// </summary>
         public static Fixed RunEstablishment(SimState state, int e, Fixed utilisation, Span<Fixed> flows) =>
-            Run(state, e, utilisation, Fixed.One, flows, Span<Fixed>.Empty, viaMarkets: false);
+            Run(state, e, utilisation, Fixed.One, flows, viaMarkets: false);
 
         /// <summary>
         /// One day of output at <paramref name="utilisation"/> × <paramref name="inputShare"/>.
         /// With <paramref name="viaMarkets"/>, goods, housing and network output goes into output
         /// stock and stockable inputs, upkeep and robots are left out of the value (bought in
-        /// markets and drawn from stock by the caller); network draws are added to
-        /// <paramref name="networkDraw"/> for the caller to order; services are still valued at
+        /// markets and drawn from stock by the caller) and so are network draws (bought in their
+        /// markets, ordered from <see cref="Needs"/>); services are still valued at
         /// reference price (STOPGAP(SG-011), until M2.4b). Without it, nothing changes and
         /// everything is valued at reference price.
         /// </summary>
-        private static Fixed Run(SimState state, int e, Fixed utilisation, Fixed inputShare, Span<Fixed> flows, Span<Fixed> networkDraw, bool viaMarkets)
+        private static Fixed Run(SimState state, int e, Fixed utilisation, Fixed inputShare, Span<Fixed> flows, bool viaMarkets)
         {
             var data = state.Data;
             var lines = data.Lines;
@@ -462,26 +552,20 @@ namespace Sim.Core.Systems
                     {
                         int product = recipes.InputProduct[i];
                         Fixed qty = scale * recipes.InputQty[i];
-                        if (viaMarkets && networks.IndexOf[product] >= 0)
-                            networkDraw[networks.IndexOf[product]] += qty;
-                        else if (!viaMarkets || !StockSlotTable.IsStockable(products, product))
+                        if (!viaMarkets || (!StockSlotTable.IsStockable(products, product) && networks.IndexOf[product] < 0))
                             value -= qty * prices[product];
                         if (record) flows[product] -= qty;
                     }
 
                     // Electricity: draw × (1 + rise × a), on capacity run.
                     Fixed power = levelsRun * recipes.ElectricityAt0[g] * (Fixed.One + recipes.ElectricityAutomationRise[g] * a);
-                    if (viaMarkets)
-                        networkDraw[networks.IndexOf[electricity]] += power;
-                    else
+                    if (!viaMarkets)
                         value -= power * prices[electricity];
                     if (record) flows[electricity] -= power;
 
                     // Compute: a share of output value, bought at reference price.
                     Fixed computeCost = outValue * computeShare * a * recipes.ComputeMultiplier[g];
-                    if (viaMarkets)
-                        networkDraw[networks.IndexOf[compute]] += computeCost / prices[compute];
-                    else
+                    if (!viaMarkets)
                         value -= computeCost;
                     if (record) flows[compute] -= computeCost / prices[compute];
 

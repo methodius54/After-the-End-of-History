@@ -23,7 +23,7 @@ namespace Sim.Core.Data
         public readonly GenerationRecipeTable Recipes;
         /// <summary>The goods each building keeps in input stock, derived from the recipes.</summary>
         public readonly StockSlotTable StockSlots;
-        /// <summary>The networks and which buildings draw them (derived).</summary>
+        /// <summary>The networks and which buildings make them (derived).</summary>
         public readonly NetworkTable Networks;
 
         public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
@@ -37,7 +37,7 @@ namespace Sim.Core.Data
             Needs = needs;
             Recipes = GenerationRecipeTable.Build(lines, generations, products);
             StockSlots = StockSlotTable.Build(buildings, lines, generations, Recipes, products);
-            Networks = NetworkTable.Build(products, buildings, lines, Recipes);
+            Networks = NetworkTable.Build(products, buildings, lines);
         }
     }
 

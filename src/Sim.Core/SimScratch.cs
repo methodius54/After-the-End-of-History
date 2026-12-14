@@ -22,6 +22,24 @@ namespace Sim.Core
         public readonly Fixed[] NetworkOrder;
         /// <summary>Quantity each input stock row orders today. Written by Production, read by Markets.</summary>
         public readonly Fixed[] Order;
+        /// <summary>
+        /// Production's first pass, for its second: a full day's use per input stock row (recipe
+        /// inputs; upkeep and robots), carried output stock per line row, and each
+        /// establishment's input-limited share.
+        /// </summary>
+        public readonly Fixed[] Need, Upkeep, Carried, InputShare;
+        /// <summary>
+        /// What each establishment was granted of each network today, as <see cref="NetworkOrder"/>.
+        /// Written by <c>Markets.AllocateNetworks</c>, read by Production.
+        /// </summary>
+        public readonly Fixed[] NetworkGrant;
+        /// <summary>
+        /// Per market, networks only: the network producers' own orders (served first), and what
+        /// the stand-in buyer was granted. Written by <c>Markets.AllocateNetworks</c>.
+        /// </summary>
+        public readonly Fixed[] ProducerDemand, StandInGrant;
+        /// <summary>Per network market: what buyers and the stand-in actually took today. Written and read by Markets.</summary>
+        public readonly Fixed[] NetworkTaken;
         /// <summary>Per market: offers and orders seen so far in the share-out, and what they got.</summary>
         public readonly Fixed[] OfferedSoFar, SoldSoFar, OrderedSoFar, BoughtSoFar;
         /// <summary>
@@ -56,6 +74,14 @@ namespace Sim.Core
             Offer = new Fixed[establishments.LineRowCount];
             Order = new Fixed[establishments.StockRowCount];
             NetworkOrder = new Fixed[establishments.Count * state.Data.Networks.Count];
+            NetworkGrant = new Fixed[establishments.Count * state.Data.Networks.Count];
+            Need = new Fixed[establishments.StockRowCount];
+            Upkeep = new Fixed[establishments.StockRowCount];
+            Carried = new Fixed[establishments.LineRowCount];
+            InputShare = new Fixed[establishments.Count];
+            ProducerDemand = new Fixed[markets.Count];
+            StandInGrant = new Fixed[markets.Count];
+            NetworkTaken = new Fixed[markets.Count];
             OfferedSoFar = new Fixed[markets.Count];
             SoldSoFar = new Fixed[markets.Count];
             OrderedSoFar = new Fixed[markets.Count];
