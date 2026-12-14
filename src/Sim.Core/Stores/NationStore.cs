@@ -65,6 +65,12 @@ namespace Sim.Core.Stores
         /// by <c>Systems.Markets</c>. STOPGAP(SG-022): paid from nowhere until state budgets (M6).
         /// </summary>
         public readonly Fixed[] PolicyCost;
+        /// <summary>
+        /// Price caps (spec: <c>Nation.Policies</c>, caps; 9.6, SPEC-023), money units per batch
+        /// like <c>Markets.Price</c>, 0 for none: [nation × product count + product]. Goods only
+        /// (not housing or networks). Binding while the regional price is above it.
+        /// </summary>
+        public readonly Fixed[] PriceCap;
 
         public NationStore(int count, int buildingCount, int productCount)
         {
@@ -72,6 +78,7 @@ namespace Sim.Core.Stores
             Priority = new byte[count * buildingCount];
             SubsidyRate = new Fixed[count * productCount * SubsidyKinds];
             PolicyCost = new Fixed[count * productCount * SubsidyKinds];
+            PriceCap = new Fixed[count * productCount];
         }
 
         /// <summary>The index of a nation's subsidy of one kind on one product.</summary>
@@ -85,6 +92,7 @@ namespace Sim.Core.Stores
             visitor.Array("Nations.Priority", Priority);
             visitor.Array("Nations.SubsidyRate", SubsidyRate);
             visitor.Array("Nations.PolicyCost", PolicyCost);
+            visitor.Array("Nations.PriceCap", PriceCap);
         }
     }
 }

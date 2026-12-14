@@ -82,11 +82,31 @@ namespace Sim.Core
         /// <summary>The nation of each pair.</summary>
         public readonly int[] PairNation;
         /// <summary>
-        /// 1 if any nation has a consumer subsidy for pops today, else 0, set with the pairs. Only
-        /// then are <see cref="PairPopulation"/> and <see cref="RegionPopulation"/> counted, and
-        /// the stand-in buyer split into nations' slices (SPEC-024).
+        /// 1 if any nation has a consumer subsidy for pops or a price cap today, else 0, set with
+        /// the pairs. Only then are <see cref="PairPopulation"/> and <see cref="RegionPopulation"/>
+        /// counted, and the stand-in buyer split into nations' slices where needed (SPEC-024).
         /// </summary>
-        public int PopsSubsidyActive;
+        public int SlicesActive;
+        /// <summary>1 if any nation has a price cap, else 0, set with the pairs (<c>Systems.Markets</c>, caps).</summary>
+        public int CapsActive;
+        /// <summary>Per market, while <see cref="CapsActive"/>: 1 if some nation's cap binds there today.</summary>
+        public readonly int[] CappedMarket;
+        /// <summary>
+        /// Per market with a binding cap: the rest of the region's supply, demand and contract
+        /// demand (capped nations' sub-markets taken out, their surplus left in), and the capped
+        /// nations' unserved demand.
+        /// </summary>
+        public readonly Fixed[] RestSupply, RestDemand, RestContract, CapUnmet;
+        /// <summary>
+        /// Per buyer group [pair × product] of a binding cap's sub-market: the nation's sellers'
+        /// supply; its contract and pops demand and their grants; what it serves; the contract
+        /// share-out counters; the sellers' share-out of quantity; the money its buyers paid; and
+        /// the sellers' share-out of that money.
+        /// </summary>
+        public readonly Fixed[] CapSupply, CapContract, CapContractGrant, CapPops, CapPopsGrant, CapServed,
+            CapContractOrderedSoFar, CapContractBoughtSoFar, CapOfferedSoFar, CapSoldSoFar, CapPaid, CapQtySoFar, CapPaidSoFar;
+        /// <summary>Per line row selling into a binding cap's sub-market: the part of today's sales made there, at the cap.</summary>
+        public readonly Fixed[] CapDomestic;
         /// <summary>People in each pair's states, and in each region; counted only while <see cref="PopsSubsidyActive"/>.</summary>
         public readonly Fixed[] PairPopulation, RegionPopulation;
         /// <summary>
@@ -145,6 +165,25 @@ namespace Sim.Core
             PairPopulation = new Fixed[pairs];
             RegionPopulation = new Fixed[state.Regions.Count];
             int groups = pairs * state.Data.Products.Count;
+            CappedMarket = new int[markets.Count];
+            RestSupply = new Fixed[markets.Count];
+            RestDemand = new Fixed[markets.Count];
+            RestContract = new Fixed[markets.Count];
+            CapUnmet = new Fixed[markets.Count];
+            CapSupply = new Fixed[groups];
+            CapContract = new Fixed[groups];
+            CapContractGrant = new Fixed[groups];
+            CapPops = new Fixed[groups];
+            CapPopsGrant = new Fixed[groups];
+            CapServed = new Fixed[groups];
+            CapContractOrderedSoFar = new Fixed[groups];
+            CapContractBoughtSoFar = new Fixed[groups];
+            CapOfferedSoFar = new Fixed[groups];
+            CapSoldSoFar = new Fixed[groups];
+            CapPaid = new Fixed[groups];
+            CapQtySoFar = new Fixed[groups];
+            CapPaidSoFar = new Fixed[groups];
+            CapDomestic = new Fixed[establishments.LineRowCount];
             PriorityDemand = new Fixed[groups];
             OtherDemand = new Fixed[groups];
             PriorityGrant = new Fixed[groups];

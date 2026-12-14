@@ -312,6 +312,9 @@ public class SaveTests
         {
             int[] products = TestCommands.Subsidisable();
             log.Add(Command.SetSubsidy(tick, 0, 0, products[tick / 5 % products.Length], (Sim.Core.Stores.SubsidyKind)(tick / 5 % 3), Fixed.FromRatio(tick % 10, 20)));
+            int good = TestCommands.Product(tick / 5 % 2 == 0 ? "grain" : "steel");
+            Fixed reference = TestData.Static.Products.ReferencePrice[good] * TestData.Static.Products.Batch[good];
+            log.Add(Command.SetPriceCap(tick, 0, 1, good, reference * Fixed.FromRatio(tick % 7 + 3, 10))); // 0.3–0.9× reference
             log.Add(Command.SetSubsidy(tick, 1, 0, -1, Sim.Core.Stores.SubsidyKind.Producer, Fixed.One)); // rejected
             log.Add(new Command(tick, 1, 1, (CommandType)500, 1, 2, 3, 4));      // rejected
         }

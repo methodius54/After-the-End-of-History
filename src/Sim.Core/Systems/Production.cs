@@ -488,7 +488,7 @@ namespace Sim.Core.Systems
             for (int k = start; k < start + slots.BuildingCount[building]; k++)
                 if (slots.SlotProduct[k] == product)
                     return Fixed.MulDiv(qty, Contracts.BlendedPrice(state, stateId * slots.TotalSlots + k, m, product), products.Batch[product]);
-            return Fixed.MulDiv(qty, state.Markets.Price[m], products.Batch[product]);
+            return Fixed.MulDiv(qty, Markets.PriceFacedBy(state, state.States.Owner[stateId], m), products.Batch[product]);
         }
 
         /// <summary>

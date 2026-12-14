@@ -16,7 +16,19 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-025.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-025, SPEC-026.
+
+#### SPEC-026: a cap that switches itself off
+
+- **Blocks:** nothing (raised 2026-12-14 while building 2.5b; caps work as specified). Worth settling before playtests, since a player will see it.
+- **Question:** a cap binds while the regional price is above it (spec 9.6, SPEC-023). A capped nation that imports takes its demand out of the regional market (imports stop), so the regional price falls; once it falls below the cap the cap stops binding, imports resume, the price rises, and it binds again. Should a cap, once binding, stay binding until something else ends it (for example, until the price has been below the cap for a month), or is the day-by-day switching intended?
+- **An answer needs:** keep the day-by-day rule, or a rule for when a binding cap lets go (a number of days below the cap, or a margin below it).
+- **Known (measured 2026-12-14, seed 2037, cap at 0.8× the day-1 price):**
+  - A nation with 3% of its region's grain supply: binding for the first ~20 days (its own sellers serving 65–77% of its demand), then the regional price settles at the cap and the cap switches on and off 17 times in 120 days.
+  - A nation with 5% of its region's refined fuel: binding for 35 days, then off for good as the regional price keeps falling (foreign sellers, cut off from it, carry the stock).
+  - Steel (5% own supply) and processed food (14%) stay binding all 120 days.
+  - Each switch changes who is served that day (on: its own sellers only; off: the whole region), so a player sees its shortage come and go.
+- **Starting point:** the day-by-day rule is what the spec says and a real cap does (a cap below the import price stops imports, one above it doesn't), and the regional price ends up at about the cap, which is the cap working. If the switching shows badly in playtests, a cap could stay binding until the price has been below it for 30 days.
 
 #### SPEC-025: does a producer subsidy lower the asking price?
 
