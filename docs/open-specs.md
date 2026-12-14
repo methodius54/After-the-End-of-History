@@ -30,6 +30,21 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14 (see Resolved).
 - **Starting point:** treating it as many small firms (adding nothing to HHI) keeps concentration a property of named corporations, which is where the antitrust levers act.
 
 
+#### SPEC-020: service quality's references
+
+- **Blocks:** nothing now (nothing reads quality until M3). Needed before M3, whose healthcare death-rate and education outcomes multiply by Q × served share, and so inherit any bias in Q's baseline.
+- **Question:** spec 4.2's Q = 0.5 × (staff per user ÷ reference) + 0.3 × staff education index + 0.2 × compute support index, with Q = 1 the 2037 OECD average. What are the reference staff per user, the education index's scale, and the compute support index's scale?
+- **An answer needs:** the reference staff per user per category (or how it's derived, e.g. from the recipe's staff per lot at 2037 OECD automation); the education index as a formula over staff education shares, normalised to 1 at the OECD average; and whether the compute index is compute support ÷ its 10% maximum or something else.
+- **Known:** implemented as stopgaps (SG-021): the staff term is capacity ÷ demand (capped at 1.5), education index 1, compute index the providers' output-weighted automation. On the test world quality sits at 0.80–0.90, not 1, because the compute index is near 0 at 2037 automation. If the OECD average is meant to be 1, either the terms are normalised to their 2037 values or the weights apply to deviations from them.
+- **Starting point:** normalising each term to its 2037 OECD value (so each is 1 at the average) keeps Q = 1 as the spec's baseline and lets outcomes read deviations.
+
+#### SPEC-021: the services stand-in buyer as a saved field
+
+- **Blocks:** nothing (raised for the record, under the `SimState` field rule). `Services.StandInBase` is a saved field the spec's `ServiceMarket` doesn't name.
+- **Question:** is the services layer's stand-in buyer covered by the stand-in decision of 2026-12-13 (SG-012, "a stand-in final buyer per market"), as the goods markets' `Markets.StandInBase` is?
+- **An answer needs:** yes (it goes when M3 and M6 bring pops' and the state's service demand), or another way to size demand until then.
+- **Known:** without it, the 7 categories no firm buys (everything but business services, and finance only once loans exist) have no demand at all, so their prices would fall to 0.2× reference and their providers would earn nothing. It's sized at start to take what firms leave of each pool's capacity, like the goods stand-in.
+
 ## Resolved
 
 All resolved on 2026-12-13 in the design sessions. Where the two documents differ, `docs/phase1-economy-spec.md` wins. It names older per-spec files (`spec-002-buildings.md` and others) and `resolutions-log.md` that hold the reasoning; those aren't in the repo.
