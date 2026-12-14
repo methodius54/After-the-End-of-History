@@ -68,6 +68,14 @@ namespace Sim.Core.Stores
         /// <c>Systems.Markets</c> (purchases) and <c>Systems.Production</c> (use).
         /// </summary>
         public readonly Fixed[] InputStock;
+        /// <summary>
+        /// Asking price per line row, in money units per batch of the line's output: the spec's
+        /// <c>Corporation.PriceByGoodRegion</c>, held here because each row has one owner until
+        /// M4 (a known limit) and all of a corporation's rows in one region carry the same
+        /// price. Only lines whose output is markup-priced have one; zero for the rest. Set
+        /// monthly by <c>Systems.Pricing</c>, within 0.2–5× reference.
+        /// </summary>
+        public readonly Fixed[] Price;
 
         public EstablishmentStore(int stateCount, int buildingCount, int lineCount, int stockSlotsPerState)
         {
@@ -83,6 +91,7 @@ namespace Sim.Core.Stores
             StockRowCount = stateCount * stockSlotsPerState;
             OutputStock = new Fixed[LineRowCount];
             InputStock = new Fixed[StockRowCount];
+            Price = new Fixed[LineRowCount];
         }
 
         /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>
@@ -97,6 +106,7 @@ namespace Sim.Core.Stores
             visitor.Array("Establishments.OwnerShare", OwnerShare);
             visitor.Array("Establishments.OutputStock", OutputStock);
             visitor.Array("Establishments.InputStock", InputStock);
+            visitor.Array("Establishments.Price", Price);
         }
     }
 }

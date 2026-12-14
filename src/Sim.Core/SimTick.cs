@@ -57,11 +57,14 @@ namespace Sim.Core
                 Staffing.WeeklyState(state, s);
             }
 
-            // 4. Monthly systems: today's 1/30 of the states, in ascending id.
+            // 4. Monthly systems: today's 1/30 of the states, in ascending id, then today's 1/30 of
+            // the corporations.
             for (int s = FirstStateInBucket(tick, MonthlyBuckets); s < state.States.Count; s += MonthlyBuckets)
             {
                 SyntheticLoad.MonthlyState(state, s); // STOPGAP(SG-005)
             }
+            for (int c = FirstStateInBucket(tick, MonthlyBuckets); c < state.Corporations.Count; c += MonthlyBuckets)
+                Pricing.MonthlyCorporation(state, c);
 
             // Quarterly and yearly tiers (state jobs, then corporation jobs, in each tier) go
             // here, after monthly, when their first system lands. See "Tick order" in CLAUDE.md.

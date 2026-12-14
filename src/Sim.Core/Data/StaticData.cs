@@ -58,6 +58,8 @@ namespace Sim.Core.Data
         public readonly bool[] IsStrategic;
         public readonly bool[] IsMadeToOrder;
         public readonly int[] LeadTimeMonths;
+        /// <summary>Sector markup μ_sector of markup-priced goods (Phase 1 spec 9.3); zero for the rest.</summary>
+        public readonly Fixed[] Markup;
 
         public ProductTable(int count)
         {
@@ -73,6 +75,7 @@ namespace Sim.Core.Data
             DailyRate = new Fixed[count];
             IsStrategic = new bool[count];
             IsMadeToOrder = new bool[count];
+            Markup = new Fixed[count];
             LeadTimeMonths = new int[count];
         }
     }

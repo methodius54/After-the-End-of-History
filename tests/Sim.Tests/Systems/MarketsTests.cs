@@ -178,11 +178,13 @@ public class MarketsTests
     // ---- The whole world ----
 
     [Fact]
-    public void BalancedStart_HoldsPricesAtReference()
+    public void BalancedStart_HoldsPrices()
     {
-        // The test world starts with stocks at target and the stand-in taking each market's
-        // surplus, so the first days clear at reference price.
+        // The test world starts with stocks at target, markup goods at their pricing
+        // equilibrium and the stand-in taking each market's surplus, so the first days barely
+        // move any price: none by more than 0.5% in 5 days.
         var world = TestWorldGenerator.Generate(Data, 5, new TestWorldConfig { ProvinceCount = 200 });
+        var start = (Fixed[])world.Markets.Price.Clone();
         for (int t = 0; t < 5; t++)
             SimTick.Run(world);
         int moved = 0, clearing = 0;
@@ -191,11 +193,11 @@ public class MarketsTests
             if (!Markets.Clears(world, m) || world.Markets.Supply[m] == Fixed.Zero)
                 continue;
             clearing++;
-            if (world.Markets.Price[m] != Markets.ReferenceBatchPrice(world, m))
+            if (Fixed.Abs(world.Markets.Price[m] - start[m]) * 200 > start[m])
                 moved++;
         }
         Assert.True(clearing > 100, $"only {clearing} active markets");
-        Assert.True(moved * 20 <= clearing, $"{moved} of {clearing} prices moved in 5 days");
+        Assert.True(moved * 20 <= clearing, $"{moved} of {clearing} prices moved more than 0.5% in 5 days");
     }
 
     [Fact]
@@ -279,7 +281,7 @@ public class MarketsTests
     }
 
     [Fact]
-    public void MarkupGoods_StillUseTheGapRule_AndHaveNoBasis()
+    public void MarkupGoods_HaveNoBasisOrWorldPrice_AndIgnoreTheGap()
     {
         var g = new GrainMarket();
         int machinery = Product("machinery");
@@ -287,11 +289,54 @@ public class MarketsTests
         g.World.Markets.Supply[market] = F("50");
         g.World.Markets.Demand[market] = F("100");
         Fixed before = g.World.Markets.Price[market];
-        Markets.Daily(g.World);
-        Fixed expected = Markets.GapRule(before, Markets.ReferenceBatchPrice(g.World, market),
-            Data.Products.DailyRate[machinery], F("50"), F("100"));
-        Assert.Equal(expected, g.World.Markets.Price[market]);
+        Markets.Daily(g.World); // no offers today: the price holds, whatever the gap
+        Assert.Equal(before, g.World.Markets.Price[market]);
         Assert.Equal(Fixed.Zero, g.World.Markets.Basis[market]);
         Assert.Equal(Fixed.Zero, g.World.Markets.WorldPrice[machinery]);
+    }
+
+    // ---- Markup goods ----
+
+    [Fact]
+    public void MarkupGoods_SellersGetTheirOwnAsk_BuyersPayTheAverage()
+    {
+        // Two machinery works in one region, asking reference and 1.2× reference a batch, each
+        // offering 10; the market price is the offer-weighted average, 1.1× reference. Supply
+        // covers demand, so each sells 5, at its own ask.
+        var g = new GrainMarket();
+        int machinery = Product("machinery"), lines = Data.Lines.Count, line = Line("machinery_works/main");
+        int market = Markets.RegionalMarket(g.World, g.StateA, machinery);
+        int rowA = g.StateA * lines + line, rowB = g.StateB * lines + line;
+        var est = g.World.Establishments;
+        Fixed reference = Markets.ReferenceBatchPrice(g.World, market);
+        Fixed askA = reference, askB = reference * F("1.2");
+        est.Price[rowA] = askA;
+        est.Price[rowB] = askB;
+        foreach (int row in new[] { rowA, rowB })
+        {
+            g.World.Scratch.Offer[row] = Fixed.FromInt(10);
+            est.OutputStock[row] = Fixed.FromInt(10);
+        }
+        g.World.Markets.Supply[market] = Fixed.FromInt(20);
+        g.World.Markets.Demand[market] = Fixed.FromInt(10);
+        int ownerA = est.Owner[(g.StateA * Data.Buildings.Count + Data.Lines.Building[line]) * Sim.Core.Stores.EstablishmentStore.MaxOwners];
+        int ownerB = est.Owner[(g.StateB * Data.Buildings.Count + Data.Lines.Building[line]) * Sim.Core.Stores.EstablishmentStore.MaxOwners];
+        Fixed cashA = g.World.Corporations.Cash[ownerA], cashB = g.World.Corporations.Cash[ownerB];
+
+        Markets.Daily(g.World);
+
+        Fixed batch = Data.Products.Batch[machinery];
+        Assert.Equal(reference * F("1.1"), g.World.Markets.Price[market]);
+        Assert.Equal(Fixed.FromInt(5), est.OutputStock[rowA]);
+        Assert.Equal(Fixed.FromInt(5), est.OutputStock[rowB]);
+        if (ownerA != ownerB)
+        {
+            Assert.Equal(cashA + Fixed.MulDiv(Fixed.FromInt(5), askA, batch), g.World.Corporations.Cash[ownerA]);
+            Assert.Equal(cashB + Fixed.MulDiv(Fixed.FromInt(5), askB, batch), g.World.Corporations.Cash[ownerB]);
+        }
+        else
+        {
+            Assert.Equal(cashA + Fixed.MulDiv(Fixed.FromInt(5), askA, batch) + Fixed.MulDiv(Fixed.FromInt(5), askB, batch), g.World.Corporations.Cash[ownerA]);
+        }
     }
 }

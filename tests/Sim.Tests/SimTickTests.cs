@@ -107,6 +107,11 @@ public class SimTickTests
                 if (s % 30 == tick % 30)
                     Sim.Core.Systems.SyntheticLoad.MonthlyState(naive, s);
             }
+            for (int c = 0; c < naive.Corporations.Count; c++)
+            {
+                if (c % 30 == tick % 30)
+                    Sim.Core.Systems.Pricing.MonthlyCorporation(naive, c);
+            }
             naive.Tick = tick + 1;
 
             Assert.True(StateHash.Compute(viaRun) == StateHash.Compute(naive), $"Run diverged from the naive schedule on day {day}");

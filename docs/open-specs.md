@@ -20,7 +20,7 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14 (see Resolved).
 
 #### SPEC-019: does a domestic sector corporation count as one seller in market concentration?
 
-- **Blocks:** M2.3b (markup pricing), whose markup includes 0.5 × HHI (spec 9.3), and later the antitrust levers (spec 6) that read HHI.
+- **Blocks:** nothing now. Until M4 the user chose (2026-12-14) to treat a domestic sector corporation as many small firms, adding nothing to HHI (SG-017). The design session's answer is still wanted before named corporations (M4) and the antitrust levers (spec 6) that read HHI.
 - **Question:** when HHI is computed from sellers' shares of a region's market for a good, how does a domestic sector corporation count?
 - **An answer needs:** the rule (one seller; many small firms adding nothing; or a fixed number of equal firms, with the number), and whether it changes once named corporations arrive (M4).
 - **Known:**

@@ -65,6 +65,9 @@ namespace Sim.Scenario
                 table.LeadTimeMonths[i] = row.Int("lead_time_months");
                 if (table.IsMadeToOrder[i] != table.LeadTimeMonths[i] > 0)
                     throw row.Error("made-to-order goods need a lead time, and only they have one");
+                table.Markup[i] = row.Fixed("markup");
+                if (table.Markup[i] < Sim.Core.Fixed.Zero || (table.Pricing[i] != PricingRegime.Markup && table.Markup[i] != Sim.Core.Fixed.Zero))
+                    throw row.Error("markup must be 0 or more, and only markup-priced goods have one");
             }
             return table;
         }
