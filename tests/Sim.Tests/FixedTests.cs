@@ -180,4 +180,29 @@ public class FixedTests
         else
             Assert.Throws<OverflowException>(() => actual());
     }
+
+    [Fact]
+    public void MulDiv_TruncatesOnceAndIsExactAtTheEnd()
+    {
+        // 1/3 of 1 unit: 3333 raw (one truncation), where (1 × 1) / 3 also gives 3333.
+        Assert.Equal(3333, Fixed.MulDiv(Fixed.One, Fixed.One, Fixed.FromInt(3)).Raw);
+        // Large quantities whose raw product needs 128 bits: c × b ÷ c is exactly b.
+        Fixed big = Fixed.FromInt(90_000_000_000); // raw 9e14
+        Fixed share = Fixed.FromRaw(123_456_789_012);
+        Assert.Equal(share, Fixed.MulDiv(big, share, big));
+        Assert.Equal(-share, Fixed.MulDiv(-big, share, big));
+        Assert.Equal(-share, Fixed.MulDiv(big, share, -big));
+        // A cumulative share-out sums to exactly the total.
+        Fixed total = Fixed.FromRaw(1_000_003), demand = Fixed.FromRaw(7_777_777);
+        Fixed given = Fixed.Zero, cum = Fixed.Zero, before = Fixed.Zero;
+        for (int i = 1; i <= 7; i++)
+        {
+            cum += Fixed.FromRaw(1_111_111);
+            Fixed upTo = Fixed.MulDiv(cum, total, demand);
+            given += upTo - before;
+            before = upTo;
+        }
+        Assert.Equal(total, given);
+        Assert.Throws<DivideByZeroException>(() => Fixed.MulDiv(Fixed.One, Fixed.One, Fixed.Zero));
+    }
 }

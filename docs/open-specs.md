@@ -30,6 +30,13 @@ The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-00
 - **An answer needs:** capacity per government office level; cost per burden (tax collection, state-owned firms, welfare, tariffs and trade policy, retraining, state-directed credit).
 - **Known:** `phase1-economy-spec.md` sections 5.6 and 21.
 
+#### SPEC-018: the five buyer classes of a market
+
+- **Blocks:** M2.2 (allocation regimes: the order in which buyer groups are served when a market is short) and M2.5's consumer subsidies "per buyer class". Not M2.1: markets clear with one fill ratio for all buyers, and store total demand.
+- **Question:** what are the five classes in the spec's `Market.DemandByClass[5]`?
+- **An answer needs:** the five classes, and how each buyer maps to one: establishments (contract and spot), pops, the state (procurement, public provision, stockpiles), export buyers, and any other.
+- **Known:** the data shape names `DemandByClass[5]` (spec section 3) and the clearing rule collects "demand by class" (9.4), but no section lists the classes. Section 9.7 orders buyer groups differently by regime: contract buyers, spot buyers, a priority list of strategic sectors (defence, state-owned establishments, energy, chips), and export buyers; 9.6 adds stockpile buys after all other buyers and consumer subsidies per buyer class. A plausible reading is establishments, pops, state, exports and stockpiles, with contract versus spot as a separate split inside establishments, but that is a guess.
+
 ### Commands
 
 #### SPEC-017: where AI nations decide

@@ -21,6 +21,9 @@ internal static class SimStateReflection
             // The game data isn't state: it never changes, and saves check it by its hash.
             if (field.FieldType == typeof(Sim.Core.Data.StaticData))
                 continue;
+            // Per-tick work buffers aren't state either: each tick overwrites them before use.
+            if (field.FieldType == typeof(SimScratch))
+                continue;
             if (IsStore(field.FieldType))
             {
                 object store = field.GetValue(state)!;

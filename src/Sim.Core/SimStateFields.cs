@@ -56,6 +56,9 @@ namespace Sim.Core
             visitor.Count("Corporations.Count", state.Corporations.Count);
             visitor.Count("Establishments.Count", state.Establishments.Count);
             visitor.Count("Establishments.LineRowCount", state.Establishments.LineRowCount);
+            visitor.Count("Establishments.StockRowCount", state.Establishments.StockRowCount);
+            visitor.Count("Markets.Count", state.Markets.Count);
+            visitor.Count("Markets.RegionalCount", state.Markets.RegionalCount);
             visitor.Tick(ref state.Tick);
             visitor.Random(state.Random);
 
@@ -66,6 +69,7 @@ namespace Sim.Core
             state.Slots.VisitArrays(ref visitor);
             state.Corporations.VisitArrays(ref visitor);
             state.Establishments.VisitArrays(ref visitor);
+            state.Markets.VisitArrays(ref visitor);
         }
     }
 }

@@ -53,8 +53,23 @@ namespace Sim.Core.Stores
         public readonly int[] Owner;
         /// <summary>Each owner's share of the establishment, summing to 1, laid out like <see cref="Owner"/>.</summary>
         public readonly Fixed[] OwnerShare;
+        /// <summary>Number of input stock rows: states × <see cref="StockSlotTable.TotalSlots"/>.</summary>
+        public readonly int StockRowCount;
+        /// <summary>
+        /// Output inventory per line row, in the line's output units (spec: Inventory, at most 30
+        /// days of output; the excess is written off). Only goods are stored; housing, networks
+        /// and services can't be. Written by <c>Systems.Production</c> (output) and
+        /// <c>Systems.Markets</c> (sales).
+        /// </summary>
+        public readonly Fixed[] OutputStock;
+        /// <summary>
+        /// Input inventory (spec: InputInventory): [state × <see cref="StockSlotTable.TotalSlots"/>
+        /// + the building's slot start + slot], in the slot good's units. Written by
+        /// <c>Systems.Markets</c> (purchases) and <c>Systems.Production</c> (use).
+        /// </summary>
+        public readonly Fixed[] InputStock;
 
-        public EstablishmentStore(int stateCount, int buildingCount, int lineCount)
+        public EstablishmentStore(int stateCount, int buildingCount, int lineCount, int stockSlotsPerState)
         {
             Count = stateCount * buildingCount;
             LineRowCount = stateCount * lineCount;
@@ -65,6 +80,9 @@ namespace Sim.Core.Stores
             Staff = new int[Count * DataCounts.Occupations];
             Owner = new int[Count * MaxOwners];
             OwnerShare = new Fixed[Count * MaxOwners];
+            StockRowCount = stateCount * stockSlotsPerState;
+            OutputStock = new Fixed[LineRowCount];
+            InputStock = new Fixed[StockRowCount];
         }
 
         /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>
@@ -77,6 +95,8 @@ namespace Sim.Core.Stores
             visitor.Array("Establishments.Staff", Staff);
             visitor.Array("Establishments.Owner", Owner);
             visitor.Array("Establishments.OwnerShare", OwnerShare);
+            visitor.Array("Establishments.OutputStock", OutputStock);
+            visitor.Array("Establishments.InputStock", InputStock);
         }
     }
 }

@@ -144,6 +144,22 @@ namespace Sim.Core
 
         public static Fixed Max(Fixed a, Fixed b) => a.Raw >= b.Raw ? a : b;
 
+        /// <summary>
+        /// a × b ÷ c with the product held in 128 bits, so it is truncated (toward zero) once
+        /// rather than twice. MulDiv(c, b, c) is exactly b. Markets use it to share out goods
+        /// without losing units to rounding. Throws on overflow or division by zero.
+        /// </summary>
+        public static Fixed MulDiv(Fixed a, Fixed b, Fixed c)
+        {
+            if (c.Raw == 0)
+                throw new DivideByZeroException();
+            bool negative = ((a.Raw < 0) != (b.Raw < 0)) != (c.Raw < 0);
+            UInt128Math.Multiply64x64(Magnitude(a.Raw), Magnitude(b.Raw), out ulong high, out ulong low);
+            ulong divisor = Magnitude(c.Raw);
+            ulong quotient = high == 0 ? low / divisor : UInt128Math.Divide128By64(high, low, divisor);
+            return new Fixed(ApplySign(quotient, negative));
+        }
+
         /// <summary><paramref name="value"/> limited to [<paramref name="min"/>, <paramref name="max"/>].</summary>
         public static Fixed Clamp(Fixed value, Fixed min, Fixed max) =>
             value.Raw < min.Raw ? min : value.Raw > max.Raw ? max : value;

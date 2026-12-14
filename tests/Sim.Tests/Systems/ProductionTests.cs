@@ -192,9 +192,12 @@ public class ProductionTests
     }
 
     [Fact]
-    public void Daily_PostsProfitToOwnersByShare()
+    public void Daily_PostsNonMarketProfitToOwnersByShare()
     {
+        // Goods are bought and sold in Markets.Daily; Production.Daily posts the rest: networks
+        // and services at reference price (SG-011) and wages. Only this establishment is active.
         var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        FillInputStock(world, e);
         int a = world.Establishments.Owner[e * EstablishmentStore.MaxOwners];
         int b = a + 1; // another corporation of the same nation
         world.Establishments.Owner[e * EstablishmentStore.MaxOwners + 1] = b;
@@ -202,34 +205,47 @@ public class ProductionTests
         world.Establishments.OwnerShare[e * EstablishmentStore.MaxOwners + 1] = F("0.25");
         Fixed cashA = world.Corporations.Cash[a], cashB = world.Corporations.Cash[b];
 
-        // Only this establishment produces in state 0; other states' establishments pay other corporations
-        // unless the same nation owns them, so compare against this establishment's own profit.
-        Fixed profit = Production.RunEstablishment(world, e, Production.Utilisation(world, e), Span<Fixed>.Empty)
-            - Production.DailyWages(world, e);
-        Fixed othersA = OtherProfit(world, a, e), othersB = OtherProfit(world, b, e);
+        var (_, flows) = Run(world, e);
+        Fixed profit = -Production.DailyWages(world, e);
+        for (int p = 0; p < Data.Products.Count; p++)
+            if (!StockSlotTable.IsStockable(Data.Products, p))
+                profit += flows[p] * Data.Products.ReferencePrice[p];
         Production.Daily(world);
 
-        Assert.Equal(cashA + profit * F("0.75") + othersA, world.Corporations.Cash[a]);
-        Assert.Equal(cashB + profit * F("0.25") + othersB, world.Corporations.Cash[b]);
+        AssertNear(cashA + profit * F("0.75"), world.Corporations.Cash[a], "owner A");
+        AssertNear(cashB + profit * F("0.25"), world.Corporations.Cash[b], "owner B");
     }
 
-    /// <summary>What corporation <paramref name="c"/> earns today from establishments other than <paramref name="skip"/>.</summary>
-    private static Fixed OtherProfit(SimState world, int c, int skip)
+    /// <summary>Gives the establishment far more input stock than it can use in a day.</summary>
+    private static void FillInputStock(SimState world, int e)
     {
-        Fixed total = Fixed.Zero;
-        for (int e = 0; e < world.Establishments.Count; e++)
-        {
-            if (e == skip) continue;
-            for (int k = 0; k < EstablishmentStore.MaxOwners; k++)
-                if (world.Establishments.Owner[e * EstablishmentStore.MaxOwners + k] == c)
-                {
-                    Fixed u = Production.Utilisation(world, e);
-                    if (u < Fixed.Zero) continue;
-                    total += (Production.RunEstablishment(world, e, u, Span<Fixed>.Empty) - Production.DailyWages(world, e))
-                        * world.Establishments.OwnerShare[e * EstablishmentStore.MaxOwners + k];
-                }
-        }
-        return total;
+        int b = e % Data.Buildings.Count, s = e / Data.Buildings.Count;
+        var slots = Data.StockSlots;
+        for (int k = 0; k < slots.BuildingCount[b]; k++)
+            world.Establishments.InputStock[s * slots.TotalSlots + slots.BuildingStart[b] + k] = Fixed.FromInt(1_000_000);
+    }
+
+    [Fact]
+    public void ShortInputs_LimitOutput_AndUpkeepDoesNot()
+    {
+        var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
+        FillInputStock(world, e);
+        int slotStart = Data.StockSlots.BuildingStart[e % Data.Buildings.Count];
+        int fertiliser = Array.IndexOf(Data.StockSlots.SlotProduct, Product("fertiliser"), slotStart); // absolute index; state 0
+        int machinery = Array.IndexOf(Data.StockSlots.SlotProduct, Product("machinery"), slotStart);
+        world.Establishments.InputStock[fertiliser] = F("365.5"); // half a day's 731 t
+        world.Establishments.InputStock[machinery] = Fixed.Zero;   // no upkeep: wear (M4), not output
+        int row = Line("farm/main"); // state 0's line row
+        Fixed before = world.Establishments.OutputStock[row];
+
+        Production.Daily(world);
+
+        AssertNear(F("4566"), world.Establishments.OutputStock[row] - before, "half of 9,132 t grain");
+        Assert.Equal(Fixed.Zero, world.Establishments.InputStock[fertiliser]);
+        // It orders back towards 10 days' stock: a day's use plus a tenth of the gap.
+        Fixed daily = F("731");
+        AssertNear(daily + (daily * Production.InputStockDays - F("365.5")) / Production.StockAdjustmentDays,
+            world.Scratch.Order[fertiliser], "fertiliser order");
     }
 
     [Fact]

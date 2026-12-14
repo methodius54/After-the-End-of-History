@@ -146,7 +146,8 @@ public class SaveTests
 
     public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot", "is human", "region kind", "identity", "education",
         "home nation", "owner", "owner shares", "automation", "capital slot", "negative capital",
-        "staff over target", "negative staff", "negative wage" };
+        "staff over target", "negative staff", "negative wage", "negative output stock", "negative input stock", "price too high",
+        "price too low", "negative stand-in", "fill ratio" };
 
     [Theory]
     [MemberData(nameof(PhaseOneLayoutBreaks))]
@@ -177,6 +178,12 @@ public class SaveTests
             case "staff over target": state.Establishments.Staff[0] = state.Establishments.StaffTarget[0] + 1; break;
             case "negative staff": state.Establishments.Staff[0] = -1; break;
             case "negative wage": state.States.Wage[2] = -Fixed.One; break;
+            case "negative output stock": state.Establishments.OutputStock[3] = -Fixed.One; break;
+            case "negative input stock": state.Establishments.InputStock[3] = -Fixed.One; break;
+            case "price too high": state.Markets.Price[0] *= 6; break;
+            case "price too low": state.Markets.Price[0] /= 6; break;
+            case "negative stand-in": state.Markets.StandInBase[0] = -Fixed.One; break;
+            case "fill ratio": state.Markets.FillRatio[0] = Fixed.FromInt(2); break;
         }
         Assert.NotNull(SimStateLayout.FindProblem(state));
     }

@@ -317,6 +317,64 @@ namespace Sim.Core
             // Start fully staffed where labour allows, as if every state's weekly job had run.
             for (int s = 0; s < state.States.Count; s++)
                 Systems.Staffing.WeeklyState(state, s);
+
+            InitialiseMarkets(state);
+        }
+
+        /// <summary>
+        /// Prices at reference, input stocks at their target, and the stand-in buyer
+        /// (STOPGAP(SG-012)) sized to take each market's starting surplus: a region's output
+        /// less what its establishments use, at reference price; all of a state's housing. So
+        /// markets start balanced wherever supply covers use, and prices hold until something
+        /// changes.
+        /// </summary>
+        private static void InitialiseMarkets(SimState state)
+        {
+            var data = state.Data;
+            var markets = state.Markets;
+            var slots = data.StockSlots;
+            int buildings = data.Buildings.Count;
+            int productCount = data.Products.Count;
+
+            for (int m = 0; m < markets.Count; m++)
+                markets.Price[m] = Systems.Markets.ReferenceBatchPrice(state, m);
+
+            var need = new Fixed[slots.MaxSlotsPerBuilding];
+            var upkeep = new Fixed[slots.MaxSlotsPerBuilding];
+            var capacity = new Fixed[slots.MaxLinesPerBuilding];
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                Fixed utilisation = Systems.Production.Utilisation(state, e);
+                if (utilisation < Fixed.Zero)
+                    continue;
+                System.Array.Clear(need, 0, need.Length);
+                System.Array.Clear(upkeep, 0, upkeep.Length);
+                Systems.Production.Needs(state, e, utilisation, need, upkeep, capacity);
+                int s = e / buildings, b = e % buildings;
+                for (int k = 0; k < slots.BuildingCount[b]; k++)
+                    state.Establishments.InputStock[s * slots.TotalSlots + slots.BuildingStart[b] + k] =
+                        (need[k] + upkeep[k]) * Systems.Production.InputStockDays;
+            }
+
+            var supply = new Fixed[state.Regions.Count * productCount];
+            var use = new Fixed[state.Regions.Count * productCount];
+            var flows = new Fixed[productCount];
+            RegionalFlows(state, supply, use, flows);
+            for (int cell = 0; cell < supply.Length; cell++)
+                if (StockSlotTable.IsStockable(data.Products, cell % productCount))
+                    markets.StandInBase[cell] = Fixed.Max(Fixed.Zero, supply[cell] - use[cell]);
+
+            int housing = Systems.Markets.HousingProduct(data.Products);
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                Fixed utilisation = Systems.Production.Utilisation(state, e);
+                if (utilisation < Fixed.Zero)
+                    continue;
+                System.Array.Clear(flows, 0, flows.Length);
+                Systems.Production.RunEstablishment(state, e, utilisation, flows);
+                if (flows[housing] > Fixed.Zero)
+                    markets.StandInBase[markets.RegionalCount + e / buildings] += flows[housing];
+            }
         }
 
         /// <summary>Supply a region aims for, as a multiple of its establishments' use: a little spare.</summary>

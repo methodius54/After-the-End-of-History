@@ -64,7 +64,7 @@ Console.WriteLine($"Allocated during ticks: {allocated} bytes");
 Console.WriteLine($"Final state hash: 0x{StateHash.Compute(state):X16}");
 PrintHashCost(state);
 PrintSaveCost(state);
-PrintProductionCost(state); // last: it changes corporations' cash
+PrintProductionCost(state); // last: it changes cash, stocks and prices
 Console.WriteLine();
 double secondsPerYear = totalSeconds / years;
 bool tickOk = maxAll < BudgetMs;
@@ -130,6 +130,20 @@ static void PrintProductionCost(SimState state)
     Array.Sort(ms);
     Console.WriteLine($"Production: median {ms[ms.Length / 2]:F2} ms, max {ms[^1]:F2} ms a day, " +
                       $"{active} active of {state.Establishments.Count} establishments");
+
+    int clearing = 0;
+    for (int m = 0; m < state.Markets.Count; m++)
+        if (Sim.Core.Systems.Markets.Clears(state, m))
+            clearing++;
+    for (int i = 0; i < ms.Length; i++)
+    {
+        Sim.Core.Systems.Production.Daily(state);
+        long t0 = Stopwatch.GetTimestamp();
+        Sim.Core.Systems.Markets.Daily(state);
+        ms[i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+    }
+    Array.Sort(ms);
+    Console.WriteLine($"Markets: median {ms[ms.Length / 2]:F2} ms, max {ms[^1]:F2} ms a day, {clearing} markets clearing");
 }
 
 // Full-state hash time (median of 21): the cost of a desync check.

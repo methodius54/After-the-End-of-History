@@ -158,6 +158,23 @@ namespace Sim.Core
                     if (capital != Fixed.Zero && g >= data.Lines.GenerationCount[line])
                         return $"line row {row} has capital in generation slot {g}, but line {data.Lines.Id[line]} has {data.Lines.GenerationCount[line]} generations.";
                 }
+                if (est.OutputStock[row] < Fixed.Zero)
+                    return $"line row {row} has negative output stock.";
+            }
+            for (int row = 0; row < est.StockRowCount; row++)
+                if (est.InputStock[row] < Fixed.Zero)
+                    return $"input stock row {row} is negative.";
+
+            var markets = state.Markets;
+            for (int m = 0; m < markets.Count; m++)
+            {
+                Fixed reference = Systems.Markets.ReferenceBatchPrice(state, m);
+                if (markets.Price[m] < reference / 5 || markets.Price[m] > reference * 5)
+                    return $"market {m}'s price {markets.Price[m]} is outside 0.2–5× its reference {reference}.";
+                if (markets.StandInBase[m] < Fixed.Zero || markets.Supply[m] < Fixed.Zero || markets.Demand[m] < Fixed.Zero)
+                    return $"market {m} has negative supply, demand or stand-in demand.";
+                if (markets.FillRatio[m] < Fixed.Zero || markets.FillRatio[m] > Fixed.One)
+                    return $"market {m}'s fill ratio {markets.FillRatio[m]} is outside 0 to 1.";
             }
             return null;
         }
