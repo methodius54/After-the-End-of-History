@@ -41,7 +41,7 @@ All resolved on 2026-12-13 in the design sessions. Where the two documents diffe
 
 ### Resolved 2026-12-14
 
-From the design session's response of 2026-12-14. It says the full rules are in a consolidated spec at `docs/specs/phase1-economy-spec.md` (sections 5.6, 5.10, 9.8, 11.1, 18), which wins over older files. **That file isn't in the repo yet**; until it is, the answers below are the record. Numbers marked *estimate* are first guesses kept in data, to tune in playtests.
+From the design session's response of 2026-12-14; these answers are the full record (the section numbers refer to the consolidated spec's numbering, but that text was not written out separately, so `docs/phase1-economy-spec.md` is unchanged). Numbers marked *estimate* are first guesses kept in data, to tune in playtests.
 
 | Entry | Answer |
 | --- | --- |
