@@ -75,12 +75,12 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** M3's labour matching replaces the hiring pass.
 - **How:** keep the target pass; replace the hiring pass with the M3 matcher.
 
-### SG-011: networks and services trade with nobody at reference prices
+### SG-011: services trade with nobody at reference prices
 
-- **Where:** `Production.Run` in `src/Sim.Core/Systems/Production.cs` (tagged).
-- **Why:** goods and housing go through markets since M2.1, but the networks (electricity, compute, telecoms) and service categories get their markets in M2.4. Until then a line making a network or service sells its output at reference price, and every line buys electricity, compute and service inputs at reference price, with no counterparty: supply is unlimited, prices never move, and that money isn't conserved. Wages leave the owners' cash but reach no pop until M3. D5's payout of 50% of profit to the nation's capitalist pops is deferred to M3 too, since pops have no deposits to receive it yet; corporations keep all profit meanwhile.
-- **Remove when:** M2.4 (network and service markets) and M3 (wages and the D5 payout paid to pops).
-- **How:** route network and service output and use through their markets, and pay wages into pops' deposits.
+- **Where:** `Production.Run` and `Markets.IsRegionalProduct` (tagged).
+- **Why:** goods and housing go through markets since M2.1, and the networks (electricity, compute, telecoms) since M2.4a. The service categories get their layer in M2.4b. Until then a line making a service sells its output at reference price, and every line buys service inputs at reference price, with no counterparty: supply is unlimited, prices never move, and that money isn't conserved. Wages leave the owners' cash but reach no pop until M3. D5's payout of 50% of profit to the nation's capitalist pops is deferred to M3 too, since pops have no deposits to receive it yet; corporations keep all profit meanwhile.
+- **Remove when:** M2.4b (services layer) and M3 (wages and the D5 payout paid to pops).
+- **How:** route service output and use through the services layer, and pay wages into pops' deposits.
 
 ### SG-012: the stand-in final buyer
 

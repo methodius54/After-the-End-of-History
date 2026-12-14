@@ -73,7 +73,7 @@ namespace Sim.Core.Systems
             var products = state.Data.Products;
             if (products.Pricing[product] == PricingRegime.Rent)
                 return state.Markets.RegionalCount + stateId;
-            return StockSlotTable.IsStockable(products, product) ? RegionalMarket(state, stateId, product) : -1;
+            return IsRegionalProduct(products, product) ? RegionalMarket(state, stateId, product) : -1;
         }
 
         /// <summary>The regional market for <paramref name="product"/> in the state's region.</summary>
@@ -89,7 +89,16 @@ namespace Sim.Core.Systems
         /// <summary>True for the markets that clear: goods markets per region, and housing per state.</summary>
         public static bool Clears(SimState state, int market) =>
             market >= state.Markets.RegionalCount
-            || StockSlotTable.IsStockable(state.Data.Products, market % state.Data.Products.Count);
+            || IsRegionalProduct(state.Data.Products, market % state.Data.Products.Count);
+
+        /// <summary>
+        /// Products traded in a regional market: goods other than housing (a rent market per
+        /// state), and the networks. Services are local to a state (spec 4.2) and stay at
+        /// reference price until the services layer (STOPGAP(SG-011), M2.4b).
+        /// </summary>
+        public static bool IsRegionalProduct(ProductTable products, int p) =>
+            products.Kind[p] == ProductKind.Network
+            || (products.Kind[p] == ProductKind.Good && products.Pricing[p] != PricingRegime.Rent);
 
         /// <summary>Reference price × batch: the market's starting price, in money units per batch.</summary>
         public static Fixed ReferenceBatchPrice(SimState state, int market)
@@ -211,6 +220,26 @@ namespace Sim.Core.Systems
                         else
                             scratch.OtherDemand[group] += spot;
                     }
+                }
+            }
+
+            // Network orders: firm spot, never contracted.
+            var networks = data.Networks;
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                for (int n = 0; n < networks.Count; n++)
+                {
+                    Fixed order = scratch.NetworkOrder[e * networks.Count + n];
+                    if (order == Fixed.Zero)
+                        continue;
+                    int s = e / buildings, product = networks.Product[n];
+                    int m = RegionalMarket(state, s, product);
+                    markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += order;
+                    int group = BuyerGroup(state, s, e - s * buildings, product, out bool priority);
+                    if (priority)
+                        scratch.PriorityDemand[group] += order;
+                    else
+                        scratch.OtherDemand[group] += order;
                 }
             }
 
@@ -341,7 +370,10 @@ namespace Sim.Core.Systems
                     sold = upTo - scratch.SoldSoFar[m];
                     scratch.SoldSoFar[m] = upTo;
                 }
-                est.OutputStock[row] = product == housing ? Fixed.Zero : est.OutputStock[row] - sold;
+                // Housing and networks can't be stored: what isn't sold today is lost.
+                est.OutputStock[row] = product == housing || data.Products.Kind[product] == ProductKind.Network
+                    ? Fixed.Zero
+                    : est.OutputStock[row] - sold;
                 scratch.Offer[row] = sold;
                 scratch.MarketSold[m] += sold;
                 scratch.SellerValue[m] += Fixed.MulDiv(sold, SellerPrice(state, row, product, m), data.Products.Batch[product]);
@@ -398,8 +430,31 @@ namespace Sim.Core.Systems
                         scratch.BuyerPaid[m] += payment;
                         paid += payment;
                     }
+                    // Networks: spot only, used as delivered (no stock).
+                    var networks = data.Networks;
+                    int e = s * buildings + b;
+                    for (int n = 0; n < networks.Count; n++)
+                    {
+                        Fixed order = scratch.NetworkOrder[e * networks.Count + n];
+                        if (order == Fixed.Zero)
+                            continue;
+                        int product = networks.Product[n];
+                        int m = RegionalMarket(state, s, product);
+                        Fixed bought = order;
+                        if (markets.Demand[m] > markets.Supply[m])
+                        {
+                            int g = BuyerGroup(state, s, b, product, out bool priority);
+                            bought = priority
+                                ? ShareOut(order, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
+                                : ShareOut(order, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
+                        }
+                        Fixed payment = Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
+                        scratch.MarketBought[m] += bought;
+                        scratch.BuyerPaid[m] += payment;
+                        paid += payment;
+                    }
                     if (paid != Fixed.Zero)
-                        Production.PayOwners(state, s * buildings + b, -paid);
+                        Production.PayOwners(state, e, -paid);
                 }
             }
         }
@@ -502,7 +557,7 @@ namespace Sim.Core.Systems
                 }
                 else if (products.Pricing[p] != PricingRegime.Markup)
                 {
-                    // Housing (rent). Markup goods' prices come from their sellers' asks.
+                    // Housing (rent) and the networks. Markup goods' prices come from their sellers' asks.
                     markets.Price[m] = GapRule(markets.Price[m], reference, products.DailyRate[p],
                         markets.Supply[m], markets.Demand[m]);
                 }

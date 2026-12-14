@@ -194,8 +194,8 @@ public class ProductionTests
     [Fact]
     public void Daily_PostsNonMarketProfitToOwnersByShare()
     {
-        // Goods are bought and sold in Markets.Daily; Production.Daily posts the rest: networks
-        // and services at reference price (SG-011) and wages. Only this establishment is active.
+        // Goods and networks are bought and sold in Markets.Daily; Production.Daily posts the
+        // rest: services at reference price (SG-011) and wages. Only this establishment is active.
         var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);
         FillInputStock(world, e);
         int a = world.Establishments.Owner[e * EstablishmentStore.MaxOwners];
@@ -208,7 +208,7 @@ public class ProductionTests
         var (_, flows) = Run(world, e);
         Fixed profit = -Production.DailyWages(world, e);
         for (int p = 0; p < Data.Products.Count; p++)
-            if (!StockSlotTable.IsStockable(Data.Products, p))
+            if (!StockSlotTable.IsStockable(Data.Products, p) && Data.Products.Kind[p] != ProductKind.Network)
                 profit += flows[p] * Data.Products.ReferencePrice[p];
         Production.Daily(world);
 

@@ -437,8 +437,10 @@ namespace Sim.Core
             var flows = new Fixed[productCount];
             RegionalFlows(state, supply, use, flows);
             for (int cell = 0; cell < supply.Length; cell++)
-                if (StockSlotTable.IsStockable(data.Products, cell % productCount))
+                if (Systems.Markets.IsRegionalProduct(data.Products, cell % productCount))
                     markets.StandInBase[cell] = Fixed.Max(Fixed.Zero, supply[cell] - use[cell]);
+            for (int m = 0; m < markets.Count; m++)
+                markets.FillRatio[m] = Fixed.One; // as if yesterday every market cleared
 
             int housing = Systems.Markets.HousingProduct(data.Products);
             for (int e = 0; e < state.Establishments.Count; e++)
@@ -474,9 +476,7 @@ namespace Sim.Core
         /// establishments: goods other than housing (a rent market per state), and the networks.
         /// Services are local to a state (spec 4.2).
         /// </summary>
-        public static bool IsRegionalProduct(ProductTable products, int p) =>
-            products.Kind[p] == ProductKind.Network
-            || (products.Kind[p] == ProductKind.Good && products.Pricing[p] != PricingRegime.Rent);
+        public static bool IsRegionalProduct(ProductTable products, int p) => Systems.Markets.IsRegionalProduct(products, p);
 
         /// <summary>
         /// Grows production so every region makes at least what its own establishments use of each
