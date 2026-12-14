@@ -42,9 +42,11 @@ namespace Sim.Core.Commands
             Value1 = value1;
         }
 
-        // STOPGAP(SG-006): factory for the debug command.
-        public static Command DebugSetPopWealth(int tick, byte playerSlot, int sequence, int pop, Fixed wealth) =>
-            new Command(tick, playerSlot, sequence, CommandType.DebugSetPopWealth, target0: pop, value0: wealth.Raw);
+        public static Command SetSubsidy(int tick, byte playerSlot, int sequence, int product, Stores.SubsidyKind kind, Fixed rate) =>
+            new Command(tick, playerSlot, sequence, CommandType.SetSubsidy, target0: product, target1: (int)kind, value0: rate.Raw);
+
+        public static Command SetServicePublicShare(int tick, byte playerSlot, int sequence, int stateId, int category, Fixed share) =>
+            new Command(tick, playerSlot, sequence, CommandType.SetServicePublicShare, target0: stateId, target1: category, value0: share.Raw);
 
         /// <summary>True if this command must come after <paramref name="other"/> in the log: (tick, slot, sequence) order.</summary>
         public bool ComesAfter(in Command other)

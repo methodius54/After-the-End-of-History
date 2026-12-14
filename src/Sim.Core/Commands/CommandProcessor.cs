@@ -1,4 +1,6 @@
 using System;
+using Sim.Core.Stores;
+using Sim.Core.Systems;
 
 namespace Sim.Core.Commands
 {
@@ -20,15 +22,33 @@ namespace Sim.Core.Commands
         {
             if (command.PlayerSlot >= state.Slots.Count)
                 return CommandResult.UnknownSlot;
+            if (command.Type != CommandType.SetSubsidy && command.Type != CommandType.SetServicePublicShare)
+                return CommandResult.UnknownType;
+            // Every command so far is a nation's lever, acting on that nation only (spec 18).
+            int nation = state.Slots.Nation[command.PlayerSlot];
+            if (nation < 0)
+                return CommandResult.SlotHasNoNation;
 
             switch (command.Type)
             {
-                case CommandType.DebugSetPopWealth: // STOPGAP(SG-006)
-                    if (!IsIndex(command.Target0, state.Pops.Count))
+                case CommandType.SetSubsidy:
+                {
+                    var products = state.Data.Products;
+                    if (!IsIndex(command.Target0, products.Count) || !IsIndex(command.Target1, NationStore.SubsidyKinds))
                         return CommandResult.TargetOutOfRange;
-                    if (command.Value0 < 0 || command.Value0 > 10 * Fixed.Scale)
-                        return CommandResult.ValueOutOfRange;
-                    return CommandResult.Ok;
+                    if (!Markets.IsRegionalProduct(products, command.Target0))
+                        return CommandResult.NotAllowed;
+                    return IsShare(command.Value0) ? CommandResult.Ok : CommandResult.ValueOutOfRange;
+                }
+
+                case CommandType.SetServicePublicShare:
+                    if (!IsIndex(command.Target0, state.States.Count) || !IsIndex(command.Target1, state.Data.ServiceCount))
+                        return CommandResult.TargetOutOfRange;
+                    if (state.States.Owner[command.Target0] != nation)
+                        return CommandResult.NotYourNation;
+                    if (command.Target1 == Services.AdministrationCategory(state.Data))
+                        return CommandResult.NotAllowed;
+                    return IsShare(command.Value0) ? CommandResult.Ok : CommandResult.ValueOutOfRange;
 
                 default:
                     return CommandResult.UnknownType;
@@ -63,13 +83,24 @@ namespace Sim.Core.Commands
             }
         }
 
-        /// <summary>Applies a command that has passed validation.</summary>
+        /// <summary>
+        /// Applies a command that has passed validation. STOPGAP(SG-022): a policy takes full
+        /// effect at once, with no admin coverage share or policy lag (spec 5.6, 5.10) until M6.
+        /// </summary>
         private static void Apply(SimState state, in Command command)
         {
             switch (command.Type)
             {
-                case CommandType.DebugSetPopWealth: // STOPGAP(SG-006)
-                    state.Pops.Wealth[command.Target0] = Fixed.FromRaw(command.Value0);
+                case CommandType.SetSubsidy:
+                {
+                    int nation = state.Slots.Nation[command.PlayerSlot];
+                    int i = NationStore.SubsidyIndex(nation, command.Target0, state.Data.Products.Count, (SubsidyKind)command.Target1);
+                    state.Nations.SubsidyRate[i] = Fixed.FromRaw(command.Value0);
+                    break;
+                }
+
+                case CommandType.SetServicePublicShare:
+                    state.Services.ProvisionPublicShare[command.Target0 * state.Data.ServiceCount + command.Target1] = Fixed.FromRaw(command.Value0);
                     break;
             }
         }
@@ -84,6 +115,9 @@ namespace Sim.Core.Commands
                     throw new ArgumentException($"Command {i} is out of (player slot, sequence) order.", nameof(commands));
             }
         }
+
+        /// <summary>A raw Fixed share: 0 to 1.</summary>
+        private static bool IsShare(long raw) => raw >= 0 && raw <= Fixed.Scale;
 
         /// <summary>0 &lt;= index &lt; count, in one comparison: a negative int cast to uint is huge.</summary>
         private static bool IsIndex(int index, int count) => (uint)index < (uint)count;

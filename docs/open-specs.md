@@ -16,9 +16,17 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved).
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-025.
 
-No Phase 1 entries are open: SPEC-019 to 024 were resolved in the second round of 2026-12-14 (see Resolved).
+#### SPEC-025: does a producer subsidy lower the asking price?
+
+- **Blocks:** nothing (raised 2026-12-14 while building 2.5a; the user approved 2.5a without settling it). Built as money only until answered: the subsidy is paid to sellers on top of their takings and `Pricing` is unchanged.
+- **Question:** spec 9.3 sets a markup good's asking price as P* = c (1 + μ) from unit cost. Does a producer subsidy at rate r of sale value enter it, for example P* = c (1 + μ) ÷ (1 + r) (the seller receives P (1 + r), so the same margin needs a lower price), or does the corporation keep its price and the subsidy only raises profit?
+- **An answer needs:** yes or no, and if yes the formula. Benchmark goods (gap rule) aren't affected either way until investment (M4) responds to profit.
+- **Known:**
+  - As built, a subsidy only moves money until investment (M4) reads profit: no price or quantity changes the day it starts, so a player sees its cost but no effect on the market until then.
+  - With pass-through, a subsidised markup good gets cheaper within months (prices move at most 2% a month), so buyers in the region, including foreign nations' buyers, gain at once. That's the real effect of production subsidies (and why trade partners complain about them).
+- **Starting point:** pass-through, P* = c (1 + μ) ÷ (1 + r): it shows the player a visible effect now, and it's what a markup-pricing firm does.
 
 ## Resolved
 

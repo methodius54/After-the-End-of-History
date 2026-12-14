@@ -40,13 +40,6 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** Phase 1 adds real daily, weekly and monthly systems.
 - **How:** delete the synthetic jobs and the `ProvinceScratch` field. Remove them from the state hash and the save, bumping the save version. Then re-run the budget benchmark, which will now measure real systems.
 
-### SG-006: debug command
-
-- **Where:** `CommandType.DebugSetPopWealth` in `src/Sim.Core/Commands/CommandType.cs`, its factory in `Command.cs`, its cases in `CommandProcessor.cs`, and `tests/Sim.Tests/CommandTests.cs`, which uses it to test the command path. All tagged.
-- **Why:** Phase 0 has no real player actions, but the command path (validation, ordering, apply, replay) needs a command to test with. It skips command authority (SPEC-010).
-- **Remove when:** the first real command lands (Phase 1). Possibly keep it later as a developer console command, if that becomes a feature.
-- **How:** rewrite `CommandTests` against the real command, then delete the enum value (leave its number unused, never reuse it), the factory and the processor cases.
-
 ### SG-007: `main` is protected by a working rule, not by GitHub
 
 - **Where:** the repo `methodius54/After-the-End-of-History` on GitHub. The rule is written under "How to work" in `CLAUDE.md`.
@@ -155,6 +148,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** each piece with its system (M3, M4, M5, M6, M8).
 - **How:** apply each outcome where its consumer lands; split mixed provision by pops' budgets; replace the index and terms; route digital trade through M8's telecom links.
 
+### SG-022: policies paid from nowhere, applied in full at once
+
+- **Where:** `Nations.PolicyCost` in `src/Sim.Core/Stores/NationStore.cs`, the subsidy payments in `Systems.Markets` (`BuyerPurchases`, `RecordPopsSubsidies`, `SellerPayments`) and the commands' apply in `src/Sim.Core/Commands/CommandProcessor.cs`. All tagged.
+- **Why:** the user decided (2026-12-14) that until state budgets (M6) subsidies and support buying are paid from nowhere, with each nation's daily cost per policy recorded so the spec's "every policy shows its budget cost" holds now. The spec also makes policies depend on administration and friction, which have no system yet: each subsidy programme is an admin burden (500 AP, spec 5.6), applies only at the nation's admin coverage share with the newest failing first, and takes 1 + 6F months to reach full effect (5.10). None of that applies yet: a command takes full effect the next day. The pops subsidy's cost is only recorded, because the stand-in buyer it acts through is paid from nowhere anyway (SG-012).
+- **Remove when:** M6 brings state budgets, admin capacity and friction.
+- **How:** charge `PolicyCost` to the nation's budget each day; add each programme to the admin burden; scale each subsidy by coverage (newest first) and ramp it in over the policy lag, holding the pending rate as state on the nation.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
@@ -172,9 +172,18 @@ These aren't stopgaps (nothing to remove), but they limit how far the current de
 - **Loads check structure, not value ranges.** `SimStateLayout` rejects saves whose ranges or references are inconsistent, but a save with an absurd value (say militancy at the maximum `Fixed`) loads and then throws inside a tick. Saves come from our own code or the host, so this is acceptable for now. Add per-field range checks when saves can come from untrusted sources.
 - **A compressed save takes about 50 ms.** That's half a tick's budget (raw: about 4 ms each way). Autosaves and hotjoin saves must run outside the tick, or on another thread working from a copy of the state.
 - **Only Production decides who is active.** Production's first pass lists the establishments that aren't idle (`SimScratch.Active`, added 2026-12-14 for speed), and network allocation, Markets' demand and buyer settlement, and Services' firm loops walk only that list. Today only Production writes orders, so idle establishments never have any. A later system that makes an idle establishment buy (say a construction or stockpiling order before staff arrive) must add it to the list, or its orders are silently skipped.
+- **The test world has 4 slots.** Slot id = nation id (SPEC-017), but the generator makes slots only for the 4 majors, so only they can issue commands; the other 46 nations have no slot until the AI phase gives every nation one.
 - **Stagger balances states, not pops.** Weekly and monthly buckets each hold a fixed share of states, but states have different pop counts, so some days do more work than others.
 
 ## Resolved
+
+### SG-006: debug command (resolved 2026-12-14)
+
+- **Where:** `CommandType.DebugSetPopWealth` in `src/Sim.Core/Commands/CommandType.cs`, its factory in `Command.cs`, its cases in `CommandProcessor.cs`, and `tests/Sim.Tests/CommandTests.cs`, which uses it to test the command path. All tagged.
+- **Why:** Phase 0 has no real player actions, but the command path (validation, ordering, apply, replay) needs a command to test with. It skips command authority (SPEC-010).
+- **Remove when:** the first real command lands (Phase 1). Possibly keep it later as a developer console command, if that becomes a feature.
+- **How:** rewrite `CommandTests` against the real command, then delete the enum value (leave its number unused, never reuse it), the factory and the processor cases.
+- **Replaced by:** the first real commands in step 2.5a, `SetSubsidy` and `SetServicePublicShare`, with command authority (the slot must control a nation, and every target must be that nation's). `CommandTests`, `DeterminismTests` and `SaveTests` use them; `CommandType` value 1 is left unused.
 
 ### SG-003: placeholder benchmark (resolved 2026-12-12)
 

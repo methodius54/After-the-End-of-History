@@ -291,8 +291,8 @@ public class SaveTests
     public void CommandLog_RejectsTruncatedAndOutOfOrderFiles()
     {
         var log = new CommandLog();
-        log.Add(Command.DebugSetPopWealth(5, 0, 0, 1, Fixed.One));
-        log.Add(Command.DebugSetPopWealth(9, 0, 0, 2, Fixed.One));
+        log.Add(Command.SetSubsidy(5, 0, 0, 1, Sim.Core.Stores.SubsidyKind.Producer, Fixed.One));
+        log.Add(Command.SetSubsidy(9, 0, 0, 2, Sim.Core.Stores.SubsidyKind.Producer, Fixed.One));
         var bytes = ToStream(s => CommandLogFile.Write(log, s)).ToArray();
 
         Assert.Throws<InvalidDataException>(() => CommandLogFile.Read(new MemoryStream(bytes.AsSpan(0, bytes.Length - 1).ToArray())));
@@ -310,8 +310,9 @@ public class SaveTests
         var log = new CommandLog();
         for (int tick = 0; tick < 730; tick += 5)
         {
-            log.Add(Command.DebugSetPopWealth(tick, 0, 0, pop: tick * 7, Fixed.FromRatio(tick % 10, 1)));
-            log.Add(Command.DebugSetPopWealth(tick, 1, 0, pop: -1, Fixed.One)); // rejected
+            int[] products = TestCommands.Subsidisable();
+            log.Add(Command.SetSubsidy(tick, 0, 0, products[tick / 5 % products.Length], (Sim.Core.Stores.SubsidyKind)(tick / 5 % 3), Fixed.FromRatio(tick % 10, 20)));
+            log.Add(Command.SetSubsidy(tick, 1, 0, -1, Sim.Core.Stores.SubsidyKind.Producer, Fixed.One)); // rejected
             log.Add(new Command(tick, 1, 1, (CommandType)500, 1, 2, 3, 4));      // rejected
         }
         return log;

@@ -64,6 +64,13 @@ namespace Sim.Core.Systems
         public static Fixed ReferenceBatchPrice(StaticData data, int category) =>
             data.Products.ReferencePrice[data.FirstService + category] * data.Products.Batch[data.FirstService + category];
 
+        /// <summary>The administration category, always fully public (spec 4.2), or -1 if the data has none.</summary>
+        public static int AdministrationCategory(StaticData data)
+        {
+            int p = Array.IndexOf(data.Products.Id, "administration");
+            return p < 0 ? -1 : p - data.FirstService;
+        }
+
         /// <summary>The stand-in buyer's demand today: base × reference ÷ price.</summary>
         public static Fixed StandInDemand(SimState state, int row)
         {
