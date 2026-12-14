@@ -154,8 +154,11 @@ namespace Sim.Core
             if (c.Raw == 0)
                 throw new DivideByZeroException();
             bool negative = ((a.Raw < 0) != (b.Raw < 0)) != (c.Raw < 0);
-            UInt128Math.Multiply64x64(Magnitude(a.Raw), Magnitude(b.Raw), out ulong high, out ulong low);
+            ulong x = Magnitude(a.Raw), y = Magnitude(b.Raw);
             ulong divisor = Magnitude(c.Raw);
+            if ((x | y) <= uint.MaxValue)
+                return new Fixed(ApplySign(x * y / divisor, negative)); // fast path: the product fits in 64 bits
+            UInt128Math.Multiply64x64(x, y, out ulong high, out ulong low);
             ulong quotient = high == 0 ? low / divisor : UInt128Math.Divide128By64(high, low, divisor);
             return new Fixed(ApplySign(quotient, negative));
         }

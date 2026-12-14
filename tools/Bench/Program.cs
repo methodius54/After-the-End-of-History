@@ -163,6 +163,47 @@ static void PrintProductionCost(SimState state)
     Console.WriteLine($"Network allocation (inside production): median {allocation[allocation.Length / 2]:F2} ms a day");
     Console.WriteLine($"Services: median {services[services.Length / 2]:F2} ms, max {services[^1]:F2} ms a day, {state.Services.Count} service rows");
     Console.WriteLine($"Production + markets + services: median {day[day.Length / 2]:F2} ms, max {day[^1]:F2} ms a day");
+    PrintMarketSteps(state);
+}
+
+// Markets.Daily step by step (median of 51 each), through the step list Daily itself runs.
+static void PrintMarketSteps(SimState state)
+{
+    string[] names = Sim.Core.Systems.Markets.DailyStepNames;
+    var steps = new double[names.Length][];
+    for (int k = 0; k < names.Length; k++)
+        steps[k] = new double[51];
+    for (int i = 0; i < 51; i++)
+    {
+        Sim.Core.Systems.Production.Daily(state);
+        for (int k = 0; k < names.Length; k++)
+        {
+            long t0 = Stopwatch.GetTimestamp();
+            Sim.Core.Systems.Markets.DailyStep(state, k);
+            steps[k][i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        }
+        Sim.Core.Systems.Services.Daily(state);
+    }
+    var parts = new string[names.Length];
+    for (int k = 0; k < names.Length; k++)
+    {
+        Array.Sort(steps[k]);
+        parts[k] = $"{names[k]} {steps[k][25]:F2}";
+    }
+    Console.WriteLine("Markets by step (median ms): " + string.Join(", ", parts));
+
+    int rows = state.Scratch.Order.Length, orders = 0, shortOrders = 0;
+    var slotsTable = state.Data.StockSlots;
+    for (int i = 0; i < rows; i++)
+    {
+        if (state.Scratch.Order[i] == Fixed.Zero) continue;
+        orders++;
+        int s = i / slotsTable.TotalSlots;
+        int m = Sim.Core.Systems.Markets.RegionalMarket(state, s, slotsTable.SlotProduct[i - s * slotsTable.TotalSlots]);
+        if (state.Markets.Demand[m] > state.Markets.Supply[m]) shortOrders++;
+    }
+    // Orders in short markets take the slower share-out path (SPEC-018 allocation).
+    Console.WriteLine($"Input orders: {orders} of {rows} stock rows, {shortOrders} in short markets");
 }
 
 // Full-state hash time (median of 21): the cost of a desync check.

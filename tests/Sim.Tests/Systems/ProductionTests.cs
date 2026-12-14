@@ -63,6 +63,26 @@ public class ProductionTests
     }
 
     [Fact]
+    public void Daily_ListsTheEstablishmentsThatArentIdle_InAscendingOrder()
+    {
+        // Markets and Services walk this list instead of every establishment.
+        var world = TestWorldGenerator.Generate(Data, 7, new TestWorldConfig { ProvinceCount = 200 });
+        Production.Daily(world);
+        int listed = 0;
+        for (int e = 0; e < world.Establishments.Count; e++)
+        {
+            Fixed utilisation = Production.Utilisation(world, e);
+            Assert.Equal(utilisation, world.Scratch.Utilisation[e]);
+            if (utilisation < Fixed.Zero)
+                continue;
+            Assert.Equal(e, world.Scratch.Active[listed]);
+            listed++;
+        }
+        Assert.Equal(listed, world.Scratch.ActiveCount);
+        Assert.True(listed > 0 && listed < world.Establishments.Count); // the test world has both
+    }
+
+    [Fact]
     public void OneUnautomatedFarmLevel_MatchesAppendixB()
     {
         var (world, e) = OneLine("farm/main", Fixed.One, Fixed.Zero, Fixed.Zero);

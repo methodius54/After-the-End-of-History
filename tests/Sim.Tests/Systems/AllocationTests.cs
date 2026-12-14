@@ -28,6 +28,7 @@ public class AllocationTests
         {
             Array.Clear(World.Scratch.Offer);
             Array.Clear(World.Scratch.Order);
+            TestScratch.MarkAllActive(World);
             Array.Clear(World.Markets.Supply);
             Array.Clear(World.Markets.Demand);
             Array.Clear(World.Markets.StandInBase);
