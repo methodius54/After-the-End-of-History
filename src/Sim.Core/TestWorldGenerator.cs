@@ -319,6 +319,7 @@ namespace Sim.Core
                 Systems.Staffing.WeeklyState(state, s);
 
             InitialiseMarkets(state);
+            InitialiseServices(state);
             StartAtMarkupEquilibrium(state);
             GenerateAllocationRegimes(state);
         }
@@ -455,6 +456,98 @@ namespace Sim.Core
             }
         }
 
+        /// <summary>
+        /// Public provision shares by major (spec 4.2's defaults, *guesses* from OECD and WHO
+        /// spending shares): healthcare and education, in <see cref="Major"/> order.
+        /// </summary>
+        private static readonly int[] MajorHealthcarePublicPercent = { 45, 80, 55, 65 };
+        private static readonly int[] MajorEducationPublicPercent = { 85, 90, 85, 85 };
+
+        /// <summary>
+        /// Services (spec 4.2): prices at reference; public shares by nation (the majors' from the
+        /// spec; the other nations take the majors' average, an *estimate* for the test world;
+        /// administration always public, other categories private until policy levers in M2.5);
+        /// and the stand-in buyer (SG-012) sized to take what firms leave of each state's capacity,
+        /// or for digital categories of each region's, shared among its states by capacity.
+        /// </summary>
+        private static void InitialiseServices(SimState state)
+        {
+            var data = state.Data;
+            var services = state.Services;
+            int categories = data.ServiceCount, first = data.FirstService;
+            int buildings = data.Buildings.Count;
+            int healthcare = System.Array.IndexOf(data.Products.Id, "healthcare") - first;
+            int education = System.Array.IndexOf(data.Products.Id, "education") - first;
+            int administration = System.Array.IndexOf(data.Products.Id, "administration") - first;
+            int averageHealthcare = 0, averageEducation = 0;
+            for (int m = 0; m < DataCounts.Majors; m++)
+            {
+                averageHealthcare += MajorHealthcarePublicPercent[m];
+                averageEducation += MajorEducationPublicPercent[m];
+            }
+
+            for (int r = 0; r < services.Count; r++)
+            {
+                int s = r / categories, c = r % categories;
+                services.Price[r] = Systems.Services.ReferenceBatchPrice(data, c);
+                services.Quality[r] = Fixed.One;
+                int nation = state.States.Owner[s];
+                Fixed share = Fixed.Zero;
+                if (c == administration)
+                    share = Fixed.One;
+                else if (c == healthcare)
+                    share = nation < DataCounts.Majors ? Fixed.FromRatio(MajorHealthcarePublicPercent[nation], 100) : Fixed.FromRatio(averageHealthcare, 100 * DataCounts.Majors);
+                else if (c == education)
+                    share = nation < DataCounts.Majors ? Fixed.FromRatio(MajorEducationPublicPercent[nation], 100) : Fixed.FromRatio(averageEducation, 100 * DataCounts.Majors);
+                services.ProvisionPublicShare[r] = share;
+            }
+
+            // What each state makes and its firms use of each category.
+            var made = new Fixed[services.Count];
+            var used = new Fixed[services.Count];
+            var flows = new Fixed[data.Products.Count];
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                Fixed utilisation = Systems.Production.Utilisation(state, e);
+                if (utilisation < Fixed.Zero)
+                    continue;
+                System.Array.Clear(flows, 0, flows.Length);
+                Systems.Production.RunEstablishment(state, e, utilisation, flows);
+                int rowStart = e / buildings * categories;
+                for (int c = 0; c < categories; c++)
+                {
+                    if (flows[first + c] > Fixed.Zero)
+                        made[rowStart + c] += flows[first + c];
+                    else
+                        used[rowStart + c] -= flows[first + c];
+                }
+            }
+
+            // Stand-in: each pool's surplus, shared among its rows by what they make.
+            int pools = (state.States.Count + state.Regions.Count) * categories;
+            var poolMade = new Fixed[pools];
+            var poolUsed = new Fixed[pools];
+            for (int r = 0; r < services.Count; r++)
+            {
+                int pool = Systems.Services.Pool(state, r);
+                poolMade[pool] += made[r];
+                poolUsed[pool] += used[r];
+            }
+            var madeSoFar = new Fixed[pools];
+            var givenSoFar = new Fixed[pools];
+            for (int r = 0; r < services.Count; r++)
+            {
+                int pool = Systems.Services.Pool(state, r);
+                Fixed surplus = poolMade[pool] - poolUsed[pool];
+                if (surplus <= Fixed.Zero || made[r] == Fixed.Zero)
+                    continue;
+                madeSoFar[pool] += made[r];
+                Fixed upTo = Fixed.MulDiv(madeSoFar[pool], surplus, poolMade[pool]);
+                services.StandInBase[r] = upTo - givenSoFar[pool];
+                givenSoFar[pool] = upTo;
+            }
+        }
+
         /// <summary>Supply a region aims for, as a multiple of its establishments' use: a little spare.</summary>
         private static readonly Fixed SupplyHeadroom = Fixed.FromRatio(105, 100);
         /// <summary>
@@ -473,10 +566,12 @@ namespace Sim.Core
 
         /// <summary>
         /// True for the products traded in a region-wide market whose sellers and buyers are
-        /// establishments: goods other than housing (a rent market per state), and the networks.
-        /// Services are local to a state (spec 4.2).
+        /// establishments: goods other than housing (a rent market per state), and the networks;
+        /// for sizing, also the digital service categories, which clear region-wide (spec 4.2).
+        /// The other services are local to a state.
         /// </summary>
-        public static bool IsRegionalProduct(ProductTable products, int p) => Systems.Markets.IsRegionalProduct(products, p);
+        public static bool IsRegionalProduct(ProductTable products, int p) =>
+            Systems.Markets.IsRegionalProduct(products, p) || products.IsDigital[p];
 
         /// <summary>
         /// Grows production so every region makes at least what its own establishments use of each

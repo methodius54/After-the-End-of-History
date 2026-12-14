@@ -22,7 +22,7 @@ namespace Sim.Core.Data
             h = Array(h, p.Kind); h = Array(h, p.Tier); h = Array(h, p.Pricing);
             h = Array(h, p.ReferencePrice); h = Array(h, p.Batch); h = Array(h, p.DailyRate);
             h = Array(h, p.IsStrategic); h = Array(h, p.IsMadeToOrder); h = Array(h, p.LeadTimeMonths);
-            h = Array(h, p.Markup);
+            h = Array(h, p.Markup); h = Array(h, p.IsDigital);
 
             var b = data.Buildings;
             h = Strings(h, b.Id); h = Strings(h, b.Name); h = Strings(h, b.Category);

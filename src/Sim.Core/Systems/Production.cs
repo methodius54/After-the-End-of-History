@@ -41,8 +41,12 @@ namespace Sim.Core.Systems
     /// fill of each network it draws (today's is known only after the markets clear).
     /// </para>
     /// <para>
-    /// STOPGAP(SG-011): services are still sold and bought at reference price, from and to
-    /// nobody, until M2.4b. Wages leave the owners' cash but don't reach pops until M3.
+    /// <b>Services</b> can't be stored either: service output is the state's capacity, and service
+    /// inputs are orders, both settled by <see cref="Services"/>. A service shortfall doesn't
+    /// stop production (spec 4.2 models it through prices, waiting and outcomes).
+    /// </para>
+    /// <para>
+    /// STOPGAP(SG-011): wages leave the owners' cash but don't reach pops until M3.
     /// </para>
     /// <para>No allocation. Idle establishments (no staff target) are skipped.</para>
     /// </remarks>
@@ -61,6 +65,8 @@ namespace Sim.Core.Systems
         public const int InputStockDays = 10;
         /// <summary>Output stock is capped at this many days of capacity; the excess is written off (spec 9.4).</summary>
         public const int OutputStockDays = 30;
+        /// <summary>Most compute support adds to a service establishment's capacity (spec 4.2, a guess): 10%.</summary>
+        public static readonly Fixed ComputeSupport = Fixed.FromRatio(1, 10);
         /// <summary>
         /// Stock gaps close over this many days: buyers order a tenth of their shortfall below
         /// target a day, and sellers offer a tenth of carried stock a day. Without it a 30-day
@@ -83,6 +89,9 @@ namespace Sim.Core.Systems
 
             System.Array.Clear(markets.Supply, 0, markets.Supply.Length);
             System.Array.Clear(markets.Demand, 0, markets.Demand.Length);
+            System.Array.Clear(scratch.ServiceOrder, 0, scratch.ServiceOrder.Length);
+            System.Array.Clear(scratch.ServiceOutput, 0, scratch.ServiceOutput.Length);
+            System.Array.Clear(scratch.ServiceAutomation, 0, scratch.ServiceAutomation.Length);
 
             // Per-establishment work space, allocated on the stack once for the whole job.
             Span<Fixed> carried = stackalloc Fixed[slots.MaxLinesPerBuilding];
@@ -395,8 +404,8 @@ namespace Sim.Core.Systems
         /// One line of an establishment for a day at <paramref name="utilisation"/>, with no
         /// input shortage: returns what its inputs, electricity, compute, upkeep and robots cost
         /// at today's prices (goods at the blend of the establishment's contract price and the
-        /// regional market price, networks at the regional market price, services at reference,
-        /// STOPGAP(SG-011)), and gives its output quantity and that output's value
+        /// regional market price, networks at the regional market price, services at the state's
+        /// service price), and gives its output quantity and that output's value
         /// at reference price. Wages and the cost of capital are left to the caller. Changes
         /// nothing. The same recipe arithmetic as <see cref="RunEstablishment"/>, which a test
         /// checks at reference prices.
@@ -434,8 +443,9 @@ namespace Sim.Core.Systems
 
                 Fixed outQty = scale * recipes.OutputQty[g];
                 Fixed outValue = outQty * prices[output];
-                outputQty += outQty;
-                outputValueAtReference += outValue;
+                Fixed delivered = data.Products.Kind[output] == ProductKind.Service ? outQty + outQty * ComputeSupport * a : outQty;
+                outputQty += delivered;
+                outputValueAtReference += delivered == outQty ? outValue : delivered * prices[output];
 
                 int inEnd = recipes.InputStart[g] + recipes.InputCount[g];
                 for (int i = recipes.InputStart[g]; i < inEnd; i++)
@@ -458,13 +468,15 @@ namespace Sim.Core.Systems
         /// <summary>
         /// What <paramref name="qty"/> of a product costs the establishment today: goods at its
         /// blend of contract and market price (<see cref="Contracts.BlendedPrice"/>), networks at the
-        /// regional market price, services at reference (STOPGAP(SG-011), until M2.4b).
+        /// regional market price, services at the state's service price.
         /// </summary>
         private static Fixed TodaysValue(SimState state, int stateId, int building, int product, Fixed qty)
         {
             var products = state.Data.Products;
             if (products.Kind[product] == ProductKind.Network)
                 return Fixed.MulDiv(qty, state.Markets.Price[Markets.RegionalMarket(state, stateId, product)], products.Batch[product]);
+            if (products.Kind[product] == ProductKind.Service)
+                return Fixed.MulDiv(qty, state.Services.Price[stateId * state.Data.ServiceCount + product - state.Data.FirstService], products.Batch[product]);
             if (!StockSlotTable.IsStockable(products, product))
                 return qty * products.ReferencePrice[product];
             var slots = state.Data.StockSlots;
@@ -492,9 +504,9 @@ namespace Sim.Core.Systems
         /// With <paramref name="viaMarkets"/>, goods, housing and network output goes into output
         /// stock and stockable inputs, upkeep and robots are left out of the value (bought in
         /// markets and drawn from stock by the caller) and so are network draws (bought in their
-        /// markets, ordered from <see cref="Needs"/>); services are still valued at
-        /// reference price (STOPGAP(SG-011), until M2.4b). Without it, nothing changes and
-        /// everything is valued at reference price.
+        /// markets, ordered from <see cref="Needs"/>); service output and inputs are recorded
+        /// for <see cref="Services"/> to settle. Without it, nothing changes and everything is
+        /// valued at reference price.
         /// </summary>
         private static Fixed Run(SimState state, int e, Fixed utilisation, Fixed inputShare, Span<Fixed> flows, bool viaMarkets)
         {
@@ -523,6 +535,7 @@ namespace Sim.Core.Systems
                 int row = stateId * lines.Count + line;
                 int output = lines.Output[line];
                 bool outputToStock = viaMarkets && Markets.OutputMarket(state, stateId, output) >= 0;
+                bool service = products.Kind[output] == ProductKind.Service;
                 Fixed kappa = data.CapitalClasses.Kappa[lines.CapitalClass[line]];
                 Fixed computeShare = lines.Path[line] == AutomationPath.Cognitive ? CognitiveComputeShare : PhysicalComputeShare;
                 for (int slot = 0; slot < lines.GenerationCount[line]; slot++)
@@ -540,7 +553,20 @@ namespace Sim.Core.Systems
                     // Output. Compute is priced on output value at reference either way.
                     Fixed outQty = scale * recipes.OutputQty[g];
                     Fixed outValue = outQty * prices[output];
-                    if (outputToStock)
+                    if (service)
+                    {
+                        // Services: compute support raises capacity by up to 10% (spec 4.2), in
+                        // proportion to compute bought ÷ compute at full automation, which is a.
+                        outQty += outQty * ComputeSupport * a;
+                        if (viaMarkets)
+                        {
+                            state.Scratch.ServiceOutput[row] += outQty;
+                            state.Scratch.ServiceAutomation[row] += outQty * a;
+                        }
+                        else
+                            value += outQty * prices[output];
+                    }
+                    else if (outputToStock)
                         est.OutputStock[row] += outQty;
                     else
                         value += outValue;
@@ -552,8 +578,10 @@ namespace Sim.Core.Systems
                     {
                         int product = recipes.InputProduct[i];
                         Fixed qty = scale * recipes.InputQty[i];
-                        if (!viaMarkets || (!StockSlotTable.IsStockable(products, product) && networks.IndexOf[product] < 0))
+                        if (!viaMarkets)
                             value -= qty * prices[product];
+                        else if (products.Kind[product] == ProductKind.Service)
+                            state.Scratch.ServiceOrder[e * data.ServiceCount + product - data.FirstService] += qty;
                         if (record) flows[product] -= qty;
                     }
 

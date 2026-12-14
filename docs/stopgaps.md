@@ -75,12 +75,12 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** M3's labour matching replaces the hiring pass.
 - **How:** keep the target pass; replace the hiring pass with the M3 matcher.
 
-### SG-011: services trade with nobody at reference prices
+### SG-011: wages reach no pop
 
-- **Where:** `Production.Run` and `Markets.IsRegionalProduct` (tagged).
-- **Why:** goods and housing go through markets since M2.1, and the networks (electricity, compute, telecoms) since M2.4a. The service categories get their layer in M2.4b. Until then a line making a service sells its output at reference price, and every line buys service inputs at reference price, with no counterparty: supply is unlimited, prices never move, and that money isn't conserved. Wages leave the owners' cash but reach no pop until M3. D5's payout of 50% of profit to the nation's capitalist pops is deferred to M3 too, since pops have no deposits to receive it yet; corporations keep all profit meanwhile.
-- **Remove when:** M2.4b (services layer) and M3 (wages and the D5 payout paid to pops).
-- **How:** route service output and use through the services layer, and pay wages into pops' deposits.
+- **Where:** `Production` in `src/Sim.Core/Systems/Production.cs` (tagged).
+- **Why:** goods and housing go through markets since M2.1, networks since M2.4a and services since M2.4b, so every product now has a counterparty. Wages still leave the owners' cash but reach no pop until M3. D5's payout of 50% of profit to the nation's capitalist pops is deferred to M3 too, since pops have no deposits to receive it yet; corporations keep all profit meanwhile.
+- **Remove when:** M3 (wages and the D5 payout paid to pops).
+- **How:** pay wages into pops' deposits.
 
 ### SG-012: the stand-in final buyer
 
@@ -143,11 +143,24 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** M4 (corporations decide).
 - **How:** a contract share per corporation and input, set with its inventory policy.
 
+### SG-021: services layer pieces waiting for later systems
+
+- **Where:** `Systems.Services` in `src/Sim.Core/Systems/Services.cs` (tagged).
+- **Why:** spec 4.2's layer leans on systems that don't exist yet:
+  - **Outcomes** (death rate and sick share, education mobility, productivity and WACC from software, finance and business services, retail's share of goods reaching buyers, life satisfaction, build speed, admin capacity) are not applied: their consumers come in M3 (pops), M4 (corporations, investment) and M6 (administration). Quality and the served share are computed and stored for them.
+  - **Mixed provision** serves everyone the same share when short; the spec serves those who can afford it privately, which needs pops' budgets (M3).
+  - **Staff education index** in quality is 1 (the 2037 OECD average) until staffing tracks education (M3). The staff-per-user term is capacity ÷ demand (capped at 1.5), standing in for staff per user against a reference the spec doesn't define.
+  - **Digital trade** (business, finance, software) clears as one pool per region, free; the spec's 3% cost per lot, telecom capacity and digital trade policy, and trade between regions, wait for M8.
+  - **Finance demand** from loans and fund assets (spec 10.5) and the state's demand (public provision, administration, construction) wait for M5 and M6; the stand-in buyer stands in for pops and the state (SG-012), and the public part is paid from nowhere.
+- **Remove when:** each piece with its system (M3, M4, M5, M6, M8).
+- **How:** apply each outcome where its consumer lands; split mixed provision by pops' budgets; replace the index and terms; route digital trade through M8's telecom links.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
 
 - **Fixed corporation count.** Corporations are allocated once (one domestic sector corporation per building type per nation, D5). Named corporations (M4) and new ones founded in play need either spare rows or a layout decision. Establishments don't have this limit: every state has a row for every building type, idle until it has capital.
+- **Service shortfalls don't stop production.** Firms buy service inputs (business services in recipes) and pay for what they're served; a shortfall acts through price, waiting and (once applied) outcomes, as spec 4.2 models it, not as a missing recipe input. If outcomes prove too weak a brake, firms' output could be limited too.
 - **Network producers run on their own supply.** Power plants, data centres and telecom operators are never held back by a network shortage (Production's first pass runs them before networks are shared out, so supply is known). If a network can't cover even its producers' own draws, they buy only their grant and run in full anyway. Real grids do serve station load first, but a data centre in a blackout would need its own power; revisit if network producers start drawing large shares of each other's output.
 - **One contract price per input stock row.** Like asking prices, the spec's per-corporation `ContractPrice` is held per establishment and input (`Establishments.ContractPrice`); jointly owned establishments (M4) need a rule for whose contract applies.
 - **One asking price per line row.** The spec's `Corporation.PriceByGoodRegion` is held per line row (`Establishments.Price`), because each establishment has one owner until M4. Establishments with up to 4 owners (M4) need a decision: whose price a jointly owned row sells at. `Pricing` also finds a domestic sector corporation's establishments from its id (nation × building type), which named corporations won't follow.

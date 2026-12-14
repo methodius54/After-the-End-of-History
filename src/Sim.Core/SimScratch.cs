@@ -40,6 +40,18 @@ namespace Sim.Core
         public readonly Fixed[] ProducerDemand, StandInGrant;
         /// <summary>Per network market: what buyers and the stand-in actually took today. Written and read by Markets.</summary>
         public readonly Fixed[] NetworkTaken;
+        /// <summary>
+        /// Services: lots each establishment wants of each category today, [establishment ×
+        /// category count + category]; and per line row, lots delivered and lots × automation
+        /// (for quality). Written by Production, read by Services.
+        /// </summary>
+        public readonly Fixed[] ServiceOrder, ServiceOutput, ServiceAutomation;
+        /// <summary>
+        /// Per service pool (a state's category, or for digital categories a region's:
+        /// <c>Services.Pool</c>): capacity, demand, money paid, automation-weighted capacity, and
+        /// the running totals of the sellers' share-out. Written and read by Services.
+        /// </summary>
+        public readonly Fixed[] PoolCapacity, PoolDemand, PoolPaid, PoolAutomation, PoolOutputSoFar, PoolPaidSoFar;
         /// <summary>Per market: offers and orders seen so far in the share-out, and what they got.</summary>
         public readonly Fixed[] OfferedSoFar, SoldSoFar, OrderedSoFar, BoughtSoFar;
         /// <summary>
@@ -82,6 +94,17 @@ namespace Sim.Core
             ProducerDemand = new Fixed[markets.Count];
             StandInGrant = new Fixed[markets.Count];
             NetworkTaken = new Fixed[markets.Count];
+            int categories = state.Data.ServiceCount;
+            ServiceOrder = new Fixed[establishments.Count * categories];
+            ServiceOutput = new Fixed[establishments.LineRowCount];
+            ServiceAutomation = new Fixed[establishments.LineRowCount];
+            int pools = (state.States.Count + state.Regions.Count) * categories;
+            PoolCapacity = new Fixed[pools];
+            PoolDemand = new Fixed[pools];
+            PoolPaid = new Fixed[pools];
+            PoolAutomation = new Fixed[pools];
+            PoolOutputSoFar = new Fixed[pools];
+            PoolPaidSoFar = new Fixed[pools];
             OfferedSoFar = new Fixed[markets.Count];
             SoldSoFar = new Fixed[markets.Count];
             OrderedSoFar = new Fixed[markets.Count];

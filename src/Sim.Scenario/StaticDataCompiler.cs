@@ -68,6 +68,9 @@ namespace Sim.Scenario
                 table.Markup[i] = row.Fixed("markup");
                 if (table.Markup[i] < Sim.Core.Fixed.Zero || (table.Pricing[i] != PricingRegime.Markup && table.Markup[i] != Sim.Core.Fixed.Zero))
                     throw row.Error("markup must be 0 or more, and only markup-priced goods have one");
+                table.IsDigital[i] = row.YesNo("digital");
+                if (table.IsDigital[i] && table.Kind[i] != ProductKind.Service)
+                    throw row.Error("only service categories can be digital");
             }
             return table;
         }
