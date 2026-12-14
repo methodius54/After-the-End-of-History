@@ -312,9 +312,205 @@ namespace Sim.Core
                 }
             }
 
+            BalanceRegionalSupply(state);
+
             // Start fully staffed where labour allows, as if every state's weekly job had run.
             for (int s = 0; s < state.States.Count; s++)
                 Systems.Staffing.WeeklyState(state, s);
+        }
+
+        /// <summary>Supply a region aims for, as a multiple of its establishments' use: a little spare.</summary>
+        private static readonly Fixed SupplyHeadroom = Fixed.FromRatio(105, 100);
+        /// <summary>A region × product counts as short below this share of its establishments' use.</summary>
+        private static readonly Fixed ShortThreshold = Fixed.FromRatio(99, 100);
+        private const int MaxBalancePasses = 20;
+        /// <summary>Most a producer's capital grows in one pass, so labour competition can show up before it overshoots.</summary>
+        private static readonly Fixed MaxGrowthPerPass = Fixed.FromInt(3);
+        /// <summary>Producers staffed at least this well are grown; the rest lack workers.</summary>
+        private static readonly Fixed HealthyUtilisation = Fixed.FromRatio(95, 100);
+
+        /// <summary>
+        /// True for the products traded in a region-wide market whose sellers and buyers are
+        /// establishments: goods other than housing (a rent market per state), and the networks.
+        /// Services are local to a state (spec 4.2).
+        /// </summary>
+        public static bool IsRegionalProduct(ProductTable products, int p) =>
+            products.Kind[p] == ProductKind.Network
+            || (products.Kind[p] == ProductKind.Good && products.Pricing[p] != PricingRegime.Rent);
+
+        /// <summary>
+        /// Grows production so every region makes at least what its own establishments use of each
+        /// regional product (<see cref="IsRegionalProduct"/>), plus <see cref="SupplyHeadroom"/>.
+        /// Placement is random and sized by population, not by demand, and there is no trade
+        /// between regions until M8, so without this a region could lack a producer of an input
+        /// its industries need, or make far too little of it (industrial machinery, used as
+        /// upkeep everywhere, came out 6.5× short). Growing one industry raises demand for its own
+        /// inputs, so this repeats until nothing is short, measured at the utilisation staffing
+        /// actually reaches. A region with no producer at all gets one in its most populous
+        /// state, on the product's first line. Best effort: where labour runs out (small test
+        /// worlds), a region stays short, and it stops after a fixed number of passes. Draws no
+        /// randomness.
+        /// </summary>
+        private static void BalanceRegionalSupply(SimState state)
+        {
+            var data = state.Data;
+            var products = data.Products;
+            var est = state.Establishments;
+            int regions = state.Regions.Count;
+            int productCount = products.Count;
+            int buildings = data.Buildings.Count;
+            int lines = data.Lines.Count;
+
+            var supply = new Fixed[regions * productCount];
+            var healthy = new Fixed[regions * productCount];
+            var use = new Fixed[regions * productCount];
+            var flows = new Fixed[productCount];
+            var previous = new Fixed[regions * productCount];
+            var noGain = new int[regions * productCount];
+            var largestState = LargestStatePerRegion(state);
+
+            for (int pass = 0; pass < MaxBalancePasses; pass++)
+            {
+                for (int s = 0; s < state.States.Count; s++)
+                    Systems.Staffing.WeeklyState(state, s);
+                RegionalFlows(state, supply, use, flows, healthy);
+
+                bool changed = false;
+                for (int r = 0; r < regions; r++)
+                {
+                    for (int p = 0; p < productCount; p++)
+                    {
+                        int cell = r * productCount + p;
+                        if (!IsRegionalProduct(products, p) || use[cell] == Fixed.Zero || supply[cell] >= use[cell] * ShortThreshold)
+                            continue;
+                        // A cell whose supply hasn't risen for 3 passes in a row can't hire, so
+                        // leave it short. One bad pass isn't enough: other industries growing in
+                        // the same states compete for the same workers.
+                        if (pass > 0)
+                            noGain[cell] = supply[cell] > previous[cell] ? 0 : noGain[cell] + 1;
+                        if (noGain[cell] >= 3)
+                            continue;
+                        Fixed wanted = use[cell] * SupplyHeadroom;
+                        if (supply[cell] == Fixed.Zero)
+                        {
+                            changed = true;
+                            AddProducer(state, largestState[r], p, wanted);
+                            continue;
+                        }
+                        // Grow only producers that are nearly fully staffed: capital added where
+                        // the state has no workers left would never run.
+                        if (healthy[cell] == Fixed.Zero)
+                            continue;
+                        changed = true;
+                        Fixed factor = Fixed.Min(MaxGrowthPerPass, (healthy[cell] + wanted - supply[cell]) / healthy[cell]);
+                        for (int s = 0; s < state.States.Count; s++)
+                        {
+                            if (state.States.Region[s] != r)
+                                continue;
+                            for (int l = 0; l < lines; l++)
+                            {
+                                int building = data.Lines.Building[l];
+                                if (data.Lines.Output[l] != p || Systems.Production.Utilisation(state, s * buildings + building) < HealthyUtilisation)
+                                    continue;
+                                for (int slot = 0; slot < DataCounts.GenerationsPerLine; slot++)
+                                {
+                                    int k = (s * lines + l) * DataCounts.GenerationsPerLine + slot;
+                                    Fixed added = est.Capital[k] * factor - est.Capital[k];
+                                    est.Capital[k] += added;
+                                    int corporation = state.States.Owner[s] * buildings + building;
+                                    state.Corporations.Cash[corporation] += added * Fixed.FromRatio(2, 100);
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!changed)
+                    return;
+                System.Array.Copy(supply, previous, supply.Length);
+            }
+        }
+
+        /// <summary>
+        /// Each region's daily production (<paramref name="supply"/>) and establishments' use
+        /// (<paramref name="use"/>) of every product, region × product, at today's utilisation
+        /// and reference prices. <paramref name="flows"/> is scratch, one entry per product.
+        /// </summary>
+        public static void RegionalFlows(SimState state, Fixed[] supply, Fixed[] use, Fixed[] flows) =>
+            RegionalFlows(state, supply, use, flows, null);
+
+        /// <summary>As above; <paramref name="healthy"/>, if given, gets the supply from establishments staffed to at least <see cref="HealthyUtilisation"/>.</summary>
+        private static void RegionalFlows(SimState state, Fixed[] supply, Fixed[] use, Fixed[] flows, Fixed[]? healthy)
+        {
+            int productCount = state.Data.Products.Count;
+            int buildings = state.Data.Buildings.Count;
+            System.Array.Clear(supply, 0, supply.Length);
+            System.Array.Clear(use, 0, use.Length);
+            if (healthy != null)
+                System.Array.Clear(healthy, 0, healthy.Length);
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                Fixed utilisation = Systems.Production.Utilisation(state, e);
+                if (utilisation < Fixed.Zero)
+                    continue;
+                System.Array.Clear(flows, 0, flows.Length);
+                Systems.Production.RunEstablishment(state, e, utilisation, flows);
+                int r = state.States.Region[e / buildings];
+                for (int p = 0; p < productCount; p++)
+                {
+                    if (flows[p] > Fixed.Zero)
+                    {
+                        supply[r * productCount + p] += flows[p];
+                        if (healthy != null && utilisation >= HealthyUtilisation)
+                            healthy[r * productCount + p] += flows[p];
+                    }
+                    else
+                        use[r * productCount + p] -= flows[p];
+                }
+            }
+        }
+
+        /// <summary>
+        /// Gives <paramref name="stateId"/> enough capital on the first line making
+        /// <paramref name="product"/> (base generation) to produce <paramref name="quantity"/> a
+        /// day at full staffing and no augmentation. Automation is the establishment's existing
+        /// displacement, already set for every building.
+        /// </summary>
+        private static void AddProducer(SimState state, int stateId, int product, Fixed quantity)
+        {
+            var data = state.Data;
+            int line = 0;
+            while (data.Lines.Output[line] != product)
+                line++;
+            int slot = BaseGenerationSlot(data, line);
+            int g = data.Lines.GenerationStart[line] + slot;
+            Fixed levels = quantity / data.Recipes.OutputQty[g];
+            Fixed capital = levels * data.CapitalClasses.Kappa[data.Lines.CapitalClass[line]]
+                * Fixed.FromInt(CapitalClassTable.MoneyUnitsPerLevelYear);
+            int building = data.Lines.Building[line];
+            state.Establishments.Capital[(stateId * data.Lines.Count + line) * DataCounts.GenerationsPerLine + slot] += capital;
+            state.Corporations.Cash[state.States.Owner[stateId] * data.Buildings.Count + building] += capital * Fixed.FromRatio(2, 100);
+        }
+
+        /// <summary>The most populous state of each region (lowest id on a tie); -1 for an empty region.</summary>
+        private static int[] LargestStatePerRegion(SimState state)
+        {
+            var largest = new int[state.Regions.Count];
+            var people = new long[state.Regions.Count];
+            for (int r = 0; r < largest.Length; r++)
+                largest[r] = -1;
+            for (int s = 0; s < state.States.Count; s++)
+            {
+                long total = 0;
+                for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
+                    total += state.Pops.Size[i];
+                int r = state.States.Region[s];
+                if (largest[r] < 0 || total > people[r])
+                {
+                    largest[r] = s;
+                    people[r] = total;
+                }
+            }
+            return largest;
         }
 
         private static int BaseGenerationSlot(StaticData data, int line)
