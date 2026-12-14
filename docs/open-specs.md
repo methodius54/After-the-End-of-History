@@ -16,35 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-#### SPEC-012: trade scenario data
-
-- **Blocks:** the final 2037 start state for trade. Not the trade code: that is built and tested against test data from `spec-009-trade.md`.
-- **Question:** what are the real figures for the transport graph and the starting flows?
-- **An answer needs:** edge lengths in km (sea lanes and land corridors), port capacities per terminal kind, electricity interconnector capacities, the gravity seed for 2037 flows, and the approximate anchor figures checked against sources (chokepoint shares, freight rates, insurance premiums, pipeline capacities).
-- **Known:** `phase1-economy-spec.md` section 21 and `spec-009-trade.md` section 21 list these as pending.
-
-#### SPEC-013: administration numbers
-
-- **Blocks:** final values for admin capacity and burdens. The accounting is built with placeholder coefficients in data, each recorded as a stopgap.
-- **Question:** how much admin capacity does a level of government office give, and what does each burden cost?
-- **An answer needs:** capacity per government office level; cost per burden (tax collection, state-owned firms, welfare, tariffs and trade policy, retraining, state-directed credit).
-- **Known:** `phase1-economy-spec.md` sections 5.6 and 21.
-
-#### SPEC-018: the five buyer classes of a market
-
-- **Blocks:** M2.2 (allocation regimes: the order in which buyer groups are served when a market is short) and M2.5's consumer subsidies "per buyer class". Not M2.1: markets clear with one fill ratio for all buyers, and store total demand.
-- **Question:** what are the five classes in the spec's `Market.DemandByClass[5]`?
-- **An answer needs:** the five classes, and how each buyer maps to one: establishments (contract and spot), pops, the state (procurement, public provision, stockpiles), export buyers, and any other.
-- **Known:** the data shape names `DemandByClass[5]` (spec section 3) and the clearing rule collects "demand by class" (9.4), but no section lists the classes. Section 9.7 orders buyer groups differently by regime: contract buyers, spot buyers, a priority list of strategic sectors (defence, state-owned establishments, energy, chips), and export buyers; 9.6 adds stockpile buys after all other buyers and consumer subsidies per buyer class. A plausible reading is establishments, pops, state, exports and stockpiles, with contract versus spot as a separate split inside establishments, but that is a guess.
-
-### Commands
-
-#### SPEC-017: where AI nations decide
-
-- **Blocks:** M8.4 (AI trade policy and player autopilot) in `docs/phase1-plan.md`, and any later AI that issues commands.
-- **Question:** where do AI nations' decisions run, and how do they reach the sim as commands?
-- **An answer needs:** whether AI runs inside the tick (deterministically, producing commands for a later tick) or outside it (each client or the host runs it and sends commands into the log); the delay between an AI decision and its command applying; how AI slots are numbered beside player slots.
-- **Known:** the spec says AI nations issue commands through the same path and checks as players (section 18). The sim keeps no command queue: the caller owns the log (CLAUDE.md, Phase 0 decisions). Rules the spec writes as automatic (Taylor rule, fiscal doctrines, corporation decisions) are sim rules, not commands, and aren't blocked.
+None open. SPEC-012, 013, 017 and 018 were resolved on 2026-12-14 (see Resolved).
 
 ## Resolved
 
@@ -66,5 +38,18 @@ All resolved on 2026-12-13 in the design sessions. Where the two documents diffe
 | SPEC-014: telecoms network numbers | Resolved 2026-12-13 from the spec's own definitions, following its intent: a level is 2,740 money units of output a day at reference price and the telecoms operator makes 2,740 units, so a telecom unit's reference price is 1.00; the batch rule (at least 10 money units) gives 10. The daily price rate is 2%, as for compute (a guess, tune in playtests). In `data/products.csv` |
 | SPEC-015: the sim calendar | Decided by the user 2026-12-13: a sim month is 30 ticks, a quarter 90, a year 360. Jobs stagger by `id % 30 == tick % 30` (monthly), `id % 90 == tick % 90` (quarterly) and `id % 360 == tick % 360` (yearly), where `id` is the state id or, for corporation jobs, the corporation id. The displayed calendar maps ticks to dates |
 | SPEC-016: Phase 1 scope, exit test and map | Decided by the user 2026-12-13: the consolidated spec defines Phase 1 (it replaces the `design.md` roadmap entry; no Unity work in Phase 1), built in the spec's section 19 order as milestones, each with its own exit check. Systems are built and tested on the generated test world, extended with nations, the 26 regions and establishments; the real 2037 Earth start state is separate work |
+
+### Resolved 2026-12-14
+
+From the design session's response of 2026-12-14. It says the full rules are in a consolidated spec at `docs/specs/phase1-economy-spec.md` (sections 5.6, 5.10, 9.8, 11.1, 18), which wins over older files. **That file isn't in the repo yet**; until it is, the answers below are the record. Numbers marked *estimate* are first guesses kept in data, to tune in playtests.
+
+| Entry | Answer |
+| --- | --- |
+| SPEC-012: trade scenario data | Stopgap dataset approved (consolidated spec 11.1), anchored to EIA chokepoint flows (Hormuz ~20.9 Mb/d, Malacca ~23.2, Suez+SUMED ~4.9, Bab el-Mandeb ~4.2, Cape ~9.1), the Saudi East–West bypass (~7 Mb/d), Drewry WCI container rates, IGU LNG capacity and UNCTAD fleet size; war-risk premiums from observed 2026 Gulf ranges. Build the graph, freight market and solver against it; compiling real datasets later is a data task, not a blocker |
+| SPEC-013: administration numbers | Consolidated spec 5.6 (+ 13.1). The admin point (AP) = one official with 2037 US-level tools. Capacity = officials employed in government offices × productivity, productivity = staff(a_ref 39%) ÷ staff(a_d) × (1 + a_g) × (1 + 2D); government office levels cap officials. Burdens: core 2 AP per 1,000 people; local 500 per state; tax per taxpayer (formal 0.5, self-employed 3, gig 2 per 1,000), 2,000 per tax enacted, 5 per $1bn collected; per-case rates for pensions, benefits, UBI, public services, state-owned establishments, customs, sanctions, export controls, price controls, subsidies, stockpiles, retraining and directed credit (full table in 5.6). Sclerosis multiplies the total by (1 + 0.5s). Check: US ~1.7M AP, ~210 government office levels. Coverage c: tax efficiency 1 − 0.5(1 − c); state-owned productivity −0.2(1 − c); policies apply at share c, newest fail first; no bonus above 1. Start state: officials from real public-administration employment |
+| SPEC-017: where AI nations decide | Consolidated spec 18. Inside the tick on every client, after human commands and before the economy step, through the same Validate/Apply path with no queue or delay; pending effects are state. Slot id = nation id; corporation slots = nation count + corporation id; debug slot −1 in dev builds only. An autopilot flag per domain lets humans hand parts of their nation to the AI. Budget about 2 ms a tick |
+| SPEC-018: the five buyer classes | Consolidated spec 9.8. Classes in order: 0 contract, 1 firm spot (with priority and other sub-totals), 2 pops, 3 state, 4 export. Stockpile purchases run after clearing. In a shortage, contracts fill first; the rest splits pro rata between nations plus an export bucket; inside each nation the allocation regime's order applies (9.7) |
+
+Approved with the same round (no new blockers): bureaucratic friction F = clamp(0.5s + 0.3·max(0, 1 − c) + 0.2k) × (1 − 0.6D), which drags build times (now through F rather than sclerosis directly), adds compliance service purchases, policy lag, lower welfare take-up and gig/self-employed tax compliance, and leakage of state spending (5.10, 5.9); digital government D, a reform programme (≤ +0.05 a year, half rate while officials resist) raising admin productivity, cutting friction and informality, displacing officials and raising surveillance capability (5.10, 5.6); ideology condition signals stored monthly per nation for the politics phase (5.10); business-services input to goods lines scaling with income per head, up to 1.5× at $80k, tested against real service employment shares (5.1, 19); and the Nation fields GovOfficials, AdminCapacity, AdminBurden, AdminCoverage, Friction, DigitalGov, Corruption, DigitalReformSpend, ConditionSignals (3). Still open, not blocking: SPEC-012's real dataset, and the admin, friction and digital-government coefficients and start values (*estimates*).
 
 Assumed in the spec and not blocking: militancy and radicalism run 0–100; ageing raising healthcare demand is open. The new service buildings' recipes, service outcome coefficients, provision shares and sclerosis rates are first guesses to tune in playtests.
