@@ -132,6 +132,149 @@ namespace Sim.Core.Systems
                 : Fixed.MulDiv(baseQty, ReferenceBatchPrice(state, market), state.Markets.Price[market]);
         }
 
+        /// <summary>True for a regional market in a network (electricity, compute, telecoms).</summary>
+        public static bool IsNetworkMarket(SimState state, int market) =>
+            market < state.Markets.RegionalCount
+            && state.Data.Networks.IndexOf[market % state.Data.Products.Count] >= 0;
+
+        /// <summary>
+        /// Shares out today's network supply, called by Production between its passes, once the
+        /// network producers have run and every establishment has ordered what it would draw.
+        /// Networks can't be stored, so who gets them decides who runs today (Production's second
+        /// pass runs each establishment on its grant). The rules are the goods rules (SPEC-018,
+        /// spec 9.7) with the network producers' own draws in place of contracts: served first,
+        /// then the rest pro rata between the region's nations and the stand-in buyer, then
+        /// within each nation the priority list first (state-guided and planned regimes). Sets
+        /// the networks' demand by class, total demand (the stand-in added) and fill ratio.
+        /// </summary>
+        public static void AllocateNetworks(SimState state)
+        {
+            var data = state.Data;
+            var markets = state.Markets;
+            var scratch = state.Scratch;
+            var networks = data.Networks;
+            int networkCount = networks.Count;
+            int buildings = data.Buildings.Count;
+            int products = data.Products.Count;
+            const int classes = MarketStore.BuyerClasses;
+            BuildPairs(state);
+
+            for (int r = 0; r < state.Regions.Count; r++)
+            {
+                for (int n = 0; n < networkCount; n++)
+                {
+                    int m = r * products + networks.Product[n];
+                    Array.Clear(markets.DemandByClass, m * classes, classes);
+                    scratch.ProducerDemand[m] = Fixed.Zero;
+                    scratch.OrderedSoFar[m] = Fixed.Zero;
+                    scratch.BoughtSoFar[m] = Fixed.Zero;
+                }
+            }
+
+            // Demand by group: producers, then each (region, nation) pair's priority and other buyers.
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                int s = e / buildings, b = e - s * buildings;
+                bool producer = networks.BuildingMakes[b] != 0;
+                for (int n = 0; n < networkCount; n++)
+                {
+                    Fixed order = scratch.NetworkOrder[e * networkCount + n];
+                    if (order == Fixed.Zero)
+                        continue;
+                    int product = networks.Product[n];
+                    int m = RegionalMarket(state, s, product);
+                    markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += order;
+                    if (producer)
+                    {
+                        scratch.ProducerDemand[m] += order;
+                        continue;
+                    }
+                    int group = BuyerGroup(state, s, b, product, out bool priority);
+                    if (priority)
+                        scratch.PriorityDemand[group] += order;
+                    else
+                        scratch.OtherDemand[group] += order;
+                }
+            }
+
+            // Each market's grants.
+            for (int r = 0; r < state.Regions.Count; r++)
+            {
+                for (int n = 0; n < networkCount; n++)
+                {
+                    int product = networks.Product[n];
+                    int m = r * products + product;
+                    Fixed standIn = StandInDemand(state, m);
+                    markets.DemandByClass[m * classes + (int)BuyerClass.Pops] += standIn;
+                    markets.Demand[m] += standIn;
+                    Fixed supply = markets.Supply[m], demand = markets.Demand[m];
+                    if (demand <= supply)
+                    {
+                        markets.FillRatio[m] = Fixed.One;
+                        scratch.StandInGrant[m] = standIn;
+                        continue;
+                    }
+                    markets.FillRatio[m] = supply / demand;
+                    Fixed producers = scratch.ProducerDemand[m];
+                    Fixed rest = supply - Fixed.Min(producers, supply);
+                    Fixed others = demand - producers;
+                    Fixed cumulative = Fixed.Zero, granted = Fixed.Zero;
+                    int pairEnd = scratch.RegionPairStart[r] + scratch.RegionPairCount[r];
+                    for (int pair = scratch.RegionPairStart[r]; pair < pairEnd; pair++)
+                    {
+                        int g = pair * products + product;
+                        Fixed priorityDemand = scratch.PriorityDemand[g];
+                        Fixed nationDemand = priorityDemand + scratch.OtherDemand[g];
+                        if (nationDemand == Fixed.Zero)
+                            continue;
+                        cumulative += nationDemand;
+                        Fixed upTo = Fixed.MulDiv(cumulative, rest, others);
+                        Fixed share = upTo - granted;
+                        granted = upTo;
+                        Fixed toPriority = Fixed.Min(priorityDemand, share);
+                        scratch.PriorityGrant[g] = toPriority;
+                        scratch.OtherGrant[g] = share - toPriority;
+                    }
+                    scratch.StandInGrant[m] = rest - granted; // STOPGAP(SG-012): the stand-in takes the remainder
+                }
+            }
+
+            // Each establishment's grant.
+            for (int e = 0; e < state.Establishments.Count; e++)
+            {
+                int s = e / buildings, b = e - s * buildings;
+                bool producer = networks.BuildingMakes[b] != 0;
+                for (int n = 0; n < networkCount; n++)
+                {
+                    int i = e * networkCount + n;
+                    Fixed order = scratch.NetworkOrder[i];
+                    Fixed grant = order;
+                    if (order != Fixed.Zero)
+                    {
+                        int product = networks.Product[n];
+                        int m = RegionalMarket(state, s, product);
+                        if (markets.Demand[m] > markets.Supply[m])
+                        {
+                            if (producer)
+                            {
+                                Fixed producers = scratch.ProducerDemand[m];
+                                grant = ShareOut(order, producers, Fixed.Min(producers, markets.Supply[m]),
+                                    ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
+                            }
+                            else
+                            {
+                                int g = BuyerGroup(state, s, b, product, out bool priority);
+                                grant = priority
+                                    ? ShareOut(order, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
+                                    : ShareOut(order, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
+                            }
+                        }
+                    }
+                    scratch.NetworkGrant[i] = grant;
+                }
+            }
+        }
+
         /// <summary>
         /// Numbers the (region, nation) pairs present today from the states' owners, region by
         /// region in ascending nation order, into the scratch pair tables.
@@ -196,7 +339,10 @@ namespace Sim.Core.Systems
             var slots = data.StockSlots;
             int buildings = data.Buildings.Count;
             const int classes = MarketStore.BuyerClasses;
-            Array.Clear(markets.DemandByClass, 0, markets.DemandByClass.Length);
+            // Networks were shared out by AllocateNetworks during production; their demand stands.
+            for (int m = 0; m < markets.Count; m++)
+                if (!IsNetworkMarket(state, m))
+                    Array.Clear(markets.DemandByClass, m * classes, classes);
 
             for (int s = 0; s < state.States.Count; s++)
             {
@@ -223,23 +369,21 @@ namespace Sim.Core.Systems
                 }
             }
 
-            // Network orders: firm spot, never contracted.
+            // Networks: what was actually taken, the stand-in's grant and what establishments drew.
             var networks = data.Networks;
+            for (int r = 0; r < state.Regions.Count; r++)
+                for (int n = 0; n < networks.Count; n++)
+                {
+                    int m = r * data.Products.Count + networks.Product[n];
+                    scratch.NetworkTaken[m] = scratch.StandInGrant[m];
+                }
             for (int e = 0; e < state.Establishments.Count; e++)
             {
                 for (int n = 0; n < networks.Count; n++)
                 {
-                    Fixed order = scratch.NetworkOrder[e * networks.Count + n];
-                    if (order == Fixed.Zero)
-                        continue;
-                    int s = e / buildings, product = networks.Product[n];
-                    int m = RegionalMarket(state, s, product);
-                    markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += order;
-                    int group = BuyerGroup(state, s, e - s * buildings, product, out bool priority);
-                    if (priority)
-                        scratch.PriorityDemand[group] += order;
-                    else
-                        scratch.OtherDemand[group] += order;
+                    Fixed drawn = scratch.NetworkOrder[e * networks.Count + n];
+                    if (drawn != Fixed.Zero)
+                        scratch.NetworkTaken[RegionalMarket(state, e / buildings, networks.Product[n])] += drawn;
                 }
             }
 
@@ -255,7 +399,7 @@ namespace Sim.Core.Systems
                 scratch.BuyerPaid[m] = Fixed.Zero;
                 scratch.ValueSoFar[m] = Fixed.Zero;
                 scratch.PaidSoFar[m] = Fixed.Zero;
-                if (!Clears(state, m))
+                if (!Clears(state, m) || IsNetworkMarket(state, m))
                     continue;
                 Fixed standIn = StandInDemand(state, m);
                 markets.DemandByClass[m * classes + (int)BuyerClass.Pops] += standIn;
@@ -289,7 +433,7 @@ namespace Sim.Core.Systems
             for (int m = 0; m < markets.RegionalCount; m++)
             {
                 Fixed supply = markets.Supply[m], demand = markets.Demand[m];
-                if (demand <= supply || !Clears(state, m))
+                if (demand <= supply || !Clears(state, m) || IsNetworkMarket(state, m))
                     continue;
                 int region = m / products, product = m - region * products;
                 Fixed contract = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
@@ -358,6 +502,8 @@ namespace Sim.Core.Systems
                 int product = data.Lines.Output[row - s * lines];
                 int m = OutputMarket(state, s, product);
                 Fixed supply = markets.Supply[m], demand = markets.Demand[m];
+                if (IsNetworkMarket(state, m))
+                    demand = scratch.NetworkTaken[m]; // shared out already; sellers share what was taken
                 Fixed sold;
                 if (supply <= demand)
                 {
@@ -430,7 +576,7 @@ namespace Sim.Core.Systems
                         scratch.BuyerPaid[m] += payment;
                         paid += payment;
                     }
-                    // Networks: spot only, used as delivered (no stock).
+                    // Networks: what it drew today, within its grant.
                     var networks = data.Networks;
                     int e = s * buildings + b;
                     for (int n = 0; n < networks.Count; n++)
@@ -440,14 +586,7 @@ namespace Sim.Core.Systems
                             continue;
                         int product = networks.Product[n];
                         int m = RegionalMarket(state, s, product);
-                        Fixed bought = order;
-                        if (markets.Demand[m] > markets.Supply[m])
-                        {
-                            int g = BuyerGroup(state, s, b, product, out bool priority);
-                            bought = priority
-                                ? ShareOut(order, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
-                                : ShareOut(order, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
-                        }
+                        Fixed bought = order; // what it drew, within its grant (AllocateNetworks)
                         Fixed payment = Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
                         scratch.MarketBought[m] += bought;
                         scratch.BuyerPaid[m] += payment;

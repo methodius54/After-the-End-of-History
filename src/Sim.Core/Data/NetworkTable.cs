@@ -2,7 +2,7 @@ namespace Sim.Core.Data
 {
     /// <summary>
     /// The networks (electricity, compute, telecoms; Phase 1 spec 4.1, 9.1), numbered in product
-    /// order, and which of them each building type draws. Derived from the other tables when
+    /// order, and which of them each building type makes. Derived from the other tables when
     /// the data is built.
     /// </summary>
     public sealed class NetworkTable
@@ -13,19 +13,23 @@ namespace Sim.Core.Data
         public readonly int[] Product;
         /// <summary>Per product: its network index, or -1.</summary>
         public readonly int[] IndexOf;
-        /// <summary>Per building type: a bit per network it can draw (electricity, compute as automation rises, or a recipe input).</summary>
-        public readonly int[] BuildingDraws;
+        /// <summary>
+        /// Per building type: a bit per network it makes (power plants electricity, data centres
+        /// compute, telecom operators telecoms). A network's own producers aren't held back by
+        /// its shortage: a power station serves its own load first.
+        /// </summary>
+        public readonly int[] BuildingMakes;
 
         private NetworkTable(int count, int productCount, int buildingCount)
         {
             Count = count;
             Product = new int[count];
             IndexOf = new int[productCount];
-            BuildingDraws = new int[buildingCount];
+            BuildingMakes = new int[buildingCount];
         }
 
         /// <summary>Runs once when the data is built; may allocate.</summary>
-        public static NetworkTable Build(ProductTable products, BuildingTable buildings, LineTable lines, GenerationRecipeTable recipes)
+        public static NetworkTable Build(ProductTable products, BuildingTable buildings, LineTable lines)
         {
             int count = 0;
             for (int p = 0; p < products.Count; p++)
@@ -43,19 +47,9 @@ namespace Sim.Core.Data
             {
                 int mask = 0;
                 for (int l = buildings.LineStart[b]; l < buildings.LineStart[b] + buildings.LineCount[b]; l++)
-                {
-                    for (int g = lines.GenerationStart[l]; g < lines.GenerationStart[l] + lines.GenerationCount[l]; g++)
-                    {
-                        if (recipes.ElectricityAt0[g] > Fixed.Zero)
-                            mask |= 1 << table.IndexOf[recipes.ElectricityProduct];
-                        if (recipes.ComputeMultiplier[g] > Fixed.Zero)
-                            mask |= 1 << table.IndexOf[recipes.ComputeProduct];
-                        for (int i = recipes.InputStart[g]; i < recipes.InputStart[g] + recipes.InputCount[g]; i++)
-                            if (table.IndexOf[recipes.InputProduct[i]] >= 0)
-                                mask |= 1 << table.IndexOf[recipes.InputProduct[i]];
-                    }
-                }
-                table.BuildingDraws[b] = mask;
+                    if (table.IndexOf[lines.Output[l]] >= 0)
+                        mask |= 1 << table.IndexOf[lines.Output[l]];
+                table.BuildingMakes[b] = mask;
             }
             return table;
         }
