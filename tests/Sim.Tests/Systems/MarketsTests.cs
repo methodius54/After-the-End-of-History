@@ -112,8 +112,12 @@ public class MarketsTests
         Assert.Equal(F("75"), g.World.Establishments.InputStock[g.BuyerA]);
         Assert.Equal(F("75"), g.World.Establishments.InputStock[g.BuyerB]);
         Assert.Equal(F("0.75"), g.World.Markets.FillRatio[g.Market]);
-        // g = 50 / 200 = 0.25: grain up 0.5% from 30 a batch.
-        Assert.Equal(F("30.15"), g.World.Markets.Price[g.Market]);
+        // The only grain market with any trade, so the world gap is this market's: g = 50 / 200
+        // = 0.25. World price up 0.5% from 30 a batch; the basis up 5% × 30.15 × 0.25 = 0.3768.
+        int grain = Product("grain");
+        Assert.Equal(F("30.15"), g.World.Markets.WorldPrice[grain]);
+        Assert.Equal(F("0.3768"), g.World.Markets.Basis[g.Market]);
+        Assert.Equal(F("30.5268"), g.World.Markets.Price[g.Market]);
     }
 
     [Fact]
@@ -195,12 +199,13 @@ public class MarketsTests
     }
 
     [Fact]
-    public void SupplyShock_RaisesThePriceByTheGapRule()
+    public void SupplyShock_RaisesTheWorldPriceAndTheRegionsBasis()
     {
-        // Halve every grain farm's capital in one region: output halves, the gap opens, and the
-        // price climbs by k × g a day while buyers are rationed.
+        // Halve every grain farm's capital in one region: output halves, the regional gap opens,
+        // the world price climbs by k × the world gap and the region's basis by 5% of it × the
+        // regional gap, while that region's buyers are rationed.
         var world = TestWorldGenerator.Generate(Data, 5, new TestWorldConfig { ProvinceCount = 200 });
-        int grain = Product("grain"), lines = Data.Lines.Count;
+        int grain = Product("grain"), lines = Data.Lines.Count, products = Data.Products.Count;
         int region = world.States.Region[0];
         int market = Markets.RegionalMarket(world, 0, grain);
         for (int s = 0; s < world.States.Count; s++)
@@ -211,16 +216,82 @@ public class MarketsTests
                             world.Establishments.Capital[(s * lines + l) * DataCounts.GenerationsPerLine + g] /= 2;
         Fixed reference = Markets.ReferenceBatchPrice(world, market);
 
-        Fixed previous = reference;
+        Fixed worldPrice = reference, basis = Fixed.Zero;
         for (int t = 0; t < 30; t++)
         {
             SimTick.Run(world);
-            Fixed s = world.Markets.Supply[market], d = world.Markets.Demand[market];
-            Fixed expected = Markets.GapRule(previous, reference, Data.Products.DailyRate[grain], s, d);
-            Assert.Equal(expected, world.Markets.Price[market]);
-            previous = expected;
+            Fixed worldSupply = Fixed.Zero, worldDemand = Fixed.Zero;
+            for (int r = 0; r < world.Regions.Count; r++)
+            {
+                worldSupply += world.Markets.Supply[r * products + grain];
+                worldDemand += world.Markets.Demand[r * products + grain];
+            }
+            worldPrice = Markets.GapRule(worldPrice, reference, Data.Products.DailyRate[grain], worldSupply, worldDemand);
+            basis = Markets.BasisRule(basis, worldPrice, world.Markets.Supply[market], world.Markets.Demand[market]);
+            Assert.Equal(worldPrice, world.Markets.WorldPrice[grain]);
+            Assert.Equal(basis, world.Markets.Basis[market]);
+            Assert.Equal(worldPrice + basis, world.Markets.Price[market]);
         }
-        Assert.True(world.Markets.Price[market] > reference * F("1.05"), $"grain only reached {world.Markets.Price[market]}");
+        Assert.True(world.Markets.Basis[market] > reference * F("0.05"), $"the basis only reached {world.Markets.Basis[market]}");
+        Assert.True(world.Markets.WorldPrice[grain] > reference, "one short region should lift the world price a little");
         Assert.True(world.Markets.FillRatio[market] < Fixed.One);
+    }
+
+    // ---- The basis rule ----
+
+    [Fact]
+    public void BasisRule_MovesFivePercentOfTheWorldPriceAtFullGap()
+    {
+        Assert.Equal(F("1.5"), Markets.BasisRule(Fixed.Zero, Ref, Fixed.Zero, F("100")));   // g = 1
+        Assert.Equal(F("-0.75"), Markets.BasisRule(Fixed.Zero, Ref, F("200"), F("100")));  // g = -0.5
+        Assert.Equal(F("2"), Markets.BasisRule(F("2"), Ref, F("1000"), F("1009")));         // dead band
+    }
+
+    [Fact]
+    public void BasisRule_StaysWithinHalfTheWorldPrice()
+    {
+        Assert.Equal(F("15"), Markets.BasisRule(F("14.5"), Ref, Fixed.Zero, F("100")));
+        Assert.Equal(F("-15"), Markets.BasisRule(F("-14.5"), Ref, F("100"), Fixed.Zero));
+        // A falling world price pulls an out-of-bound basis back inside.
+        Assert.Equal(F("10"), Markets.BasisRule(F("15"), F("20"), F("100"), F("100")));
+    }
+
+    [Fact]
+    public void ShortAndLongRegions_SplitByBasis_WhileTheWorldPriceHolds()
+    {
+        // One grain market short by 100, another long by 100: the world balances, so the world
+        // price holds; the short region's price rises above it and the long one's falls below.
+        var g = new GrainMarket();
+        int grain = Product("grain");
+        int other = Enumerable.Range(0, g.World.States.Count).First(s => g.World.States.Region[s] != g.World.States.Region[0]);
+        int otherMarket = Markets.RegionalMarket(g.World, other, grain);
+        g.Offer(g.SellerA, "100");
+        g.Order(g.BuyerA, "200");
+        g.World.Markets.Supply[otherMarket] = F("200");
+        g.World.Markets.Demand[otherMarket] = F("100");
+        Markets.Daily(g.World);
+
+        Assert.Equal(Ref, g.World.Markets.WorldPrice[grain]);
+        Assert.Equal(F("0.75"), g.World.Markets.Basis[g.Market]);        // 5% × 30 × 0.5
+        Assert.Equal(F("-0.75"), g.World.Markets.Basis[otherMarket]);
+        Assert.Equal(F("30.75"), g.World.Markets.Price[g.Market]);
+        Assert.Equal(F("29.25"), g.World.Markets.Price[otherMarket]);
+    }
+
+    [Fact]
+    public void MarkupGoods_StillUseTheGapRule_AndHaveNoBasis()
+    {
+        var g = new GrainMarket();
+        int machinery = Product("machinery");
+        int market = Markets.RegionalMarket(g.World, 0, machinery);
+        g.World.Markets.Supply[market] = F("50");
+        g.World.Markets.Demand[market] = F("100");
+        Fixed before = g.World.Markets.Price[market];
+        Markets.Daily(g.World);
+        Fixed expected = Markets.GapRule(before, Markets.ReferenceBatchPrice(g.World, market),
+            Data.Products.DailyRate[machinery], F("50"), F("100"));
+        Assert.Equal(expected, g.World.Markets.Price[market]);
+        Assert.Equal(Fixed.Zero, g.World.Markets.Basis[market]);
+        Assert.Equal(Fixed.Zero, g.World.Markets.WorldPrice[machinery]);
     }
 }

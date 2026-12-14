@@ -1,3 +1,4 @@
+using System;
 using Sim.Core.Data;
 using Sim.Core.Stores;
 
@@ -29,9 +30,12 @@ namespace Sim.Core.Systems
     /// stored).
     /// </para>
     /// <para>
-    /// <b>Price.</b> g = (D − S) ÷ max(D, S); no move when |g| &lt; 1%; otherwise P += P × k × g,
-    /// clamped to 0.2–5× reference. STOPGAP(SG-014): the gap rule covers every good for now;
-    /// markup pricing replaces it for manufactured goods in M2.3.
+    /// <b>Price.</b> The gap rule: g = (D − S) ÷ max(D, S); no move when |g| &lt; 1%; otherwise
+    /// P += P × k × g, clamped to 0.2–5× reference. Benchmark goods (raw goods, fuels, metals,
+    /// bulk chemicals) apply it to one world price on world supply and demand, and each
+    /// region's price is the world price plus a basis that moves with the regional gap
+    /// (<see cref="BasisRule"/>). Housing and, for now, markup goods apply it per market
+    /// (STOPGAP(SG-014): markup pricing replaces it for manufactured goods in M2.3b).
     /// </para>
     /// <para>
     /// STOPGAP(SG-012): the stand-in final buyer takes its base quantity × reference ÷ price (it
@@ -44,6 +48,7 @@ namespace Sim.Core.Systems
         private static readonly Fixed DeadBand = Fixed.FromRatio(1, 100);
         private static readonly Fixed MinPriceFactor = Fixed.FromRatio(1, 5);
         private static readonly Fixed MaxPriceFactor = Fixed.FromInt(5);
+        private static readonly Fixed BasisRate = Fixed.FromRatio(5, 100);
         private static readonly Fixed RateScale = Fixed.FromRaw(Fixed.Scale * Fixed.Scale);
 
         public static void Daily(SimState state)
@@ -212,17 +217,64 @@ namespace Sim.Core.Systems
         {
             var markets = state.Markets;
             var products = state.Data.Products;
+            int productCount = products.Count;
+
+            // World supply and demand per benchmark good: the sum over its regional markets.
+            Span<Fixed> worldSupply = stackalloc Fixed[productCount];
+            Span<Fixed> worldDemand = stackalloc Fixed[productCount];
+            for (int m = 0; m < markets.RegionalCount; m++)
+            {
+                int p = m % productCount;
+                if (products.Pricing[p] != PricingRegime.Benchmark)
+                    continue;
+                worldSupply[p] += markets.Supply[m];
+                worldDemand[p] += markets.Demand[m];
+            }
+            for (int p = 0; p < productCount; p++)
+                if (products.Pricing[p] == PricingRegime.Benchmark)
+                    markets.WorldPrice[p] = GapRule(markets.WorldPrice[p], products.ReferencePrice[p] * products.Batch[p],
+                        products.DailyRate[p], worldSupply[p], worldDemand[p]);
+
             for (int m = 0; m < markets.Count; m++)
             {
                 if (!Clears(state, m))
                     continue;
                 // STOPGAP(SG-012): the stand-in buyer, last in the share-out, takes what is left
                 // (its demand times the fill ratio, plus leftovers) and pays nobody: nothing to post.
-                // STOPGAP(SG-014): every good moves by the gap rule until markup pricing (M2.3).
                 int p = MarketProduct(state, m);
-                markets.Price[m] = GapRule(markets.Price[m], ReferenceBatchPrice(state, m), products.DailyRate[p],
-                    markets.Supply[m], markets.Demand[m]);
+                Fixed reference = ReferenceBatchPrice(state, m);
+                if (products.Pricing[p] == PricingRegime.Benchmark)
+                {
+                    markets.Basis[m] = BasisRule(markets.Basis[m], markets.WorldPrice[p], markets.Supply[m], markets.Demand[m]);
+                    markets.Price[m] = Fixed.Clamp(markets.WorldPrice[p] + markets.Basis[m],
+                        reference * MinPriceFactor, reference * MaxPriceFactor);
+                }
+                else
+                {
+                    // STOPGAP(SG-014): markup goods move by the gap rule until markup pricing (M2.3b).
+                    markets.Price[m] = GapRule(markets.Price[m], reference, products.DailyRate[p],
+                        markets.Supply[m], markets.Demand[m]);
+                }
             }
+        }
+
+        /// <summary>
+        /// The regional basis of a benchmark good (spec 9.2), shortage term only: it moves by
+        /// 5% of the world price a day at full regional gap (no move inside the 1% dead band),
+        /// within ±50% of the world price. STOPGAP(SG-015): no transport or tariff term until
+        /// trade (M8).
+        /// </summary>
+        public static Fixed BasisRule(Fixed basis, Fixed worldPrice, Fixed supply, Fixed demand)
+        {
+            Fixed bound = worldPrice / 2;
+            Fixed larger = Fixed.Max(supply, demand);
+            if (larger != Fixed.Zero)
+            {
+                Fixed gap = (demand - supply) / larger;
+                if (Fixed.Abs(gap) >= DeadBand)
+                    basis += Fixed.MulDiv(worldPrice, Fixed.FromRaw(BasisRate.Raw * gap.Raw), RateScale);
+            }
+            return Fixed.Clamp(basis, -bound, bound);
         }
 
         /// <summary>The housing product (the only good priced as rent).</summary>

@@ -41,6 +41,18 @@ namespace Sim.Core.Stores
         /// those arrive (M3, M4, M6, M8). Set by the test world generator; never changes.
         /// </summary>
         public readonly Fixed[] StandInBase;
+        /// <summary>
+        /// Benchmark goods only (spec 9.1, 9.2): the market's regional basis, money units per
+        /// batch, so price = world price + basis. Moves by 5% of the world price a day at full
+        /// regional gap, within ±50% of it. Zero for every other market. Written by <c>Systems.Markets</c>.
+        /// </summary>
+        public readonly Fixed[] Basis;
+        /// <summary>
+        /// Per product: the world benchmark price, money units per batch (the spec's
+        /// <c>Benchmark.WorldPrice</c>), moved by the gap rule on world supply and demand. Zero
+        /// for goods not priced by benchmark. Written by <c>Systems.Markets</c>.
+        /// </summary>
+        public readonly Fixed[] WorldPrice;
 
         public MarketStore(int regionCount, int productCount, int stateCount)
         {
@@ -51,6 +63,8 @@ namespace Sim.Core.Stores
             Demand = new Fixed[Count];
             FillRatio = new Fixed[Count];
             StandInBase = new Fixed[Count];
+            Basis = new Fixed[Count];
+            WorldPrice = new Fixed[productCount];
         }
 
         /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>
@@ -61,6 +75,8 @@ namespace Sim.Core.Stores
             visitor.Array("Markets.Demand", Demand);
             visitor.Array("Markets.FillRatio", FillRatio);
             visitor.Array("Markets.StandInBase", StandInBase);
+            visitor.Array("Markets.Basis", Basis);
+            visitor.Array("Markets.WorldPrice", WorldPrice);
         }
     }
 }

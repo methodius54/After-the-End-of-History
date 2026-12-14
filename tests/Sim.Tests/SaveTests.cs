@@ -147,7 +147,8 @@ public class SaveTests
     public static TheoryData<string> PhaseOneLayoutBreaks => new() { "region", "occupation", "negative", "slot", "corporation slot", "is human", "region kind", "identity", "education",
         "home nation", "owner", "owner shares", "automation", "capital slot", "negative capital",
         "staff over target", "negative staff", "negative wage", "negative output stock", "negative input stock", "price too high",
-        "price too low", "negative stand-in", "fill ratio" };
+        "price too low", "negative stand-in", "fill ratio", "basis too wide", "basis on a markup good",
+        "world price too high", "world price on a markup good" };
 
     [Theory]
     [MemberData(nameof(PhaseOneLayoutBreaks))]
@@ -184,6 +185,15 @@ public class SaveTests
             case "price too low": state.Markets.Price[0] /= 6; break;
             case "negative stand-in": state.Markets.StandInBase[0] = -Fixed.One; break;
             case "fill ratio": state.Markets.FillRatio[0] = Fixed.FromInt(2); break;
+            case "basis too wide":
+            {
+                int grain = Array.IndexOf(TestData.Static.Products.Id, "grain");
+                state.Markets.Basis[grain] = state.Markets.WorldPrice[grain]; // region 0's grain market
+                break;
+            }
+            case "basis on a markup good": state.Markets.Basis[Array.IndexOf(TestData.Static.Products.Id, "machinery")] = Fixed.One; break;
+            case "world price too high": state.Markets.WorldPrice[Array.IndexOf(TestData.Static.Products.Id, "grain")] *= 6; break;
+            case "world price on a markup good": state.Markets.WorldPrice[Array.IndexOf(TestData.Static.Products.Id, "machinery")] = Fixed.One; break;
         }
         Assert.NotNull(SimStateLayout.FindProblem(state));
     }
@@ -337,7 +347,9 @@ public class SaveTests
             // Fields that are legitimately all zero in a generated world; StateHashTests still
             // proves they are saved. Regions.Kind: every Phase 1 region is Earth (0).
             // AutomationAugmentation: 2037 automation is all displacement (spec 5.3).
-            if (name == "Regions.Kind" || name == "Establishments.AutomationAugmentation")
+            // Markets.Basis: the test world starts every region balanced, so no benchmark
+            // market's gap reaches the 1% dead band in a 400-day run with no shock.
+            if (name == "Regions.Kind" || name == "Establishments.AutomationAugmentation" || name == "Markets.Basis")
                 return;
             var bytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(array.AsSpan());
             if (bytes.IndexOfAnyExcept((byte)0) < 0)

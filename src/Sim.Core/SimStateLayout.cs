@@ -175,6 +175,23 @@ namespace Sim.Core
                     return $"market {m} has negative supply, demand or stand-in demand.";
                 if (markets.FillRatio[m] < Fixed.Zero || markets.FillRatio[m] > Fixed.One)
                     return $"market {m}'s fill ratio {markets.FillRatio[m]} is outside 0 to 1.";
+                int product = Systems.Markets.MarketProduct(state, m);
+                if (state.Data.Products.Pricing[product] == PricingRegime.Benchmark && m < markets.RegionalCount)
+                {
+                    if (Fixed.Abs(markets.Basis[m]) > markets.WorldPrice[product] / 2)
+                        return $"market {m}'s basis {markets.Basis[m]} is beyond ±50% of the world price {markets.WorldPrice[product]}.";
+                }
+                else if (markets.Basis[m] != Fixed.Zero)
+                    return $"market {m} has a basis but its good isn't priced by benchmark.";
+            }
+            var goods = state.Data.Products;
+            for (int p = 0; p < goods.Count; p++)
+            {
+                Fixed reference = goods.ReferencePrice[p] * goods.Batch[p];
+                if (goods.Pricing[p] == PricingRegime.Benchmark
+                        ? markets.WorldPrice[p] < reference / 5 || markets.WorldPrice[p] > reference * 5
+                        : markets.WorldPrice[p] != Fixed.Zero)
+                    return $"product {p}'s world price {markets.WorldPrice[p]} is outside 0.2–5× reference, or set for a good not priced by benchmark.";
             }
             return null;
         }
