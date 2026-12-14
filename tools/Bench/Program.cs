@@ -135,15 +135,34 @@ static void PrintProductionCost(SimState state)
     for (int m = 0; m < state.Markets.Count; m++)
         if (Sim.Core.Systems.Markets.Clears(state, m))
             clearing++;
+    var services = new double[ms.Length];
+    var allocation = new double[ms.Length];
+    var day = new double[ms.Length];
     for (int i = 0; i < ms.Length; i++)
     {
+        long p0 = Stopwatch.GetTimestamp();
         Sim.Core.Systems.Production.Daily(state);
         long t0 = Stopwatch.GetTimestamp();
         Sim.Core.Systems.Markets.Daily(state);
-        ms[i] = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
+        long t1 = Stopwatch.GetTimestamp();
+        Sim.Core.Systems.Services.Daily(state);
+        long t2 = Stopwatch.GetTimestamp();
+        // Network allocation runs inside production; timed again here on the same orders.
+        Sim.Core.Systems.Markets.AllocateNetworks(state);
+        long t3 = Stopwatch.GetTimestamp();
+        ms[i] = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
+        services[i] = (t2 - t1) * 1000.0 / Stopwatch.Frequency;
+        allocation[i] = (t3 - t2) * 1000.0 / Stopwatch.Frequency;
+        day[i] = (t2 - p0) * 1000.0 / Stopwatch.Frequency;
     }
     Array.Sort(ms);
+    Array.Sort(services);
+    Array.Sort(allocation);
+    Array.Sort(day);
     Console.WriteLine($"Markets: median {ms[ms.Length / 2]:F2} ms, max {ms[^1]:F2} ms a day, {clearing} markets clearing");
+    Console.WriteLine($"Network allocation (inside production): median {allocation[allocation.Length / 2]:F2} ms a day");
+    Console.WriteLine($"Services: median {services[services.Length / 2]:F2} ms, max {services[^1]:F2} ms a day, {state.Services.Count} service rows");
+    Console.WriteLine($"Production + markets + services: median {day[day.Length / 2]:F2} ms, max {day[^1]:F2} ms a day");
 }
 
 // Full-state hash time (median of 21): the cost of a desync check.
