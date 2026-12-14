@@ -629,6 +629,8 @@ This keeps leaders out of scripted history: who rules a country in 2045 depends 
 
 Ideologies sit on two axes, economic and identity, with era-specific movements appearing over time.
 
+Ideologies are a byproduct of material and economic conditions (user, 2026-12-14): they grow where the conditions and class interests that favour them exist, rather than being chosen from a menu. A collapse age pushes politics toward nationalist and particularist movements; a nation that wants to expand encourages supranational ones. Russia is the core example, with three paths: a European identity, joining a supranational European community; a Eurasian identity, giving up the European path for good to build a new supranational identity as master of Eurasia; or neither, leaning into civilizational exceptionalism.
+
 - **Techno-capitalist or accelerationist:** rush automation, minimal welfare.
 - **Social-democratic automation dividend:** UBI, robot taxes, retraining.
 - **Neo-syndicalist or labour:** unions, worker co-ownership. Source of street clashes.
@@ -751,7 +753,7 @@ Situations are multi-year crises with tracked progress, player actions that push
 | Collapse of the rules-based order | Rising wars and annexations | New concert of powers, bloc cold war, collapse age |
 | Great power absorbs a neighbour | Major with high sway and a grievance next to a weak state | Annexation, puppet, international backlash, failed invasion |
 | European federalisation | High EU integration, supranationalist support | Federation, two-speed Europe, breakup |
-| Russian identity choice | Russia's ideology and sway shift east or west | Eurasian turn, European turn, fragmentation |
+| Russian identity choice | Russia's ideology and sway shift east or west | Eurasian turn, European turn, civilizational exceptionalism, fragmentation |
 | Post-oil transition | Oil revenue falling for Gulf or other petrostates | Diversified economy, decline, revolution |
 | Rise of a new power | A nation crosses GDP and tech thresholds (India most likely) | New major, stalled rise |
 | Automation crisis | National unemployment from automation above a threshold | New social contract, crackdown, revolution |
