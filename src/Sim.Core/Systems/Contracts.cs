@@ -59,12 +59,19 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// What an establishment pays per batch of <paramref name="product"/> on average today:
-        /// the contracted share at its contract price, the rest at the market price.
+        /// the contracted share at its contract price, the rest at the market price. Under its
+        /// nation's binding price cap, the cap, and contracts at no more than the cap (SPEC-023).
         /// </summary>
         public static Fixed BlendedPrice(SimState state, int stockRow, int market, int product)
         {
             Fixed share = Share(state.Data.Products, product);
-            return state.Establishments.ContractPrice[stockRow] * share + state.Markets.Price[market] * (Fixed.One - share);
+            int nation = state.States.Owner[stockRow / state.Data.StockSlots.TotalSlots];
+            Fixed cap = Markets.BindingCap(state, nation, market);
+            Fixed spot = cap != Fixed.Zero ? cap : state.Markets.Price[market];
+            Fixed contract = state.Establishments.ContractPrice[stockRow];
+            if (cap != Fixed.Zero)
+                contract = Fixed.Min(contract, cap);
+            return contract * share + spot * (Fixed.One - share);
         }
     }
 }

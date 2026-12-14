@@ -220,6 +220,14 @@ namespace Sim.Core
                 if (rate < Fixed.Zero || rate > Fixed.One || (rate != Fixed.Zero && !Systems.Markets.IsRegionalProduct(goods, product)))
                     return $"subsidy entry {i}'s rate {rate} is outside 0 to 1, or set on a product that can't be subsidised.";
             }
+            for (int i = 0; i < state.Nations.PriceCap.Length; i++)
+            {
+                Fixed cap = state.Nations.PriceCap[i];
+                int product = i % goods.Count;
+                Fixed reference = goods.ReferencePrice[product] * goods.Batch[product];
+                if (cap != Fixed.Zero && (!Systems.Markets.CanCap(goods, product) || cap < reference / 5 || cap > reference * 5))
+                    return $"price cap entry {i} ({cap}) is outside 0.2–5× reference, or set on a product that can't be capped.";
+            }
             int lineCount = state.Data.Lines.Count;
             for (int row = 0; row < est.LineRowCount; row++)
             {

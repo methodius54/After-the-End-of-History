@@ -22,7 +22,8 @@ namespace Sim.Core.Commands
         {
             if (command.PlayerSlot >= state.Slots.Count)
                 return CommandResult.UnknownSlot;
-            if (command.Type != CommandType.SetSubsidy && command.Type != CommandType.SetServicePublicShare)
+            if (command.Type != CommandType.SetSubsidy && command.Type != CommandType.SetServicePublicShare
+                    && command.Type != CommandType.SetPriceCap)
                 return CommandResult.UnknownType;
             // Every command so far is a nation's lever, acting on that nation only (spec 18).
             int nation = state.Slots.Nation[command.PlayerSlot];
@@ -39,6 +40,20 @@ namespace Sim.Core.Commands
                     if (!Markets.IsRegionalProduct(products, command.Target0))
                         return CommandResult.NotAllowed;
                     return IsShare(command.Value0) ? CommandResult.Ok : CommandResult.ValueOutOfRange;
+                }
+
+                case CommandType.SetPriceCap:
+                {
+                    var products = state.Data.Products;
+                    if (!IsIndex(command.Target0, products.Count))
+                        return CommandResult.TargetOutOfRange;
+                    if (!Markets.CanCap(products, command.Target0))
+                        return CommandResult.NotAllowed;
+                    if (command.Value0 == 0)
+                        return CommandResult.Ok;
+                    Fixed reference = products.ReferencePrice[command.Target0] * products.Batch[command.Target0];
+                    return command.Value0 >= (reference / 5).Raw && command.Value0 <= (reference * 5).Raw
+                        ? CommandResult.Ok : CommandResult.ValueOutOfRange;
                 }
 
                 case CommandType.SetServicePublicShare:
@@ -98,6 +113,10 @@ namespace Sim.Core.Commands
                     state.Nations.SubsidyRate[i] = Fixed.FromRaw(command.Value0);
                     break;
                 }
+
+                case CommandType.SetPriceCap:
+                    state.Nations.PriceCap[state.Slots.Nation[command.PlayerSlot] * state.Data.Products.Count + command.Target0] = Fixed.FromRaw(command.Value0);
+                    break;
 
                 case CommandType.SetServicePublicShare:
                     state.Services.ProvisionPublicShare[command.Target0 * state.Data.ServiceCount + command.Target1] = Fixed.FromRaw(command.Value0);

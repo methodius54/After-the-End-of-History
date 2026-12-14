@@ -38,8 +38,8 @@ internal static class TestCommands
 
     /// <summary>
     /// Realistic policy traffic for one slot on one tick: a legal subsidy (product, kind and a
-    /// rate up to 50% drawn from <paramref name="random"/>), sometimes followed by one that
-    /// validation rejects. Returns the next sequence number.
+    /// rate up to 50% drawn from <paramref name="random"/>), sometimes a price cap, sometimes
+    /// followed by one that validation rejects. Returns the next sequence number.
     /// </summary>
     public static int AddTraffic(CommandLog log, SimRandom random, int tick, byte slot, int sequence, bool changeRate = false)
     {
@@ -50,6 +50,18 @@ internal static class TestCommands
         if (changeRate)
             rate = Fixed.FromRatio(1, 2) - rate + Fixed.FromRaw(1); // a different, still valid value
         log.Add(Command.SetSubsidy(tick, slot, sequence++, product, kind, rate));
+        if (random.NextInt(3) == 0)
+        {
+            // A price cap on a good: 0.2–2× reference (often binding), or now and then removed.
+            var products2 = TestData.Static.Products;
+            int good = products[random.NextInt(products.Length)];
+            if (Markets.CanCap(products2, good))
+            {
+                Fixed reference = products2.ReferencePrice[good] * products2.Batch[good];
+                Fixed cap = random.NextInt(5) == 0 ? Fixed.Zero : reference / 5 + Fixed.MulDiv(reference, Fixed.FromRaw(random.NextInt(18 * (int)Fixed.Scale / 10 + 1)), Fixed.One);
+                log.Add(Command.SetPriceCap(tick, slot, sequence++, good, cap));
+            }
+        }
 
         switch (random.NextInt(4))
         {

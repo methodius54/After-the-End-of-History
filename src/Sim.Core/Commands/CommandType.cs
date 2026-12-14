@@ -24,5 +24,13 @@ namespace Sim.Core.Commands
         /// Administration is always fully public and can't be set.
         /// </summary>
         SetServicePublicShare = 3,
+
+        /// <summary>
+        /// Sets the issuing nation's price cap on a good (Phase 1 spec 9.6, SPEC-023). Target0 =
+        /// product (a good other than housing; networks can't be capped yet), Value0 = the cap in
+        /// money units per batch (raw Fixed, as <c>Markets.Price</c>), 0.2–5× the reference batch
+        /// price, or 0 to remove the cap.
+        /// </summary>
+        SetPriceCap = 4,
     }
 }

@@ -52,9 +52,15 @@ namespace Sim.Core.Systems
     /// establishments pay, sellers still getting the whole payment. Each day's cost is recorded
     /// in <c>Nations.PolicyCost</c>. STOPGAP(SG-022): paid from nowhere, in full at once.
     /// </para>
+    /// <para>
+    /// <b>Price caps</b> carve a nation's own sub-market out of a regional market while the price
+    /// is above its cap (<c>MarketCaps.cs</c>); every step reads the rest of the region's
+    /// supply and demand through <c>RestSupply</c> and <c>RestDemand</c>, which are the totals
+    /// wherever no cap binds.
+    /// </para>
     /// <para>No allocation.</para>
     /// </remarks>
-    public static class Markets
+    public static partial class Markets
     {
         private static readonly Fixed DeadBand = Fixed.FromRatio(1, 100);
         private static readonly Fixed MinPriceFactor = Fixed.FromRatio(1, 5);
@@ -74,7 +80,7 @@ namespace Sim.Core.Systems
         /// </summary>
         internal static readonly string[] DailyStepNames =
         {
-            "asking prices", "pairs", "demand", "shortages",
+            "asking prices", "pairs", "demand", "caps", "shortages",
             "seller qty", "buyers", "stand-in", "seller pay", // settlement (see SellerQuantities)
             "prices",
         };
@@ -87,12 +93,13 @@ namespace Sim.Core.Systems
                 case 0: AverageAskingPrices(state, state.Scratch.Offer); break;
                 case 1: BuildPairs(state); break;
                 case 2: CollectDemand(state); break;
-                case 3: AllocateShortages(state); break;
-                case 4: SellerQuantities(state); break;
-                case 5: BuyerPurchases(state); break;
-                case 6: StandInPayments(state); break;
-                case 7: SellerPayments(state); break;
-                case 8: UpdatePrices(state); break;
+                case 3: ClearCappedMarkets(state); break;
+                case 4: AllocateShortages(state); break;
+                case 5: SellerQuantities(state); break;
+                case 6: BuyerPurchases(state); break;
+                case 7: StandInPayments(state); break;
+                case 8: SellerPayments(state); break;
+                case 9: UpdatePrices(state); break;
                 default: throw new ArgumentOutOfRangeException(nameof(step));
             }
         }
@@ -157,16 +164,17 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// The stand-in buyer's demand today: base × reference ÷ price. Where a nation in the
-        /// region subsidises pops' purchases of the good, the stand-in is split into the region's
-        /// nations' slices by population (SPEC-024), each demanding its share of the base ×
-        /// reference ÷ the price it faces (<see cref="StandInSlice"/>), and this is their sum.
+        /// region subsidises pops' purchases of the good, or caps its price below the market's,
+        /// the stand-in is split into the region's nations' slices by population (SPEC-024), each
+        /// demanding its share of the base × reference ÷ the price it faces
+        /// (<see cref="StandInSlice"/>), and this is their sum.
         /// </summary>
         public static Fixed StandInDemand(SimState state, int market)
         {
             Fixed baseQty = state.Markets.StandInBase[market];
             if (baseQty == Fixed.Zero)
                 return Fixed.Zero;
-            if (!HasPopsSubsidy(state, market))
+            if (!HasSlices(state, market))
                 return Fixed.MulDiv(baseQty, ReferenceBatchPrice(state, market), state.Markets.Price[market]);
             var scratch = state.Scratch;
             int region = market / state.Data.Products.Count;
@@ -178,18 +186,21 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>
-        /// True if the stand-in in this market is split into slices today: a regional market
-        /// where a nation present subsidises pops' purchases of its good, in a region with people.
+        /// True if the stand-in in this market is split into slices today: a regional market,
+        /// in a region with people, where a nation present subsidises pops' purchases of its
+        /// good or has a binding cap on it.
         /// </summary>
-        private static bool HasPopsSubsidy(SimState state, int market)
+        private static bool HasSlices(SimState state, int market)
         {
             var scratch = state.Scratch;
-            if (scratch.PopsSubsidyActive == 0 || market >= state.Markets.RegionalCount)
+            if (scratch.SlicesActive == 0 || market >= state.Markets.RegionalCount)
                 return false;
             int products = state.Data.Products.Count;
             int region = market / products, product = market - region * products;
             if (scratch.RegionPopulation[region] == Fixed.Zero)
                 return false;
+            if (IsCapped(state, market))
+                return true;
             int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
             for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
                 if (state.Nations.SubsidyRate[NationStore.SubsidyIndex(scratch.PairNation[pair], product, products, SubsidyKind.ConsumerPops)] != Fixed.Zero)
@@ -199,8 +210,9 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// One nation's slice of the stand-in (SPEC-024): base × its population share ×
-        /// reference ÷ the price it faces, the market price less its pops subsidy, no lower than
-        /// 0.2× reference (the price floor, so a 100% subsidy doesn't divide by zero).
+        /// reference ÷ the price it faces: the market price, or its binding cap, less its pops
+        /// subsidy, no lower than 0.2× reference (the price floor, so a 100% subsidy doesn't
+        /// divide by zero).
         /// </summary>
         private static Fixed StandInSlice(SimState state, int market, int pair, out Fixed rate)
         {
@@ -209,7 +221,7 @@ namespace Sim.Core.Systems
             int region = market / products;
             rate = state.Nations.SubsidyRate[NationStore.SubsidyIndex(scratch.PairNation[pair], market - region * products, products, SubsidyKind.ConsumerPops)];
             Fixed reference = ReferenceBatchPrice(state, market);
-            Fixed price = state.Markets.Price[market];
+            Fixed price = PriceFacedBy(state, scratch.PairNation[pair], market);
             Fixed faced = Fixed.Max(price - price * rate, reference * MinPriceFactor);
             Fixed share = Fixed.MulDiv(state.Markets.StandInBase[market], scratch.PairPopulation[pair], scratch.RegionPopulation[region]);
             return Fixed.MulDiv(share, reference, faced);
@@ -390,6 +402,7 @@ namespace Sim.Core.Systems
                 }
                 scratch.RegionPairCount[r] = pairs - scratch.RegionPairStart[r];
             }
+            MarkCappedMarkets(state);
             CountPairPopulations(state, pairs);
             int used = pairs * state.Data.Products.Count;
             Array.Clear(scratch.PriorityDemand, 0, used);
@@ -403,24 +416,19 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>
-        /// Sets <see cref="SimScratch.PopsSubsidyActive"/>, and while any nation subsidises pops'
-        /// purchases counts the people in each pair and region (SPEC-024: recounted when used,
-        /// so it follows population with no saved field).
+        /// Sets <see cref="SimScratch.SlicesActive"/>, and while any nation subsidises pops'
+        /// purchases or has a price cap, counts the people in each pair and region (SPEC-024:
+        /// recounted when used, so it follows population with no saved field).
         /// </summary>
         private static void CountPairPopulations(SimState state, int pairs)
         {
             var scratch = state.Scratch;
             var rates = state.Nations.SubsidyRate;
-            scratch.PopsSubsidyActive = 0;
-            for (int i = (int)SubsidyKind.ConsumerPops; i < rates.Length; i += NationStore.SubsidyKinds)
-            {
+            scratch.SlicesActive = scratch.CapsActive;
+            for (int i = (int)SubsidyKind.ConsumerPops; i < rates.Length && scratch.SlicesActive == 0; i += NationStore.SubsidyKinds)
                 if (rates[i] != Fixed.Zero)
-                {
-                    scratch.PopsSubsidyActive = 1;
-                    break;
-                }
-            }
-            if (scratch.PopsSubsidyActive == 0)
+                    scratch.SlicesActive = 1;
+            if (scratch.SlicesActive == 0)
                 return;
             Array.Clear(scratch.PairPopulation, 0, pairs);
             Array.Clear(scratch.RegionPopulation, 0, state.Regions.Count);
@@ -497,6 +505,8 @@ namespace Sim.Core.Systems
                         scratch.PriorityDemand[group] += spot;
                     else
                         scratch.OtherDemand[group] += spot;
+                    if (IsCapped(state, m) && BindingCap(state, state.States.Owner[s], m) != Fixed.Zero)
+                        scratch.CapContract[group] += contract;
                 }
             }
 
@@ -564,17 +574,20 @@ namespace Sim.Core.Systems
             int products = state.Data.Products.Count;
             for (int m = 0; m < markets.RegionalCount; m++)
             {
-                Fixed supply = markets.Supply[m], demand = markets.Demand[m];
+                Fixed supply = RestSupply(state, m), demand = RestDemand(state, m);
                 if (demand <= supply || !Clears(state, m) || IsNetworkMarket(state, m))
                     continue;
                 int region = m / products, product = m - region * products;
-                Fixed contract = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
+                bool capped = IsCapped(state, m);
+                Fixed contract = RestContract(state, m);
                 Fixed spotSupply = supply - Fixed.Min(contract, supply);
                 Fixed spotDemand = demand - contract;
                 Fixed cumulative = Fixed.Zero, granted = Fixed.Zero;
                 int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
                 for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
                 {
+                    if (capped && BindingCap(state, scratch.PairNation[pair], m) != Fixed.Zero)
+                        continue; // served in its own sub-market (ClearCappedMarkets)
                     int g = pair * products + product;
                     Fixed priorityDemand = scratch.PriorityDemand[g];
                     Fixed nationDemand = priorityDemand + scratch.OtherDemand[g];
@@ -625,28 +638,43 @@ namespace Sim.Core.Systems
                 int s = row / lines;
                 int product = data.Lines.Output[row - s * lines];
                 int m = OutputMarket(state, s, product);
-                Fixed supply = markets.Supply[m], demand = markets.Demand[m];
+                Fixed supply = RestSupply(state, m), demand = RestDemand(state, m);
                 if (IsNetworkMarket(state, m))
                     demand = scratch.NetworkTaken[m]; // shared out already; sellers share what was taken
+                // Under its nation's binding cap, the seller first serves its own nation's
+                // sub-market (its share of what that serves); the rest of its offer joins the region.
+                Fixed domestic = Fixed.Zero;
+                int g = CappedGroup(state, state.States.Owner[s], m);
+                if (g >= 0)
+                {
+                    scratch.CapOfferedSoFar[g] += offer;
+                    Fixed upToDomestic = Fixed.MulDiv(scratch.CapOfferedSoFar[g], scratch.CapServed[g], scratch.CapSupply[g]);
+                    domestic = upToDomestic - scratch.CapSoldSoFar[g];
+                    scratch.CapSoldSoFar[g] = upToDomestic;
+                    scratch.CapDomestic[row] = domestic;
+                }
+                Fixed restOffer = offer - domestic;
                 Fixed sold;
                 if (supply <= demand)
                 {
-                    sold = offer;
+                    sold = restOffer;
                 }
                 else
                 {
-                    scratch.OfferedSoFar[m] += offer;
+                    scratch.OfferedSoFar[m] += restOffer;
                     Fixed upTo = Fixed.MulDiv(scratch.OfferedSoFar[m], demand, supply);
                     sold = upTo - scratch.SoldSoFar[m];
                     scratch.SoldSoFar[m] = upTo;
                 }
+                // The regional pool is shared by the value of regional sales; domestic sales are paid from their own pool.
+                scratch.SellerValue[m] += Fixed.MulDiv(sold, SellerPrice(state, row, product, m), data.Products.Batch[product]);
+                sold += domestic;
                 // Housing and networks can't be stored: what isn't sold today is lost.
                 est.OutputStock[row] = product == housing || data.Products.Kind[product] == ProductKind.Network
                     ? Fixed.Zero
                     : est.OutputStock[row] - sold;
                 scratch.Offer[row] = sold;
                 scratch.MarketSold[m] += sold;
-                scratch.SellerValue[m] += Fixed.MulDiv(sold, SellerPrice(state, row, product, m), data.Products.Batch[product]);
             }
         }
 
@@ -685,31 +713,54 @@ namespace Sim.Core.Systems
                     Fixed contractOrder = Contracts.ContractPart(data.Products, product, order);
                     Fixed spotOrder = order - contractOrder;
                     Fixed contractBought, spotBought;
-                    if (markets.Demand[m] <= markets.Supply[m])
+                    Fixed batch = data.Products.Batch[product];
+                    Fixed payment;
+                    int capGroup = CappedGroup(state, nation, m);
+                    if (capGroup >= 0)
                     {
-                        contractBought = contractOrder;
-                        spotBought = spotOrder;
-                    }
-                    else
-                    {
-                        // Short: contracts first, one ratio for all of them; then this
-                        // buyer's share of its group's spot grant.
-                        Fixed contractDemand = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
-                        contractBought = ShareOut(contractOrder, contractDemand, Fixed.Min(contractDemand, markets.Supply[m]),
-                            ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
+                        // Its nation's cap binds: served in the nation's sub-market, at the cap
+                        // (contracts at the lower of their price and the cap).
                         if (groupBase < 0)
                             groupBase = BuyerGroupBase(state, s, b, out priority);
-                        int g = groupBase + product;
+                        int g = capGroup;
+                        contractBought = ShareOut(contractOrder, scratch.CapContract[g], scratch.CapContractGrant[g],
+                            ref scratch.CapContractOrderedSoFar[g], ref scratch.CapContractBoughtSoFar[g]);
                         spotBought = priority
                             ? ShareOut(spotOrder, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
                             : ShareOut(spotOrder, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
+                        Fixed cap = BindingCap(state, nation, m);
+                        payment = Fixed.MulDiv(contractBought, Fixed.Min(est.ContractPrice[stockRow], cap), batch)
+                                  + Fixed.MulDiv(spotBought, cap, batch);
+                        scratch.CapPaid[g] += payment;
                     }
-                    Fixed batch = data.Products.Batch[product];
-                    Fixed payment = Fixed.MulDiv(contractBought, est.ContractPrice[stockRow], batch)
-                                    + Fixed.MulDiv(spotBought, markets.Price[m], batch);
+                    else
+                    {
+                        Fixed supply = RestSupply(state, m);
+                        if (RestDemand(state, m) <= supply)
+                        {
+                            contractBought = contractOrder;
+                            spotBought = spotOrder;
+                        }
+                        else
+                        {
+                            // Short: contracts first, one ratio for all of them; then this
+                            // buyer's share of its group's spot grant.
+                            Fixed contractDemand = RestContract(state, m);
+                            contractBought = ShareOut(contractOrder, contractDemand, Fixed.Min(contractDemand, supply),
+                                ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
+                            if (groupBase < 0)
+                                groupBase = BuyerGroupBase(state, s, b, out priority);
+                            int g = groupBase + product;
+                            spotBought = priority
+                                ? ShareOut(spotOrder, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
+                                : ShareOut(spotOrder, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
+                        }
+                        payment = Fixed.MulDiv(contractBought, est.ContractPrice[stockRow], batch)
+                                  + Fixed.MulDiv(spotBought, markets.Price[m], batch);
+                        scratch.BuyerPaid[m] += payment;
+                    }
                     est.InputStock[stockRow] += contractBought + spotBought;
                     scratch.MarketBought[m] += contractBought + spotBought;
-                    scratch.BuyerPaid[m] += payment;
                     paid += payment - FirmSubsidy(rates, cost, nation, product, products, payment);
                 }
                 // Networks: what it drew today, within its grant.
@@ -756,29 +807,68 @@ namespace Sim.Core.Systems
                 Fixed taken = scratch.MarketSold[m] - scratch.MarketBought[m];
                 if (taken <= Fixed.Zero)
                     continue;
-                Fixed value = Fixed.MulDiv(taken, markets.Price[m], products.Batch[MarketProduct(state, m)]);
+                Fixed batch = products.Batch[MarketProduct(state, m)];
+                if (IsCapped(state, m))
+                    taken -= CappedStandInPayments(state, m, batch); // capped nations' slices, at their caps
+                Fixed value = Fixed.MulDiv(taken, markets.Price[m], batch);
                 scratch.BuyerPaid[m] += value; // STOPGAP(SG-012): from nowhere
-                if (HasPopsSubsidy(state, m))
+                if (HasSlices(state, m))
                     RecordPopsSubsidies(state, m, value);
             }
         }
 
         /// <summary>
-        /// The state's part of what the stand-in paid, for each subsidising nation's slice: the
-        /// slice's share of what was taken × its rate. The whole stand-in is paid from nowhere
-        /// until M3 (STOPGAP(SG-012)), so this only records the cost.
+        /// The capped nations' slices of the stand-in pay their cap for their grants, into their
+        /// sub-markets' pools, recording their pops subsidies' cost. Returns the quantity they took.
+        /// </summary>
+        private static Fixed CappedStandInPayments(SimState state, int market, Fixed batch)
+        {
+            var scratch = state.Scratch;
+            int products = state.Data.Products.Count;
+            int region = market / products, product = market - region * products;
+            Fixed took = Fixed.Zero;
+            int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+            for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+            {
+                int nation = scratch.PairNation[pair];
+                Fixed cap = BindingCap(state, nation, market);
+                if (cap == Fixed.Zero)
+                    continue;
+                int g = pair * products + product;
+                Fixed value = Fixed.MulDiv(scratch.CapPopsGrant[g], cap, batch);
+                scratch.CapPaid[g] += value; // STOPGAP(SG-012): from nowhere
+                took += scratch.CapPopsGrant[g];
+                int i = NationStore.SubsidyIndex(nation, product, products, SubsidyKind.ConsumerPops);
+                Fixed rate = state.Nations.SubsidyRate[i];
+                if (rate != Fixed.Zero)
+                    state.Nations.PolicyCost[i] += value * rate;
+            }
+            return took;
+        }
+
+        /// <summary>
+        /// The state's part of what the stand-in paid in the regional market, for each
+        /// subsidising nation's slice there: the slice's share of what was taken × its rate.
+        /// Capped nations' slices are paid in their sub-markets instead
+        /// (<see cref="CappedStandInPayments"/>). The whole stand-in is paid from nowhere until
+        /// M3 (STOPGAP(SG-012)), so this only records the cost.
         /// </summary>
         private static void RecordPopsSubsidies(SimState state, int market, Fixed value)
         {
             var scratch = state.Scratch;
             int products = state.Data.Products.Count;
             int region = market / products, product = market - region * products;
-            Fixed total = StandInDemand(state, market);
+            int pairStart = scratch.RegionPairStart[region], pairEnd = pairStart + scratch.RegionPairCount[region];
+            Fixed total = Fixed.Zero;
+            for (int pair = pairStart; pair < pairEnd; pair++)
+                if (BindingCap(state, scratch.PairNation[pair], market) == Fixed.Zero)
+                    total += StandInSlice(state, market, pair, out _);
             if (total == Fixed.Zero)
                 return;
-            int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
-            for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+            for (int pair = pairStart; pair < pairEnd; pair++)
             {
+                if (BindingCap(state, scratch.PairNation[pair], market) != Fixed.Zero)
+                    continue;
                 Fixed slice = StandInSlice(state, market, pair, out Fixed rate);
                 if (rate == Fixed.Zero)
                     continue;
@@ -812,11 +902,23 @@ namespace Sim.Core.Systems
                             continue;
                         int product = data.Lines.Output[l];
                         int m = OutputMarket(state, s, product);
+                        Fixed takings = Fixed.Zero;
+                        int g = CappedGroup(state, nation, m);
+                        if (g >= 0 && scratch.CapServed[g] != Fixed.Zero)
+                        {
+                            // Domestic sales under the cap: a share of the sub-market's pool by quantity.
+                            Fixed domestic = scratch.CapDomestic[row];
+                            sold -= domestic;
+                            scratch.CapQtySoFar[g] += domestic;
+                            Fixed upToDomestic = Fixed.MulDiv(scratch.CapQtySoFar[g], scratch.CapPaid[g], scratch.CapServed[g]);
+                            takings += upToDomestic - scratch.CapPaidSoFar[g];
+                            scratch.CapPaidSoFar[g] = upToDomestic;
+                        }
                         scratch.ValueSoFar[m] += Fixed.MulDiv(sold, SellerPrice(state, row, product, m), data.Products.Batch[product]);
                         Fixed upTo = scratch.SellerValue[m] == Fixed.Zero
                             ? Fixed.Zero
                             : Fixed.MulDiv(scratch.ValueSoFar[m], scratch.BuyerPaid[m], scratch.SellerValue[m]);
-                        Fixed takings = upTo - scratch.PaidSoFar[m];
+                        takings += upTo - scratch.PaidSoFar[m];
                         scratch.PaidSoFar[m] = upTo;
                         received += takings;
                         // Producer subsidy: a share of the takings on top, from the state (STOPGAP(SG-022): from nowhere).
@@ -867,7 +969,7 @@ namespace Sim.Core.Systems
                 if (products.Pricing[p] != PricingRegime.Benchmark)
                     continue;
                 worldSupply[p] += markets.Supply[m];
-                worldDemand[p] += markets.Demand[m];
+                worldDemand[p] += PriceDemand(state, m);
             }
             for (int p = 0; p < productCount; p++)
                 if (products.Pricing[p] == PricingRegime.Benchmark)
@@ -884,7 +986,7 @@ namespace Sim.Core.Systems
                 Fixed reference = ReferenceBatchPrice(state, m);
                 if (products.Pricing[p] == PricingRegime.Benchmark)
                 {
-                    markets.Basis[m] = BasisRule(markets.Basis[m], markets.WorldPrice[p], markets.Supply[m], markets.Demand[m]);
+                    markets.Basis[m] = BasisRule(markets.Basis[m], markets.WorldPrice[p], markets.Supply[m], PriceDemand(state, m));
                     markets.Price[m] = Fixed.Clamp(markets.WorldPrice[p] + markets.Basis[m],
                         reference * MinPriceFactor, reference * MaxPriceFactor);
                 }
@@ -892,7 +994,7 @@ namespace Sim.Core.Systems
                 {
                     // Housing (rent) and the networks. Markup goods' prices come from their sellers' asks.
                     markets.Price[m] = GapRule(markets.Price[m], reference, products.DailyRate[p],
-                        markets.Supply[m], markets.Demand[m]);
+                        markets.Supply[m], PriceDemand(state, m));
                 }
             }
         }

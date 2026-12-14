@@ -12,7 +12,7 @@ namespace Sim.Tests;
 public class PolicyNeutralityTests
 {
     /// <summary>The policy fields added since the recording (prefixes of their visit names).</summary>
-    private static readonly string[] PolicyFields = { "Nations.Subsidy", "Nations.PolicyCost" };
+    private static readonly string[] PolicyFields = { "Nations.Subsidy", "Nations.PolicyCost", "Nations.PriceCap" };
 
     /// <summary>
     /// Recorded on <c>main</c> at a7941fe (before 2.5a): seed 2037, 90 ticks, no commands.
