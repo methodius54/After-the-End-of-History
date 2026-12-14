@@ -246,16 +246,33 @@ At top speed (about 10 days per second) a full game is about 70 minutes of pure 
 
 ### Eras
 
-Eras are global states that change modifiers, unlock tech branches and shift pop expectations. An era begins when enough of its key technologies exist worldwide, not on a date.
+Eras (ages) are global states that change modifiers, unlock tech branches and shift pop expectations. An age begins when enough of its key technologies exist worldwide, not on a date. Decided 2026-12-14: ages come in two tiers.
 
-| Era | Rough trigger | Main effects |
+**Early tier, the Information Age (every game completes it).** Its ages can arrive in any order or overlap; the tier is complete when each has begun. Biotech is optional: if it hasn't begun when the others have, it becomes a late-tier candidate.
+
+| Age | Rough trigger | Main effects |
 | --- | --- | --- |
 | Late Information Age | Start | Drones, cyber, early automation, oil still central |
 | Second Space Race | Reusable heavy lift plus lunar industry techs held by 2 or more majors | Lunar outposts profitable, orbital militarisation |
 | Fourth Industrial Revolution | General-purpose robotics plus advanced AI widespread | White- and blue-collar automation accelerates, labour unrest peaks |
 | Early Fusion Age | Commercial fusion held by 2 or more majors | Energy prices collapse, tritium becomes strategic, petrostates face crisis |
+| Biotech Age (optional) | Gene therapy, implants and life extension widespread | Longer working lives, enhancement divides pops, new ethics movements |
 
-The four eras are not a fixed sequence: they can arrive in a different order or overlap. Launch cost per kilogram is a key era driver: it falls with reusable rockets, then orbital refuelling, then (very late) space elevators, and each drop opens new colony and industry options. The first viable Mars settlement, possible only in the Second Space Race or later, is a prestige marker that counts toward later era triggers.
+**Late tier, the Interstellar Civilizational era (2–3 per game).** It opens only once the early tier is complete. Each late age shows a visible leaning score during the early tier, driven by world state (key techs held, resources exploited, launch cost, which powers lead and what they prioritise), not a script. When the early tier completes, the top 2–3 become this game's late ages and the rest close. Interstellar can only be the last age.
+
+| Age | Leans toward it | Main effects |
+| --- | --- | --- |
+| Automation Age | Robotics and AI lead, strong parallel-economy policies | Most labour automated; politics centres on ownership and distribution of output |
+| Cislunar Age | Lunar industry, orbital manufacturing, low launch cost | Earth–Moon economy integrates; orbital chokepoints become the main strategic map |
+| Mature Fusion Age | Fusion spread, tritium and helium-3 supply | Near-free energy, fusion drives, Mars-scale industry viable |
+| Biotech Age (if not early) | Biotech leaders, demographic pressure | As the early Biotech Age, plus engineered pops and longevity politics |
+| Interstellar Age | Fusion drives, Mars settlement, very low launch cost | Probes and generation ships toward Alpha Centauri at most; always the last age |
+
+Launch cost per kilogram drives ages in both tiers (it is already a global value in the Phase 1 trade hooks): it falls with reusable rockets, then orbital refuelling, then (very late) space elevators, and each drop opens new colony and industry options. The first viable Mars settlement, possible only in the Second Space Race or later, is a prestige marker that counts toward later triggers.
+
+**Outside the tiers:** collapse ages (below) pause tier progress until recovery; the **Fragmented Age** (hardened trade blocs) slows progress and ends when cross-bloc trade recovers.
+
+**Implementation note:** no era code or data until the eras milestone. Era state will be global and a pure function of sim state (current tier, which early ages have begun, one leaning score per late age), so it must stay deterministic and be saved. Its inputs are things Phase 1 already tracks or hooks: key techs held, resources exploited, launch cost per kg and automation share.
 
 ### Collapse ages
 
