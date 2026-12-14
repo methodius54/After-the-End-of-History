@@ -80,6 +80,8 @@ Each milestone lists its main new state (all named in the spec, so approved) and
 
 *Exit:* invariants hold (every unit produced is consumed, stored, written off or in transit; no price leaves 0.2–5× reference); a supply shock moves prices the way the gap rule says; clearing ~2,000 markets costs under 10 ms a tick.
 
+*Next (as of 2026-12-14):* 2.4, then 2.5. **Optimisation pass before the M2 exit check** (decided 2026-12-14, user): after 2.2b, market clearing is 3.1 ms a day median (7.8 ms on the slowest benchmark day) and a game year 2.51 s (1.87 before 2.2). The cost is spread over several full passes in `Markets` (demand by nation, four settlement passes), not one hotspot. Measure with the `perf-pass` skill once 2.4's networks and services are in; stop and optimise sooner if market clearing's median passes about 5 ms.
+
 ### M3. Pops and labour
 
 3.1 Pop spending in the spec's order (housing, debt service, needs, taxes and saving, budget shares), durables stocks, substitution, shortfalls and militancy and radicalism.
