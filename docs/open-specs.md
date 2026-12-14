@@ -16,34 +16,17 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14 (see Resolved).
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-025.
 
-#### SPEC-019: does a domestic sector corporation count as one seller in market concentration?
+#### SPEC-025: does a producer subsidy lower the asking price?
 
-- **Blocks:** nothing now. Until M4 the user chose (2026-12-14) to treat a domestic sector corporation as many small firms, adding nothing to HHI (SG-017). The design session's answer is still wanted before named corporations (M4) and the antitrust levers (spec 6) that read HHI.
-- **Question:** when HHI is computed from sellers' shares of a region's market for a good, how does a domestic sector corporation count?
-- **An answer needs:** the rule (one seller; many small firms adding nothing; or a fixed number of equal firms, with the number), and whether it changes once named corporations arrive (M4).
+- **Blocks:** nothing (raised 2026-12-14 while building 2.5a; the user approved 2.5a without settling it). Built as money only until answered: the subsidy is paid to sellers on top of their takings and `Pricing` is unchanged.
+- **Question:** spec 9.3 sets a markup good's asking price as P* = c (1 + μ) from unit cost. Does a producer subsidy at rate r of sale value enter it, for example P* = c (1 + μ) ÷ (1 + r) (the seller receives P (1 + r), so the same margin needs a lower price), or does the corporation keep its price and the subsidy only raises profit?
+- **An answer needs:** yes or no, and if yes the formula. Benchmark goods (gap rule) aren't affected either way until investment (M4) responds to profit.
 - **Known:**
-  - Until M4 every nation has one domestic sector corporation per industry (spec 6: it "owns everything else", so it stands in for the nation's smaller firms).
-  - Counted literally as one seller, a major nation alone in its regions is a monopolist in every industry (HHI = 1). Across markets the output-weighted HHI averages 0.66, which adds about 33 points of markup.
-  - Measured on seed 2037 by iterating P* = c(1 + μ) to a fixed point, with a placeholder 8% WACC and utilisation and inventory terms left out: manufactured prices settle at 0.93–2.34× reference (about 1.5× on average) with the HHI term, and 0.69–1.69× (about 1.1×) without it. Neither runs to the 5× bound.
-- **Starting point:** treating it as many small firms (adding nothing to HHI) keeps concentration a property of named corporations, which is where the antitrust levers act.
-
-
-#### SPEC-020: service quality's references
-
-- **Blocks:** nothing now (nothing reads quality until M3). Needed before M3, whose healthcare death-rate and education outcomes multiply by Q × served share, and so inherit any bias in Q's baseline.
-- **Question:** spec 4.2's Q = 0.5 × (staff per user ÷ reference) + 0.3 × staff education index + 0.2 × compute support index, with Q = 1 the 2037 OECD average. What are the reference staff per user, the education index's scale, and the compute support index's scale?
-- **An answer needs:** the reference staff per user per category (or how it's derived, e.g. from the recipe's staff per lot at 2037 OECD automation); the education index as a formula over staff education shares, normalised to 1 at the OECD average; and whether the compute index is compute support ÷ its 10% maximum or something else.
-- **Known:** implemented as stopgaps (SG-021): the staff term is capacity ÷ demand (capped at 1.5), education index 1, compute index the providers' output-weighted automation. On the test world quality sits at 0.80–0.90, not 1, because the compute index is near 0 at 2037 automation. If the OECD average is meant to be 1, either the terms are normalised to their 2037 values or the weights apply to deviations from them.
-- **Starting point:** normalising each term to its 2037 OECD value (so each is 1 at the average) keeps Q = 1 as the spec's baseline and lets outcomes read deviations.
-
-#### SPEC-021: the services stand-in buyer as a saved field
-
-- **Blocks:** nothing (raised for the record, under the `SimState` field rule). `Services.StandInBase` is a saved field the spec's `ServiceMarket` doesn't name.
-- **Question:** is the services layer's stand-in buyer covered by the stand-in decision of 2026-12-13 (SG-012, "a stand-in final buyer per market"), as the goods markets' `Markets.StandInBase` is?
-- **An answer needs:** yes (it goes when M3 and M6 bring pops' and the state's service demand), or another way to size demand until then.
-- **Known:** without it, the 7 categories no firm buys (everything but business services, and finance only once loans exist) have no demand at all, so their prices would fall to 0.2× reference and their providers would earn nothing. It's sized at start to take what firms leave of each pool's capacity, like the goods stand-in.
+  - As built, a subsidy only moves money until investment (M4) reads profit: no price or quantity changes the day it starts, so a player sees its cost but no effect on the market until then.
+  - With pass-through, a subsidised markup good gets cheaper within months (prices move at most 2% a month), so buyers in the region, including foreign nations' buyers, gain at once. That's the real effect of production subsidies (and why trade partners complain about them).
+- **Starting point:** pass-through, P* = c (1 + μ) ÷ (1 + r): it shows the player a visible effect now, and it's what a markup-pricing firm does.
 
 ## Resolved
 
@@ -66,9 +49,22 @@ All resolved on 2026-12-13 in the design sessions. Where the two documents diffe
 | SPEC-015: the sim calendar | Decided by the user 2026-12-13: a sim month is 30 ticks, a quarter 90, a year 360. Jobs stagger by `id % 30 == tick % 30` (monthly), `id % 90 == tick % 90` (quarterly) and `id % 360 == tick % 360` (yearly), where `id` is the state id or, for corporation jobs, the corporation id. The displayed calendar maps ticks to dates |
 | SPEC-016: Phase 1 scope, exit test and map | Decided by the user 2026-12-13: the consolidated spec defines Phase 1 (it replaces the `design.md` roadmap entry; no Unity work in Phase 1), built in the spec's section 19 order as milestones, each with its own exit check. Systems are built and tested on the generated test world, extended with nations, the 26 regions and establishments; the real 2037 Earth start state is separate work |
 
+### Resolved 2026-12-14, second round
+
+From the design session's second response of 2026-12-14, which also replaced `docs/phase1-economy-spec.md` with the consolidated spec (new: 1.1 modding, 1.2 eras, the admin fields in 3, 4.2's quality and stand-in notes, 5.6, 5.10, 6, 9.6's floors, caps and stand-in split, 9.8, 11.1, 18). Numbers marked *estimate* are first guesses kept in data.
+
+| Entry | Answer |
+| --- | --- |
+| SPEC-019: domestic sector corporation in HHI | Spec 6. It counts as N equal firms: adds share² ÷ N to the HHI, N a per-industry `EquivalentFirmCount` in data (*estimates*: chips, aircraft, chip tools 3–4; shipbuilding, defence, nuclear fuel, telecoms 5–6; vehicles, refining, pharma, mining, oil and gas 8–15; steel, chemicals, machinery, electronics 15–25; services 30; food, textiles, consumer goods 50–60; farms, construction, housing, hospitality 200). Replaces SG-017's "adds nothing" now; from M4 named corporations count at their real shares and only the domestic corporation's leftover share uses N |
+| SPEC-020: service quality references | Spec 4.2. Q = clamp(0, 1.5, 0.5 × min(1.5, S/S_ref) + 0.3 × E/E_ref + 0.2 × min(2, C/C_ref)), each term normalised to its 2037 OECD-average value per category: S_ref = the recipe's staff per lot at OECD-average 2037 automation × OECD-average use per head; E = staff education index (tertiary 1.0, secondary 0.6, basic 0.3), E_ref the OECD-average staffing's index; C_ref = the OECD-average 2037 compute share for the category. Replaces SG-021's quality stopgap |
+| SPEC-021: services stand-in as a saved field | Spec 4.2 and `ServiceMarket` (3). Yes, covered by SG-012: `Services.StandInBase` is a temporary saved field; pops' part goes in M3, the state's in M6 |
+| SPEC-022: price floors | Spec 9.6. (1) Top-up: while the regional price is below the floor, the nation's sellers are paid the floor on all their sales; the state pays the difference (recorded). (2) Support buying counts as state-class demand (9.8 class 3) on the same day, so the gap rule lifts the regional price toward the floor (and neighbours' prices in a shared region). Storable goods only; support stocks carry the stockpile admin burden |
+| SPEC-023: price caps | Spec 9.6. (1) Goods now (2.5b); electricity once the goods version passes its tests, inside `Markets.AllocateNetworks`; no compute or telecoms caps in Phase 1; housing uses rent control. (2) No black market until admin coverage and friction are coded (a stopgap); then off-book share = min(0.25, 0.5 × (P_uncapped ÷ cap − 1)) × (1 − 0.5 × min(c, 1)) × (1 + F), sold at the uncapped price, untaxed. (3) Contracts priced above the cap are paid at the cap; the seller may end the contract at its next renewal without penalty |
+| SPEC-024: the stand-in buyer's nation | Spec 9.6. The goods stand-in is split between a region's nations by population share, recounted when used, no new saved field. Each slice demands base × reference ÷ the price it faces. Replaced in M3 |
+
 ### Resolved 2026-12-14
 
-From the design session's response of 2026-12-14; these answers are the full record (the section numbers refer to the consolidated spec's numbering, but that text was not written out separately, so `docs/phase1-economy-spec.md` is unchanged). Numbers marked *estimate* are first guesses kept in data, to tune in playtests.
+From the design session's response of 2026-12-14; these answers are the full record (the section numbers refer to the consolidated spec's numbering, written into `docs/phase1-economy-spec.md` with the second round). Numbers marked *estimate* are first guesses kept in data, to tune in playtests.
 
 | Entry | Answer |
 | --- | --- |

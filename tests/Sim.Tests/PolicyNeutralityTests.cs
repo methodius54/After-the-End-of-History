@@ -1,0 +1,62 @@
+using System.Runtime.InteropServices;
+using Sim.Core;
+
+namespace Sim.Tests;
+
+/// <summary>
+/// Policy levers at their default (no subsidy) must change nothing: the state the sim had
+/// before the levers existed is reproduced exactly. The full state hash can't show this, since
+/// the levers' own fields are in it, so this hashes every field except theirs and compares
+/// with the value recorded before step 2.5a.
+/// </summary>
+public class PolicyNeutralityTests
+{
+    /// <summary>The policy fields added since the recording (prefixes of their visit names).</summary>
+    private static readonly string[] PolicyFields = { "Nations.Subsidy", "Nations.PolicyCost" };
+
+    /// <summary>
+    /// Recorded on <c>main</c> at a7941fe (before 2.5a): seed 2037, 90 ticks, no commands.
+    /// Update it only for a change that is meant to move the economy, and say so.
+    /// </summary>
+    private const ulong RecordedBefore25a = 0xCB6D26E3ECFC7183UL;
+
+    [Fact]
+    public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()
+    {
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
+        for (int t = 0; t < 90; t++)
+            SimTick.Run(state);
+        Assert.Equal(RecordedBefore25a.ToString("X16"), HashWithoutPolicies(state).ToString("X16"));
+    }
+
+    internal static ulong HashWithoutPolicies(SimState state)
+    {
+        var visitor = new Visitor { Hash = StateHash.OffsetBasis };
+        SimStateFields.Visit(state, ref visitor);
+        return visitor.Hash;
+    }
+
+    private struct Visitor : IStateFieldVisitor
+    {
+        public ulong Hash;
+
+        public void Count(string name, int value) => Hash = StateHash.AddBytes(Hash, BitConverter.GetBytes(value));
+        public void Tick(ref int tick) => Hash = StateHash.AddBytes(Hash, BitConverter.GetBytes(tick));
+
+        public void Random(SimRandom random)
+        {
+            var words = new ulong[SimRandom.StateLength];
+            random.CopyStateTo(words);
+            Hash = StateHash.AddBytes(Hash, MemoryMarshal.AsBytes(words.AsSpan()));
+        }
+
+        public void Array<T>(string name, T[] array) where T : unmanaged
+        {
+            foreach (var prefix in PolicyFields)
+                if (name.StartsWith(prefix, StringComparison.Ordinal))
+                    return;
+            Hash = StateHash.AddBytes(Hash, BitConverter.GetBytes(array.Length));
+            Hash = StateHash.AddBytes(Hash, MemoryMarshal.AsBytes(array.AsSpan()));
+        }
+    }
+}

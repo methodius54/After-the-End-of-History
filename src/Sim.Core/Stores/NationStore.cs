@@ -16,8 +16,28 @@ namespace Sim.Core.Stores
     }
 
     /// <summary>
-    /// Nations (Phase 1 spec section 3, "Nation"). Only the allocation fields exist so far;
-    /// policies, budgets and the rest arrive with their systems.
+    /// The subsidy levers (Phase 1 spec 9.6, 9.8), as rates: shares of the value of a sale.
+    /// Append only: the values index <see cref="NationStore.SubsidyRate"/> and the save format.
+    /// </summary>
+    public enum SubsidyKind : byte
+    {
+        /// <summary>The nation's sellers of the good get this share of their takings on top, from the state.</summary>
+        Producer = 0,
+        /// <summary>
+        /// The nation's establishments (buyer classes 0 and 1, contract and firm spot) pay this
+        /// share less for the good; the state pays it to the sellers, whose takings don't change.
+        /// </summary>
+        ConsumerFirms = 1,
+        /// <summary>
+        /// The nation's households (buyer class 2) face the price less this share. Until M3 that
+        /// is the nation's slice of the stand-in buyer (SPEC-024), which then buys more.
+        /// </summary>
+        ConsumerPops = 2,
+    }
+
+    /// <summary>
+    /// Nations (Phase 1 spec section 3, "Nation"). The allocation fields and the subsidy policies
+    /// so far; budgets and the rest arrive with their systems.
     /// </summary>
     public sealed class NationStore
     {
@@ -30,17 +50,41 @@ namespace Sim.Core.Stores
         /// </summary>
         public readonly byte[] Priority;
 
-        public NationStore(int count, int buildingCount)
+        /// <summary>Number of <see cref="SubsidyKind"/> values.</summary>
+        public const int SubsidyKinds = 3;
+
+        /// <summary>
+        /// Subsidy rates (spec: <c>Nation.Policies</c>, subsidies), 0 to 1:
+        /// [(nation × product count + product) × <see cref="SubsidyKinds"/> + kind]. Set by
+        /// command; only goods (not housing) and networks can be subsidised.
+        /// </summary>
+        public readonly Fixed[] SubsidyRate;
+        /// <summary>
+        /// What each subsidy cost the state today, in money units, laid out like
+        /// <see cref="SubsidyRate"/> (spec 9.6: every policy shows its budget cost). Written daily
+        /// by <c>Systems.Markets</c>. STOPGAP(SG-022): paid from nowhere until state budgets (M6).
+        /// </summary>
+        public readonly Fixed[] PolicyCost;
+
+        public NationStore(int count, int buildingCount, int productCount)
         {
             Regime = new AllocationRegime[count];
             Priority = new byte[count * buildingCount];
+            SubsidyRate = new Fixed[count * productCount * SubsidyKinds];
+            PolicyCost = new Fixed[count * productCount * SubsidyKinds];
         }
+
+        /// <summary>The index of a nation's subsidy of one kind on one product.</summary>
+        public static int SubsidyIndex(int nation, int product, int productCount, SubsidyKind kind) =>
+            (nation * productCount + product) * SubsidyKinds + (int)kind;
 
         /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>
         public void VisitArrays<TVisitor>(ref TVisitor visitor) where TVisitor : struct, IStateFieldVisitor
         {
             visitor.Array("Nations.Regime", Regime);
             visitor.Array("Nations.Priority", Priority);
+            visitor.Array("Nations.SubsidyRate", SubsidyRate);
+            visitor.Array("Nations.PolicyCost", PolicyCost);
         }
     }
 }

@@ -53,7 +53,7 @@ public class DeterminismTests
 
     /// <summary>
     /// Realistic traffic: on some ticks, commands from up to three player slots, a mix of
-    /// accepted ones and ones validation rejects (bad pop index, out-of-range value, unknown type).
+    /// accepted subsidies and ones validation rejects (bad product, out-of-range rate, unknown type).
     /// </summary>
     private static CommandLog BuildLog(ulong seedForTraffic, int changeTick = -1)
     {
@@ -62,25 +62,13 @@ public class DeterminismTests
         var log = new CommandLog();
         for (int tick = 0; tick < Ticks; tick++)
         {
-            if (!random.Chance(Fixed.FromRatio(1, 5)))
+            bool traffic = random.Chance(Fixed.FromRatio(1, 5));
+            if (!traffic && tick != changeTick) // the changed log always has traffic on its tick
                 continue;
 
             int sequence = 0;
             for (byte slot = 0; slot < 3; slot++)
-            {
-                int pop = random.NextInt(80_000);
-                var wealth = Fixed.FromRaw(random.NextInt(10 * (int)Fixed.Scale + 1));
-                if (tick == changeTick && slot == 0)
-                    wealth = Fixed.FromInt(10) - wealth + Fixed.FromRaw(1); // a different, still valid value
-                log.Add(Command.DebugSetPopWealth(tick, slot, sequence++, pop, wealth));
-
-                switch (random.NextInt(4))
-                {
-                    case 0: log.Add(Command.DebugSetPopWealth(tick, slot, sequence++, pop: -5, wealth)); break;
-                    case 1: log.Add(Command.DebugSetPopWealth(tick, slot, sequence++, pop, Fixed.FromInt(50))); break;
-                    case 2: log.Add(new Command(tick, slot, sequence++, (CommandType)777, 1, 2, 3, 4)); break;
-                }
-            }
+                sequence = TestCommands.AddTraffic(log, random, tick, slot, sequence, changeRate: tick == changeTick && slot == 0);
         }
         return log;
     }

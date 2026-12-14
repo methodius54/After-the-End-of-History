@@ -42,7 +42,15 @@ namespace Sim.Core.Systems
     /// </para>
     /// <para>
     /// STOPGAP(SG-012): the stand-in final buyer takes its base quantity × reference ÷ price (it
-    /// spends a fixed amount), paid from nowhere.
+    /// spends a fixed amount), paid from nowhere. Where a nation subsidises pops' purchases it is
+    /// split into nations' slices by population, each facing its own price (SPEC-024).
+    /// </para>
+    /// <para>
+    /// <b>Subsidies</b> (spec 9.6, 9.8; step 2.5a) move money in settlement, not quantities (except
+    /// the pops slice above): a producer subsidy pays the nation's sellers a share of their
+    /// takings on top; a consumer subsidy for firms takes a share off what the nation's
+    /// establishments pay, sellers still getting the whole payment. Each day's cost is recorded
+    /// in <c>Nations.PolicyCost</c>. STOPGAP(SG-022): paid from nowhere, in full at once.
     /// </para>
     /// <para>No allocation.</para>
     /// </remarks>
@@ -147,13 +155,64 @@ namespace Sim.Core.Systems
             return Fixed.Clamp(price + move, referenceBatchPrice * MinPriceFactor, referenceBatchPrice * MaxPriceFactor);
         }
 
-        /// <summary>The stand-in buyer's demand today: base × reference ÷ price.</summary>
+        /// <summary>
+        /// The stand-in buyer's demand today: base × reference ÷ price. Where a nation in the
+        /// region subsidises pops' purchases of the good, the stand-in is split into the region's
+        /// nations' slices by population (SPEC-024), each demanding its share of the base ×
+        /// reference ÷ the price it faces (<see cref="StandInSlice"/>), and this is their sum.
+        /// </summary>
         public static Fixed StandInDemand(SimState state, int market)
         {
             Fixed baseQty = state.Markets.StandInBase[market];
-            return baseQty == Fixed.Zero
-                ? Fixed.Zero
-                : Fixed.MulDiv(baseQty, ReferenceBatchPrice(state, market), state.Markets.Price[market]);
+            if (baseQty == Fixed.Zero)
+                return Fixed.Zero;
+            if (!HasPopsSubsidy(state, market))
+                return Fixed.MulDiv(baseQty, ReferenceBatchPrice(state, market), state.Markets.Price[market]);
+            var scratch = state.Scratch;
+            int region = market / state.Data.Products.Count;
+            Fixed total = Fixed.Zero;
+            int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+            for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+                total += StandInSlice(state, market, pair, out _);
+            return total;
+        }
+
+        /// <summary>
+        /// True if the stand-in in this market is split into slices today: a regional market
+        /// where a nation present subsidises pops' purchases of its good, in a region with people.
+        /// </summary>
+        private static bool HasPopsSubsidy(SimState state, int market)
+        {
+            var scratch = state.Scratch;
+            if (scratch.PopsSubsidyActive == 0 || market >= state.Markets.RegionalCount)
+                return false;
+            int products = state.Data.Products.Count;
+            int region = market / products, product = market - region * products;
+            if (scratch.RegionPopulation[region] == Fixed.Zero)
+                return false;
+            int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+            for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+                if (state.Nations.SubsidyRate[NationStore.SubsidyIndex(scratch.PairNation[pair], product, products, SubsidyKind.ConsumerPops)] != Fixed.Zero)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// One nation's slice of the stand-in (SPEC-024): base × its population share ×
+        /// reference ÷ the price it faces, the market price less its pops subsidy, no lower than
+        /// 0.2× reference (the price floor, so a 100% subsidy doesn't divide by zero).
+        /// </summary>
+        private static Fixed StandInSlice(SimState state, int market, int pair, out Fixed rate)
+        {
+            var scratch = state.Scratch;
+            int products = state.Data.Products.Count;
+            int region = market / products;
+            rate = state.Nations.SubsidyRate[NationStore.SubsidyIndex(scratch.PairNation[pair], market - region * products, products, SubsidyKind.ConsumerPops)];
+            Fixed reference = ReferenceBatchPrice(state, market);
+            Fixed price = state.Markets.Price[market];
+            Fixed faced = Fixed.Max(price - price * rate, reference * MinPriceFactor);
+            Fixed share = Fixed.MulDiv(state.Markets.StandInBase[market], scratch.PairPopulation[pair], scratch.RegionPopulation[region]);
+            return Fixed.MulDiv(share, reference, faced);
         }
 
         /// <summary>True for a regional market in a network (electricity, compute, telecoms).</summary>
@@ -331,6 +390,7 @@ namespace Sim.Core.Systems
                 }
                 scratch.RegionPairCount[r] = pairs - scratch.RegionPairStart[r];
             }
+            CountPairPopulations(state, pairs);
             int used = pairs * state.Data.Products.Count;
             Array.Clear(scratch.PriorityDemand, 0, used);
             Array.Clear(scratch.OtherDemand, 0, used);
@@ -340,6 +400,42 @@ namespace Sim.Core.Systems
             Array.Clear(scratch.OtherBoughtSoFar, 0, used);
             Array.Clear(scratch.PriorityGrant, 0, used);
             Array.Clear(scratch.OtherGrant, 0, used);
+        }
+
+        /// <summary>
+        /// Sets <see cref="SimScratch.PopsSubsidyActive"/>, and while any nation subsidises pops'
+        /// purchases counts the people in each pair and region (SPEC-024: recounted when used,
+        /// so it follows population with no saved field).
+        /// </summary>
+        private static void CountPairPopulations(SimState state, int pairs)
+        {
+            var scratch = state.Scratch;
+            var rates = state.Nations.SubsidyRate;
+            scratch.PopsSubsidyActive = 0;
+            for (int i = (int)SubsidyKind.ConsumerPops; i < rates.Length; i += NationStore.SubsidyKinds)
+            {
+                if (rates[i] != Fixed.Zero)
+                {
+                    scratch.PopsSubsidyActive = 1;
+                    break;
+                }
+            }
+            if (scratch.PopsSubsidyActive == 0)
+                return;
+            Array.Clear(scratch.PairPopulation, 0, pairs);
+            Array.Clear(scratch.RegionPopulation, 0, state.Regions.Count);
+            int nations = state.NationCount;
+            for (int st = 0; st < state.States.Count; st++)
+            {
+                long people = 0;
+                int popEnd = state.States.PopStart[st] + state.States.PopCount[st];
+                for (int pop = state.States.PopStart[st]; pop < popEnd; pop++)
+                    people += state.Pops.Size[pop];
+                int region = state.States.Region[st];
+                Fixed count = Fixed.FromInt(people);
+                scratch.PairPopulation[scratch.PairOf[region * nations + state.States.Owner[st]]] += count;
+                scratch.RegionPopulation[region] += count;
+            }
         }
 
         /// <summary>
@@ -564,12 +660,16 @@ namespace Sim.Core.Systems
             int buildings = data.Buildings.Count;
             int products = data.Products.Count;
             var networks = data.Networks;
+            var rates = state.Nations.SubsidyRate;
+            var cost = state.Nations.PolicyCost;
+            Array.Clear(cost, 0, cost.Length); // today's policy costs start here (settlement's first payments); STOPGAP(SG-022): from nowhere
             // Idle establishments order nothing: only the active ones buy.
             for (int a = 0; a < scratch.ActiveCount; a++)
             {
                 int e = scratch.Active[a];
                 int s = e / buildings, b = e - s * buildings;
                 int marketBase = state.States.Region[s] * products;
+                int nation = state.States.Owner[s];
                 Fixed paid = Fixed.Zero;
                 int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
                 int groupBase = -1;
@@ -610,7 +710,7 @@ namespace Sim.Core.Systems
                     est.InputStock[stockRow] += contractBought + spotBought;
                     scratch.MarketBought[m] += contractBought + spotBought;
                     scratch.BuyerPaid[m] += payment;
-                    paid += payment;
+                    paid += payment - FirmSubsidy(rates, cost, nation, product, products, payment);
                 }
                 // Networks: what it drew today, within its grant.
                 for (int n = 0; n < networks.Count; n++)
@@ -624,11 +724,26 @@ namespace Sim.Core.Systems
                     Fixed payment = Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
                     scratch.MarketBought[m] += bought;
                     scratch.BuyerPaid[m] += payment;
-                    paid += payment;
+                    paid += payment - FirmSubsidy(rates, cost, nation, product, products, payment);
                 }
                 if (paid != Fixed.Zero)
                     Production.PayOwners(state, e, -paid);
             }
+        }
+
+        /// <summary>
+        /// The state's part of a firm's payment under the nation's consumer subsidy for firms
+        /// (classes 0 and 1): recorded as a policy cost, and taken off what the buyer pays.
+        /// Sellers still get the whole payment.
+        /// </summary>
+        private static Fixed FirmSubsidy(Fixed[] rates, Fixed[] cost, int nation, int product, int products, Fixed payment)
+        {
+            int i = NationStore.SubsidyIndex(nation, product, products, SubsidyKind.ConsumerFirms);
+            if (rates[i] == Fixed.Zero)
+                return Fixed.Zero;
+            Fixed subsidy = payment * rates[i];
+            cost[i] += subsidy;
+            return subsidy;
         }
 
         private static void StandInPayments(SimState state)
@@ -639,8 +754,36 @@ namespace Sim.Core.Systems
             for (int m = 0; m < markets.Count; m++)
             {
                 Fixed taken = scratch.MarketSold[m] - scratch.MarketBought[m];
-                if (taken > Fixed.Zero)
-                    scratch.BuyerPaid[m] += Fixed.MulDiv(taken, markets.Price[m], products.Batch[MarketProduct(state, m)]);
+                if (taken <= Fixed.Zero)
+                    continue;
+                Fixed value = Fixed.MulDiv(taken, markets.Price[m], products.Batch[MarketProduct(state, m)]);
+                scratch.BuyerPaid[m] += value; // STOPGAP(SG-012): from nowhere
+                if (HasPopsSubsidy(state, m))
+                    RecordPopsSubsidies(state, m, value);
+            }
+        }
+
+        /// <summary>
+        /// The state's part of what the stand-in paid, for each subsidising nation's slice: the
+        /// slice's share of what was taken × its rate. The whole stand-in is paid from nowhere
+        /// until M3 (STOPGAP(SG-012)), so this only records the cost.
+        /// </summary>
+        private static void RecordPopsSubsidies(SimState state, int market, Fixed value)
+        {
+            var scratch = state.Scratch;
+            int products = state.Data.Products.Count;
+            int region = market / products, product = market - region * products;
+            Fixed total = StandInDemand(state, market);
+            if (total == Fixed.Zero)
+                return;
+            int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+            for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+            {
+                Fixed slice = StandInSlice(state, market, pair, out Fixed rate);
+                if (rate == Fixed.Zero)
+                    continue;
+                int i = NationStore.SubsidyIndex(scratch.PairNation[pair], product, products, SubsidyKind.ConsumerPops);
+                state.Nations.PolicyCost[i] += Fixed.MulDiv(value, slice, total) * rate;
             }
         }
 
@@ -651,8 +794,12 @@ namespace Sim.Core.Systems
             var scratch = state.Scratch;
             int buildings = data.Buildings.Count;
             int lines = data.Lines.Count;
+            int products = data.Products.Count;
+            var rates = state.Nations.SubsidyRate;
+            var cost = state.Nations.PolicyCost;
             for (int s = 0; s < state.States.Count; s++)
             {
+                int nation = state.States.Owner[s];
                 for (int b = 0; b < buildings; b++)
                 {
                     Fixed received = Fixed.Zero;
@@ -669,8 +816,17 @@ namespace Sim.Core.Systems
                         Fixed upTo = scratch.SellerValue[m] == Fixed.Zero
                             ? Fixed.Zero
                             : Fixed.MulDiv(scratch.ValueSoFar[m], scratch.BuyerPaid[m], scratch.SellerValue[m]);
-                        received += upTo - scratch.PaidSoFar[m];
+                        Fixed takings = upTo - scratch.PaidSoFar[m];
                         scratch.PaidSoFar[m] = upTo;
+                        received += takings;
+                        // Producer subsidy: a share of the takings on top, from the state (STOPGAP(SG-022): from nowhere).
+                        int i = NationStore.SubsidyIndex(nation, product, products, SubsidyKind.Producer);
+                        if (rates[i] != Fixed.Zero)
+                        {
+                            Fixed subsidy = takings * rates[i];
+                            cost[i] += subsidy;
+                            received += subsidy;
+                        }
                     }
                     if (received != Fixed.Zero)
                         Production.PayOwners(state, s * buildings + b, received);

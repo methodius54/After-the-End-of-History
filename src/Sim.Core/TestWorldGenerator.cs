@@ -478,7 +478,7 @@ namespace Sim.Core
             int buildings = data.Buildings.Count;
             int healthcare = System.Array.IndexOf(data.Products.Id, "healthcare") - first;
             int education = System.Array.IndexOf(data.Products.Id, "education") - first;
-            int administration = System.Array.IndexOf(data.Products.Id, "administration") - first;
+            int administration = Systems.Services.AdministrationCategory(data);
             int averageHealthcare = 0, averageEducation = 0;
             for (int m = 0; m < DataCounts.Majors; m++)
             {

@@ -83,7 +83,7 @@ namespace Sim.Core
             Corporations = new CorporationStore(counts.Corporations);
             Establishments = new EstablishmentStore(counts.States, data.Buildings.Count, data.Lines.Count, data.StockSlots.TotalSlots);
             Markets = new MarketStore(counts.Regions, data.Products.Count, counts.States);
-            Nations = new NationStore(counts.Nations, data.Buildings.Count);
+            Nations = new NationStore(counts.Nations, data.Buildings.Count, data.Products.Count);
             Services = new ServiceStore(counts.States, data.ServiceCount);
             Scratch = new SimScratch(this);
         }

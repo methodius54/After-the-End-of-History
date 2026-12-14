@@ -213,6 +213,13 @@ namespace Sim.Core
                 if (flag > 1)
                     return "a nation's priority list holds a value other than 0 or 1.";
             var goods = state.Data.Products;
+            for (int i = 0; i < state.Nations.SubsidyRate.Length; i++)
+            {
+                Fixed rate = state.Nations.SubsidyRate[i];
+                int product = i / Stores.NationStore.SubsidyKinds % goods.Count;
+                if (rate < Fixed.Zero || rate > Fixed.One || (rate != Fixed.Zero && !Systems.Markets.IsRegionalProduct(goods, product)))
+                    return $"subsidy entry {i}'s rate {rate} is outside 0 to 1, or set on a product that can't be subsidised.";
+            }
             int lineCount = state.Data.Lines.Count;
             for (int row = 0; row < est.LineRowCount; row++)
             {
@@ -233,7 +240,7 @@ namespace Sim.Core
             }
             var services = state.Services;
             int categories = state.Data.ServiceCount;
-            int administration = System.Array.IndexOf(goods.Id, "administration") - state.Data.FirstService;
+            int administration = Systems.Services.AdministrationCategory(state.Data);
             for (int r = 0; r < services.Count; r++)
             {
                 Fixed reference = Systems.Services.ReferenceBatchPrice(state.Data, r % categories);

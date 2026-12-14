@@ -8,10 +8,21 @@ namespace Sim.Core.Commands
     {
         None = 0,
 
+        // 1 was DebugSetPopWealth (SG-006, removed in 2.5a). Never reuse it.
+
         /// <summary>
-        /// Debug only: sets one pop's wealth. Target0 = pop index, Value0 = wealth (raw Fixed, 0 to 10).
+        /// Sets one of the issuing nation's subsidy rates (Phase 1 spec 9.6). Target0 = product
+        /// (a good other than housing, or a network), Target1 = <see cref="Stores.SubsidyKind"/>,
+        /// Value0 = rate (raw Fixed, 0 to 1; 0 ends the subsidy).
         /// </summary>
-        // STOPGAP(SG-006): debug command used to exercise the command path. See docs/stopgaps.md.
-        DebugSetPopWealth = 1,
+        SetSubsidy = 2,
+
+        /// <summary>
+        /// Sets the public share of a service category in one of the issuing nation's states
+        /// (Phase 1 spec 4.2's provision model). Target0 = state, Target1 = service category
+        /// (0 to the category count − 1, in product order), Value0 = share (raw Fixed, 0 to 1).
+        /// Administration is always fully public and can't be set.
+        /// </summary>
+        SetServicePublicShare = 3,
     }
 }

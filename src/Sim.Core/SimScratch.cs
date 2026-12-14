@@ -82,6 +82,14 @@ namespace Sim.Core
         /// <summary>The nation of each pair.</summary>
         public readonly int[] PairNation;
         /// <summary>
+        /// 1 if any nation has a consumer subsidy for pops today, else 0, set with the pairs. Only
+        /// then are <see cref="PairPopulation"/> and <see cref="RegionPopulation"/> counted, and
+        /// the stand-in buyer split into nations' slices (SPEC-024).
+        /// </summary>
+        public int PopsSubsidyActive;
+        /// <summary>People in each pair's states, and in each region; counted only while <see cref="PopsSubsidyActive"/>.</summary>
+        public readonly Fixed[] PairPopulation, RegionPopulation;
+        /// <summary>
         /// Per buyer group, [pair × product count + product]: establishments' spot demand split
         /// into the nation's priority-list buyers and the rest; what the allocation grants each;
         /// and the running totals of the cumulative share-out within each.
@@ -134,6 +142,8 @@ namespace Sim.Core
             RegionPairStart = new int[state.Regions.Count];
             RegionPairCount = new int[state.Regions.Count];
             PairNation = new int[pairs];
+            PairPopulation = new Fixed[pairs];
+            RegionPopulation = new Fixed[state.Regions.Count];
             int groups = pairs * state.Data.Products.Count;
             PriorityDemand = new Fixed[groups];
             OtherDemand = new Fixed[groups];
