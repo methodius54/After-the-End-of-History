@@ -122,6 +122,20 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** each item's system arrives: M4 (HHI with named corporations, intangibles, buyer shares), M6 (inflation expectations).
 - **How:** add each term in `Pricing.TargetPrice` and `MoveToward`'s limit, and a buyer-share weight in `Markets` settlement.
 
+### SG-018: the planned regime allocates like the state-guided one, and the priority list's proxies
+
+- **Where:** `AllocationRegime.Planned` in `src/Sim.Core/Stores/NationStore.cs`; the `priority` column of `data/buildings.csv` (tagged in its comments).
+- **Why:** under a planned regime the state sets prices and a full priority order for every good (spec 9.7). No nation starts planned and nothing can switch regime yet (reforms, M6), so it is allocated like a state-guided nation (priority list first) and its prices still move. The default priority list names "state-owned establishments", and state ownership doesn't exist until share registers (M4); government offices stand in for them.
+- **Remove when:** regime reforms and price controls exist (M2.5 price levers, M6 reforms), and state ownership (M4).
+- **How:** give planned nations a full priority order and fixed prices; put state-owned establishments on the list by ownership.
+
+### SG-019: made-to-order goods are rationed, not queued
+
+- **Where:** `Markets.AllocateShortages` in `src/Sim.Core/Systems/Markets.cs`.
+- **Why:** spec 9.4 replaces rationing with order backlogs (lead times of 6–36 months) for aircraft, ships, chip tools, armoured vehicles, military aircraft, missiles and naval vessels. Their buyers today are only fabs' chip-tool upkeep, a few makers buying their own outputs, and the stand-in; the real buyers (investment, M4, and state procurement, M6) don't exist yet. Plan step 2.2's backlogs move to M4/M6 (decided 2026-12-14).
+- **Remove when:** investment (M4) or state procurement (M6), whichever comes first.
+- **How:** an order queue per made-to-order market (the spec's `Establishment.Backlog`), filled in order, with the backlog raising the quoted price.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.

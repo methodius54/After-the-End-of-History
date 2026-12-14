@@ -16,8 +16,8 @@ namespace Sim.Core.Stores
     /// reference price × batch and stay within 0.2–5× that (spec 9.2).
     /// </para>
     /// <para>
-    /// Demand by buyer class (the spec's <c>DemandByClass[5]</c>) waits on SPEC-018: the spec
-    /// doesn't name the five classes. Until then <see cref="Demand"/> is the total.
+    /// Demand is kept by buyer class (<see cref="DemandByClass"/>, SPEC-018) as well as in
+    /// total (<see cref="Demand"/>, which the gap rule reads); the two always agree.
     /// </para>
     /// </remarks>
     public sealed class MarketStore
@@ -53,6 +53,15 @@ namespace Sim.Core.Stores
         /// for goods not priced by benchmark. Written by <c>Systems.Markets</c>.
         /// </summary>
         public readonly Fixed[] WorldPrice;
+        /// <summary>
+        /// Today's demand by buyer class (SPEC-018): [market × <see cref="BuyerClasses"/> +
+        /// class], in the class order of <see cref="BuyerClass"/>, summing to <see cref="Demand"/>.
+        /// Written by <c>Systems.Markets</c>.
+        /// </summary>
+        public readonly Fixed[] DemandByClass;
+
+        /// <summary>The five buyer classes (SPEC-018).</summary>
+        public const int BuyerClasses = 5;
 
         public MarketStore(int regionCount, int productCount, int stateCount)
         {
@@ -65,6 +74,7 @@ namespace Sim.Core.Stores
             StandInBase = new Fixed[Count];
             Basis = new Fixed[Count];
             WorldPrice = new Fixed[productCount];
+            DemandByClass = new Fixed[Count * BuyerClasses];
         }
 
         /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>
@@ -77,6 +87,26 @@ namespace Sim.Core.Stores
             visitor.Array("Markets.StandInBase", StandInBase);
             visitor.Array("Markets.Basis", Basis);
             visitor.Array("Markets.WorldPrice", WorldPrice);
+            visitor.Array("Markets.DemandByClass", DemandByClass);
         }
+    }
+
+    /// <summary>
+    /// Buyer classes of a market (SPEC-018), in the order shortages serve them: contracts
+    /// first, then the rest shared between nations (and the export bucket), each nation
+    /// serving its own buyers in its regime's order.
+    /// </summary>
+    public enum BuyerClass
+    {
+        /// <summary>Establishments' contracted share of their inputs (spec 9.7). Empty until M2.2b.</summary>
+        Contract,
+        /// <summary>Establishments buying spot; split into priority-list and other buyers when allocating.</summary>
+        FirmSpot,
+        /// <summary>Pops (M3). For now the stand-in final buyer (STOPGAP(SG-012)).</summary>
+        Pops,
+        /// <summary>The state: procurement, public provision (M6).</summary>
+        State,
+        /// <summary>Export buyers (M8).</summary>
+        Export,
     }
 }

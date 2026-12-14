@@ -89,6 +89,8 @@ namespace Sim.Core.Data
         /// <summary>Grouping only: extraction, processing, advanced, consumer, defence, energy, services.</summary>
         public readonly string[] Category;
         public readonly bool[] StateOwnedOnly;
+        /// <summary>On state-guided nations' default priority list of strategic sectors (Phase 1 spec 9.7).</summary>
+        public readonly bool[] DefaultPriority;
         public readonly int[] LineStart;
         public readonly int[] LineCount;
 
@@ -99,6 +101,7 @@ namespace Sim.Core.Data
             Name = new string[count];
             Category = new string[count];
             StateOwnedOnly = new bool[count];
+            DefaultPriority = new bool[count];
             LineStart = new int[count];
             LineCount = new int[count];
         }
