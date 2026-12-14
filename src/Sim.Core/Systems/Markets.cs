@@ -175,20 +175,22 @@ namespace Sim.Core.Systems
             {
                 int s = e / buildings, b = e - s * buildings;
                 bool producer = networks.BuildingMakes[b] != 0;
+                int marketBase = state.States.Region[s] * products;
+                int groupBase = BuyerGroupBase(state, s, b, out bool priority);
                 for (int n = 0; n < networkCount; n++)
                 {
                     Fixed order = scratch.NetworkOrder[e * networkCount + n];
                     if (order == Fixed.Zero)
                         continue;
                     int product = networks.Product[n];
-                    int m = RegionalMarket(state, s, product);
+                    int m = marketBase + product;
                     markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += order;
                     if (producer)
                     {
                         scratch.ProducerDemand[m] += order;
                         continue;
                     }
-                    int group = BuyerGroup(state, s, b, product, out bool priority);
+                    int group = groupBase + product;
                     if (priority)
                         scratch.PriorityDemand[group] += order;
                     else
@@ -243,6 +245,8 @@ namespace Sim.Core.Systems
             {
                 int s = e / buildings, b = e - s * buildings;
                 bool producer = networks.BuildingMakes[b] != 0;
+                int marketBase = state.States.Region[s] * products;
+                int groupBase = BuyerGroupBase(state, s, b, out bool priority);
                 for (int n = 0; n < networkCount; n++)
                 {
                     int i = e * networkCount + n;
@@ -251,7 +255,7 @@ namespace Sim.Core.Systems
                     if (order != Fixed.Zero)
                     {
                         int product = networks.Product[n];
-                        int m = RegionalMarket(state, s, product);
+                        int m = marketBase + product;
                         if (markets.Demand[m] > markets.Supply[m])
                         {
                             if (producer)
@@ -262,7 +266,7 @@ namespace Sim.Core.Systems
                             }
                             else
                             {
-                                int g = BuyerGroup(state, s, b, product, out bool priority);
+                                int g = groupBase + product;
                                 grant = priority
                                     ? ShareOut(order, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
                                     : ShareOut(order, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
@@ -278,7 +282,7 @@ namespace Sim.Core.Systems
         /// Numbers the (region, nation) pairs present today from the states' owners, region by
         /// region in ascending nation order, into the scratch pair tables.
         /// </summary>
-        private static void BuildPairs(SimState state)
+        internal static void BuildPairs(SimState state)
         {
             var scratch = state.Scratch;
             int nations = state.NationCount;
@@ -312,16 +316,18 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>
-        /// The buyer group of an establishment's order: its (region, nation) pair and the good,
-        /// and whether it is on its nation's priority list (state-guided and planned regimes only).
+        /// Where an establishment's buyer groups start: a group is its (region, nation) pair and
+        /// the good, so the group of an order for product p is this + p. Also whether the
+        /// establishment is on its nation's priority list (state-guided and planned regimes only).
+        /// The same for every order of the establishment, so callers look it up once.
         /// </summary>
-        private static int BuyerGroup(SimState state, int stateId, int building, int product, out bool priority)
+        private static int BuyerGroupBase(SimState state, int stateId, int building, out bool priority)
         {
             int nation = state.States.Owner[stateId];
             priority = state.Nations.Regime[nation] != AllocationRegime.Market
                        && state.Nations.Priority[nation * state.Data.Buildings.Count + building] != 0;
             int pair = state.Scratch.PairOf[state.States.Region[stateId] * state.NationCount + nation];
-            return pair * state.Data.Products.Count + product;
+            return pair * state.Data.Products.Count;
         }
 
         /// <summary>
@@ -330,13 +336,14 @@ namespace Sim.Core.Systems
         /// in <see cref="MarketStore.Demand"/>. Sets each market's overall fill ratio and clears
         /// its share-out counters.
         /// </summary>
-        private static void CollectDemand(SimState state)
+        internal static void CollectDemand(SimState state)
         {
             var data = state.Data;
             var markets = state.Markets;
             var scratch = state.Scratch;
             var slots = data.StockSlots;
             int buildings = data.Buildings.Count;
+            int products = data.Products.Count;
             const int classes = MarketStore.BuyerClasses;
             // Networks were shared out by AllocateNetworks during production; their demand stands.
             for (int m = 0; m < markets.Count; m++)
@@ -345,21 +352,26 @@ namespace Sim.Core.Systems
 
             for (int s = 0; s < state.States.Count; s++)
             {
+                int marketBase = state.States.Region[s] * products;
                 for (int b = 0; b < buildings; b++)
                 {
                     int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
+                    int groupBase = -1;
+                    bool priority = false;
                     for (int k = 0; k < slots.BuildingCount[b]; k++)
                     {
                         Fixed order = scratch.Order[slotStart + k];
                         if (order == Fixed.Zero)
                             continue;
+                        if (groupBase < 0)
+                            groupBase = BuyerGroupBase(state, s, b, out priority);
                         int product = slots.SlotProduct[slots.BuildingStart[b] + k];
-                        int m = RegionalMarket(state, s, product);
+                        int m = marketBase + product;
                         Fixed contract = Contracts.ContractPart(data.Products, product, order);
                         Fixed spot = order - contract;
                         markets.DemandByClass[m * classes + (int)BuyerClass.Contract] += contract;
                         markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += spot;
-                        int group = BuyerGroup(state, s, b, product, out bool priority);
+                        int group = groupBase + product;
                         if (priority)
                             scratch.PriorityDemand[group] += spot;
                         else
@@ -424,7 +436,7 @@ namespace Sim.Core.Systems
         /// serve the list first. SPEC-018 is the later answer. STOPGAP(SG-019): made-to-order
         /// goods are rationed here too, rather than queued as order backlogs (spec 9.4).
         /// </summary>
-        private static void AllocateShortages(SimState state)
+        internal static void AllocateShortages(SimState state)
         {
             var markets = state.Markets;
             var scratch = state.Scratch;
@@ -484,7 +496,7 @@ namespace Sim.Core.Systems
         private static Fixed SellerPrice(SimState state, int row, int product, int market) =>
             state.Data.Products.Pricing[product] == PricingRegime.Markup ? state.Establishments.Price[row] : state.Markets.Price[market];
 
-        private static void SellerQuantities(SimState state)
+        internal static void SellerQuantities(SimState state)
         {
             var data = state.Data;
             var est = state.Establishments;
@@ -525,7 +537,7 @@ namespace Sim.Core.Systems
             }
         }
 
-        private static void BuyerPurchases(SimState state)
+        internal static void BuyerPurchases(SimState state)
         {
             var data = state.Data;
             var est = state.Establishments;
@@ -533,12 +545,16 @@ namespace Sim.Core.Systems
             var scratch = state.Scratch;
             var slots = data.StockSlots;
             int buildings = data.Buildings.Count;
+            int products = data.Products.Count;
             for (int s = 0; s < state.States.Count; s++)
             {
+                int marketBase = state.States.Region[s] * products;
                 for (int b = 0; b < buildings; b++)
                 {
                     Fixed paid = Fixed.Zero;
                     int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
+                    int groupBase = -1;
+                    bool priority = false;
                     for (int k = 0; k < slots.BuildingCount[b]; k++)
                     {
                         int stockRow = slotStart + k;
@@ -546,7 +562,7 @@ namespace Sim.Core.Systems
                         if (order == Fixed.Zero)
                             continue;
                         int product = slots.SlotProduct[slots.BuildingStart[b] + k];
-                        int m = RegionalMarket(state, s, product);
+                        int m = marketBase + product;
                         Fixed contractOrder = Contracts.ContractPart(data.Products, product, order);
                         Fixed spotOrder = order - contractOrder;
                         Fixed contractBought, spotBought;
@@ -562,7 +578,9 @@ namespace Sim.Core.Systems
                             Fixed contractDemand = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
                             contractBought = ShareOut(contractOrder, contractDemand, Fixed.Min(contractDemand, markets.Supply[m]),
                                 ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
-                            int g = BuyerGroup(state, s, b, product, out bool priority);
+                            if (groupBase < 0)
+                                groupBase = BuyerGroupBase(state, s, b, out priority);
+                            int g = groupBase + product;
                             spotBought = priority
                                 ? ShareOut(spotOrder, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
                                 : ShareOut(spotOrder, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
@@ -584,7 +602,7 @@ namespace Sim.Core.Systems
                         if (order == Fixed.Zero)
                             continue;
                         int product = networks.Product[n];
-                        int m = RegionalMarket(state, s, product);
+                        int m = marketBase + product;
                         Fixed bought = order; // what it drew, within its grant (AllocateNetworks)
                         Fixed payment = Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
                         scratch.MarketBought[m] += bought;
@@ -597,7 +615,7 @@ namespace Sim.Core.Systems
             }
         }
 
-        private static void StandInPayments(SimState state)
+        internal static void StandInPayments(SimState state)
         {
             var markets = state.Markets;
             var scratch = state.Scratch;
@@ -610,7 +628,7 @@ namespace Sim.Core.Systems
             }
         }
 
-        private static void SellerPayments(SimState state)
+        internal static void SellerPayments(SimState state)
         {
             var data = state.Data;
             var est = state.Establishments;
@@ -647,9 +665,14 @@ namespace Sim.Core.Systems
         /// <summary>
         /// One buyer's part of a group's grant: the cumulative orders so far × grant ÷ group
         /// demand, less what earlier buyers got, so the group's purchases add up to its grant.
+        /// A group granted all it asked for gets every order in full (the same result: x × d ÷ d
+        /// is exactly x) without the division; its counters are then left untouched, since
+        /// every buyer in the group takes this path.
         /// </summary>
         private static Fixed ShareOut(Fixed order, Fixed groupDemand, Fixed grant, ref Fixed orderedSoFar, ref Fixed boughtSoFar)
         {
+            if (grant == groupDemand)
+                return order;
             orderedSoFar += order;
             Fixed upTo = Fixed.MulDiv(orderedSoFar, grant, groupDemand);
             Fixed bought = upTo - boughtSoFar;
@@ -657,7 +680,7 @@ namespace Sim.Core.Systems
             return bought;
         }
 
-        private static void UpdatePrices(SimState state)
+        internal static void UpdatePrices(SimState state)
         {
             var markets = state.Markets;
             var products = state.Data.Products;

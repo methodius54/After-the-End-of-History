@@ -19,6 +19,7 @@
   <ItemGroup>
     <!-- Lets Sim.Tests call `internal` helpers (like Java package-private, across assemblies). -->
     <InternalsVisibleTo Include="Sim.Tests" />
+    <InternalsVisibleTo Include="Bench" />
   </ItemGroup>
 
 </Project>
