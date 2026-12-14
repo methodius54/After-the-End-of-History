@@ -16,7 +16,19 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-None open. SPEC-012, 013, 017 and 018 were resolved on 2026-12-14 (see Resolved).
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14 (see Resolved).
+
+#### SPEC-019: does a domestic sector corporation count as one seller in market concentration?
+
+- **Blocks:** M2.3b (markup pricing), whose markup includes 0.5 × HHI (spec 9.3), and later the antitrust levers (spec 6) that read HHI.
+- **Question:** when HHI is computed from sellers' shares of a region's market for a good, how does a domestic sector corporation count?
+- **An answer needs:** the rule (one seller; many small firms adding nothing; or a fixed number of equal firms, with the number), and whether it changes once named corporations arrive (M4).
+- **Known:**
+  - Until M4 every nation has one domestic sector corporation per industry (spec 6: it "owns everything else", so it stands in for the nation's smaller firms).
+  - Counted literally as one seller, a major nation alone in its regions is a monopolist in every industry (HHI = 1). Across markets the output-weighted HHI averages 0.66, which adds about 33 points of markup.
+  - Measured on seed 2037 by iterating P* = c(1 + μ) to a fixed point, with a placeholder 8% WACC and utilisation and inventory terms left out: manufactured prices settle at 0.93–2.34× reference (about 1.5× on average) with the HHI term, and 0.69–1.69× (about 1.1×) without it. Neither runs to the 5× bound.
+- **Starting point:** treating it as many small firms (adding nothing to HHI) keeps concentration a property of named corporations, which is where the antitrust levers act.
+
 
 ## Resolved
 
