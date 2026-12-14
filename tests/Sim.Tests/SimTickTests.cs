@@ -105,7 +105,10 @@ public class SimTickTests
             for (int s = 0; s < naive.States.Count; s++)
             {
                 if (s % 30 == tick % 30)
+                {
                     Sim.Core.Systems.SyntheticLoad.MonthlyState(naive, s);
+                    Sim.Core.Systems.Contracts.MonthlyState(naive, s);
+                }
             }
             for (int c = 0; c < naive.Corporations.Count; c++)
             {

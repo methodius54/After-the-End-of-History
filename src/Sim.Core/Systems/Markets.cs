@@ -25,9 +25,10 @@ namespace Sim.Core.Systems
     /// when short) arrive in M2.2.
     /// </para>
     /// <para>
-    /// <b>Settlement.</b> At today's price: sellers' owners receive quantity × price ÷ batch and
-    /// buyers' owners pay it. For markup goods each seller receives its own asking price and
-    /// buyers pay the market's (the sellers' average). Unsold goods stay in stock; unsold housing is lost (it can't be
+    /// <b>Settlement.</b> Buyers pay the contract price for the contracted part of an order and
+    /// today's market price for the rest; the stand-in pays the market price. Sellers share
+    /// exactly what buyers paid, by the value of their sales at their own price (the asking
+    /// price for markup goods), so money moves between establishments without leaking. Unsold goods stay in stock; unsold housing is lost (it can't be
     /// stored).
     /// </para>
     /// <para>
@@ -200,12 +201,15 @@ namespace Sim.Core.Systems
                             continue;
                         int product = slots.SlotProduct[slots.BuildingStart[b] + k];
                         int m = RegionalMarket(state, s, product);
-                        markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += order;
+                        Fixed contract = Contracts.ContractPart(data.Products, product, order);
+                        Fixed spot = order - contract;
+                        markets.DemandByClass[m * classes + (int)BuyerClass.Contract] += contract;
+                        markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += spot;
                         int group = BuyerGroup(state, s, b, product, out bool priority);
                         if (priority)
-                            scratch.PriorityDemand[group] += order;
+                            scratch.PriorityDemand[group] += spot;
                         else
-                            scratch.OtherDemand[group] += order;
+                            scratch.OtherDemand[group] += spot;
                     }
                 }
             }
@@ -216,6 +220,12 @@ namespace Sim.Core.Systems
                 scratch.SoldSoFar[m] = Fixed.Zero;
                 scratch.OrderedSoFar[m] = Fixed.Zero;
                 scratch.BoughtSoFar[m] = Fixed.Zero;
+                scratch.MarketSold[m] = Fixed.Zero;
+                scratch.MarketBought[m] = Fixed.Zero;
+                scratch.SellerValue[m] = Fixed.Zero;
+                scratch.BuyerPaid[m] = Fixed.Zero;
+                scratch.ValueSoFar[m] = Fixed.Zero;
+                scratch.PaidSoFar[m] = Fixed.Zero;
                 if (!Clears(state, m))
                     continue;
                 Fixed standIn = StandInDemand(state, m);
@@ -231,7 +241,8 @@ namespace Sim.Core.Systems
         /// out by SPEC-018 and spec 9.7, each step with a cumulative, truncating share-out so the
         /// grants add up exactly:
         /// <list type="number">
-        /// <item>Contracts first (none until M2.2b).</item>
+        /// <item>Contracts first: all of them if supply allows, otherwise one ratio for every
+        /// contract buyer and nothing for spot.</item>
         /// <item>The rest pro rata between the nations present in the region, by their
         /// establishments' spot demand, and the stand-in buyer (which takes the remainder).</item>
         /// <item>Inside each nation: priority-list buyers first, then the others (state-guided
@@ -252,8 +263,9 @@ namespace Sim.Core.Systems
                 if (demand <= supply || !Clears(state, m))
                     continue;
                 int region = m / products, product = m - region * products;
-                Fixed spotSupply = supply; // contracts take their share first from M2.2b
-                Fixed spotDemand = demand;
+                Fixed contract = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
+                Fixed spotSupply = supply - Fixed.Min(contract, supply);
+                Fixed spotDemand = demand - contract;
                 Fixed cumulative = Fixed.Zero, granted = Fixed.Zero;
                 int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
                 for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
@@ -275,7 +287,68 @@ namespace Sim.Core.Systems
             }
         }
 
+        /// <summary>
+        /// Settles every establishment's sales and purchases in four passes, so that the money
+        /// buyers pay is exactly the money sellers receive:
+        /// <list type="number">
+        /// <item>Sellers: units sold (all of the offer if the market is short, else a share);
+        /// <c>Scratch.Offer</c> is overwritten with it.</item>
+        /// <item>Buyers: the contracted part (served first) and the spot part of each order,
+        /// paid at the contract price and the market price.</item>
+        /// <item>The stand-in pays the market price for what it took (STOPGAP(SG-012): from nowhere).</item>
+        /// <item>Sellers are paid the market's takings, shared by the value of their sales at
+        /// their own price (their asking price for markup goods, else the market price).</item>
+        /// </list>
+        /// </summary>
         private static void SettleEstablishments(SimState state)
+        {
+            SellerQuantities(state);
+            BuyerPurchases(state);
+            StandInPayments(state);
+            SellerPayments(state);
+        }
+
+        /// <summary>A seller's own price for its sales: its ask for markup goods, else the market price.</summary>
+        private static Fixed SellerPrice(SimState state, int row, int product, int market) =>
+            state.Data.Products.Pricing[product] == PricingRegime.Markup ? state.Establishments.Price[row] : state.Markets.Price[market];
+
+        private static void SellerQuantities(SimState state)
+        {
+            var data = state.Data;
+            var est = state.Establishments;
+            var markets = state.Markets;
+            var scratch = state.Scratch;
+            int lines = data.Lines.Count;
+            int housing = HousingProduct(data.Products);
+            for (int row = 0; row < est.LineRowCount; row++)
+            {
+                Fixed offer = scratch.Offer[row];
+                if (offer == Fixed.Zero)
+                    continue;
+                int s = row / lines;
+                int product = data.Lines.Output[row - s * lines];
+                int m = OutputMarket(state, s, product);
+                Fixed supply = markets.Supply[m], demand = markets.Demand[m];
+                Fixed sold;
+                if (supply <= demand)
+                {
+                    sold = offer;
+                }
+                else
+                {
+                    scratch.OfferedSoFar[m] += offer;
+                    Fixed upTo = Fixed.MulDiv(scratch.OfferedSoFar[m], demand, supply);
+                    sold = upTo - scratch.SoldSoFar[m];
+                    scratch.SoldSoFar[m] = upTo;
+                }
+                est.OutputStock[row] = product == housing ? Fixed.Zero : est.OutputStock[row] - sold;
+                scratch.Offer[row] = sold;
+                scratch.MarketSold[m] += sold;
+                scratch.SellerValue[m] += Fixed.MulDiv(sold, SellerPrice(state, row, product, m), data.Products.Batch[product]);
+            }
+        }
+
+        private static void BuyerPurchases(SimState state)
         {
             var data = state.Data;
             var est = state.Establishments;
@@ -283,46 +356,11 @@ namespace Sim.Core.Systems
             var scratch = state.Scratch;
             var slots = data.StockSlots;
             int buildings = data.Buildings.Count;
-            int lines = data.Lines.Count;
-            int housing = HousingProduct(data.Products);
-
             for (int s = 0; s < state.States.Count; s++)
             {
                 for (int b = 0; b < buildings; b++)
                 {
-                    int e = s * buildings + b;
-                    Fixed cash = Fixed.Zero;
-
-                    // Sales, one line row at a time.
-                    int lineEnd = data.Buildings.LineStart[b] + data.Buildings.LineCount[b];
-                    for (int l = data.Buildings.LineStart[b]; l < lineEnd; l++)
-                    {
-                        int row = s * lines + l;
-                        Fixed offer = scratch.Offer[row];
-                        if (offer == Fixed.Zero)
-                            continue;
-                        int product = data.Lines.Output[l];
-                        int m = OutputMarket(state, s, product);
-                        Fixed supply = markets.Supply[m], demand = markets.Demand[m];
-                        Fixed sold;
-                        if (supply <= demand)
-                        {
-                            sold = offer;
-                        }
-                        else
-                        {
-                            scratch.OfferedSoFar[m] += offer;
-                            Fixed upTo = Fixed.MulDiv(scratch.OfferedSoFar[m], demand, supply);
-                            sold = upTo - scratch.SoldSoFar[m];
-                            scratch.SoldSoFar[m] = upTo;
-                        }
-                        est.OutputStock[row] = product == housing ? Fixed.Zero : est.OutputStock[row] - sold;
-                        // Markup goods sell at the seller's own asking price; the rest at the market's.
-                        Fixed price = data.Products.Pricing[product] == PricingRegime.Markup ? est.Price[row] : markets.Price[m];
-                        cash += Fixed.MulDiv(sold, price, data.Products.Batch[product]);
-                    }
-
-                    // Purchases, one input stock slot at a time.
+                    Fixed paid = Fixed.Zero;
                     int slotStart = s * slots.TotalSlots + slots.BuildingStart[b];
                     for (int k = 0; k < slots.BuildingCount[b]; k++)
                     {
@@ -332,25 +370,83 @@ namespace Sim.Core.Systems
                             continue;
                         int product = slots.SlotProduct[slots.BuildingStart[b] + k];
                         int m = RegionalMarket(state, s, product);
-                        Fixed bought;
+                        Fixed contractOrder = Contracts.ContractPart(data.Products, product, order);
+                        Fixed spotOrder = order - contractOrder;
+                        Fixed contractBought, spotBought;
                         if (markets.Demand[m] <= markets.Supply[m])
                         {
-                            bought = order;
+                            contractBought = contractOrder;
+                            spotBought = spotOrder;
                         }
                         else
                         {
-                            // Short: this buyer's share of its group's grant, cumulatively.
+                            // Short: contracts first, one ratio for all of them; then this
+                            // buyer's share of its group's spot grant.
+                            Fixed contractDemand = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
+                            contractBought = ShareOut(contractOrder, contractDemand, Fixed.Min(contractDemand, markets.Supply[m]),
+                                ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
                             int g = BuyerGroup(state, s, b, product, out bool priority);
-                            bought = priority
-                                ? ShareOut(order, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
-                                : ShareOut(order, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
+                            spotBought = priority
+                                ? ShareOut(spotOrder, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
+                                : ShareOut(spotOrder, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
                         }
-                        est.InputStock[stockRow] += bought;
-                        cash -= Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
+                        Fixed batch = data.Products.Batch[product];
+                        Fixed payment = Fixed.MulDiv(contractBought, est.ContractPrice[stockRow], batch)
+                                        + Fixed.MulDiv(spotBought, markets.Price[m], batch);
+                        est.InputStock[stockRow] += contractBought + spotBought;
+                        scratch.MarketBought[m] += contractBought + spotBought;
+                        scratch.BuyerPaid[m] += payment;
+                        paid += payment;
                     }
+                    if (paid != Fixed.Zero)
+                        Production.PayOwners(state, s * buildings + b, -paid);
+                }
+            }
+        }
 
-                    if (cash != Fixed.Zero)
-                        Production.PayOwners(state, e, cash);
+        private static void StandInPayments(SimState state)
+        {
+            var markets = state.Markets;
+            var scratch = state.Scratch;
+            var products = state.Data.Products;
+            for (int m = 0; m < markets.Count; m++)
+            {
+                Fixed taken = scratch.MarketSold[m] - scratch.MarketBought[m];
+                if (taken > Fixed.Zero)
+                    scratch.BuyerPaid[m] += Fixed.MulDiv(taken, markets.Price[m], products.Batch[MarketProduct(state, m)]);
+            }
+        }
+
+        private static void SellerPayments(SimState state)
+        {
+            var data = state.Data;
+            var est = state.Establishments;
+            var scratch = state.Scratch;
+            int buildings = data.Buildings.Count;
+            int lines = data.Lines.Count;
+            for (int s = 0; s < state.States.Count; s++)
+            {
+                for (int b = 0; b < buildings; b++)
+                {
+                    Fixed received = Fixed.Zero;
+                    int lineEnd = data.Buildings.LineStart[b] + data.Buildings.LineCount[b];
+                    for (int l = data.Buildings.LineStart[b]; l < lineEnd; l++)
+                    {
+                        int row = s * lines + l;
+                        Fixed sold = scratch.Offer[row];
+                        if (sold == Fixed.Zero)
+                            continue;
+                        int product = data.Lines.Output[l];
+                        int m = OutputMarket(state, s, product);
+                        scratch.ValueSoFar[m] += Fixed.MulDiv(sold, SellerPrice(state, row, product, m), data.Products.Batch[product]);
+                        Fixed upTo = scratch.SellerValue[m] == Fixed.Zero
+                            ? Fixed.Zero
+                            : Fixed.MulDiv(scratch.ValueSoFar[m], scratch.BuyerPaid[m], scratch.SellerValue[m]);
+                        received += upTo - scratch.PaidSoFar[m];
+                        scratch.PaidSoFar[m] = upTo;
+                    }
+                    if (received != Fixed.Zero)
+                        Production.PayOwners(state, s * buildings + b, received);
                 }
             }
         }

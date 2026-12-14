@@ -76,6 +76,13 @@ namespace Sim.Core.Stores
         /// monthly by <c>Systems.Pricing</c>, within 0.2–5× reference.
         /// </summary>
         public readonly Fixed[] Price;
+        /// <summary>
+        /// Contract price per input stock row, money units per batch of the slot's good (the
+        /// spec's <c>Corporation.ContractPrice</c> per input, held per stock row like
+        /// <see cref="Price"/>). The contracted share of each order is bought at it. Indexed
+        /// monthly toward the market price by <c>Systems.Contracts</c>.
+        /// </summary>
+        public readonly Fixed[] ContractPrice;
 
         public EstablishmentStore(int stateCount, int buildingCount, int lineCount, int stockSlotsPerState)
         {
@@ -92,6 +99,7 @@ namespace Sim.Core.Stores
             OutputStock = new Fixed[LineRowCount];
             InputStock = new Fixed[StockRowCount];
             Price = new Fixed[LineRowCount];
+            ContractPrice = new Fixed[StockRowCount];
         }
 
         /// <summary>Visits every array, in a fixed order that is part of the hash and save format.</summary>
@@ -107,6 +115,7 @@ namespace Sim.Core.Stores
             visitor.Array("Establishments.OutputStock", OutputStock);
             visitor.Array("Establishments.InputStock", InputStock);
             visitor.Array("Establishments.Price", Price);
+            visitor.Array("Establishments.ContractPrice", ContractPrice);
         }
     }
 }

@@ -10,12 +10,21 @@ namespace Sim.Core
     /// </summary>
     public sealed class SimScratch
     {
-        /// <summary>Quantity each line row offers today. Written by Production, read by Markets.</summary>
+        /// <summary>
+        /// Quantity each line row offers today. Written by Production, read by Markets, which
+        /// overwrites it with the quantity sold during settlement.
+        /// </summary>
         public readonly Fixed[] Offer;
         /// <summary>Quantity each input stock row orders today. Written by Production, read by Markets.</summary>
         public readonly Fixed[] Order;
         /// <summary>Per market: offers and orders seen so far in the share-out, and what they got.</summary>
         public readonly Fixed[] OfferedSoFar, SoldSoFar, OrderedSoFar, BoughtSoFar;
+        /// <summary>
+        /// Per market, for settlement: units sold and bought by establishments, the value of
+        /// sales at sellers' own prices, the money buyers paid (the stand-in included), and the
+        /// running totals of the sellers' share-out of that money.
+        /// </summary>
+        public readonly Fixed[] MarketSold, MarketBought, SellerValue, BuyerPaid, ValueSoFar, PaidSoFar;
 
         /// <summary>
         /// Nations present in each region, as (region, nation) <b>pairs</b> numbered region by
@@ -45,6 +54,12 @@ namespace Sim.Core
             SoldSoFar = new Fixed[markets.Count];
             OrderedSoFar = new Fixed[markets.Count];
             BoughtSoFar = new Fixed[markets.Count];
+            MarketSold = new Fixed[markets.Count];
+            MarketBought = new Fixed[markets.Count];
+            SellerValue = new Fixed[markets.Count];
+            BuyerPaid = new Fixed[markets.Count];
+            ValueSoFar = new Fixed[markets.Count];
+            PaidSoFar = new Fixed[markets.Count];
 
             // At most one pair per state.
             int pairs = state.States.Count;
