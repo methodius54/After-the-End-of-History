@@ -105,6 +105,12 @@ namespace Sim.Core
         /// </summary>
         public readonly Fixed[] CapSupply, CapContract, CapContractGrant, CapPops, CapPopsGrant, CapServed,
             CapContractOrderedSoFar, CapContractBoughtSoFar, CapOfferedSoFar, CapSoldSoFar, CapPaid, CapQtySoFar, CapPaidSoFar;
+        /// <summary>
+        /// Per buyer group of a binding cap's sub-market (SPEC-026): the imports it asks the rest
+        /// of the region for while the price is within the fade band above the cap, and the
+        /// imports granted, paid at the cap.
+        /// </summary>
+        public readonly Fixed[] CapImportDemand, CapImported;
         /// <summary>Per line row selling into a binding cap's sub-market: the part of today's sales made there, at the cap.</summary>
         public readonly Fixed[] CapDomestic;
         /// <summary>People in each pair's states, and in each region; counted only while <see cref="PopsSubsidyActive"/>.</summary>
@@ -183,6 +189,8 @@ namespace Sim.Core
             CapPaid = new Fixed[groups];
             CapQtySoFar = new Fixed[groups];
             CapPaidSoFar = new Fixed[groups];
+            CapImportDemand = new Fixed[groups];
+            CapImported = new Fixed[groups];
             CapDomestic = new Fixed[establishments.LineRowCount];
             PriorityDemand = new Fixed[groups];
             OtherDemand = new Fixed[groups];
