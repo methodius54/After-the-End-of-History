@@ -1,6 +1,6 @@
 # Open specs
 
-Design specifics that implementation needs and `docs/design.md` doesn't yet pin down. Each entry **blocks** the work it names: that work waits until the entry is answered in the design doc. The specifics are decided in the design sessions, not invented during implementation.
+Design specifics that implementation needs and `docs/design.md` doesn't yet pin down. Each entry **blocks** the work it names: that work waits until the entry is answered in the design doc. The specifics are decided by the user, in design sessions or on a proposal made in a Claude Code session, not invented during implementation.
 
 **Rules**
 
@@ -8,7 +8,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 - Each entry is self-contained, so it can be pasted into a design session: the question, why it blocks, what an answer must include, and what's already known.
 - A "Starting point" is optional context (real-world anchors, constraints from the code). It is not a decision.
 - When the design doc answers an entry, move it to "Resolved" with the date and the design doc section that holds the answer, then unblock the work.
-- During implementation, a missing specific becomes a new entry here, and the work that needs it stops. It is never filled in with a guess.
+- During implementation, a missing specific becomes a new entry here, and the work that needs it stops. It is never filled in with a guess: Claude may propose an answer (`docs/design-criteria.md`), but the work stays stopped until the user approves it.
 
 ## Open
 

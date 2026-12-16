@@ -4,6 +4,7 @@ A multiplayer grand strategy and economic simulation set from 2037 to 2150. A Un
 
 - Full design: `docs/design.md` (exported from the design document).
 - Research notes and sources: `docs/research.md`.
+- Criteria for design proposals made in Claude Code sessions: `docs/design-criteria.md`.
 - Phase 1 economy spec: `docs/phase1-economy-spec.md`, with trade detail in `docs/spec-009-trade.md` (both 2026-12-13). Where they differ from `docs/design.md` on Phase 1 economy rules, the spec wins; where the spec says `game/CLAUDE.md`, it means this file. The spec is design-session output, not a strict contract: implement its intent (verisimilitude, agency, performance), and where its letter is awkward or contradictory, choose what serves the intent and say what changed. Genuinely new mechanics or numbers still go to `docs/open-specs.md`.
 - **Before implementing any system, read its section in `docs/design.md`** (and for Phase 1 economy systems, in the Phase 1 spec). If the design is unclear or seems to conflict with these rules, ask before guessing.
 
@@ -160,4 +161,4 @@ Toolchain: .NET 10 SDK. csharp-ls is pinned to 0.28.0 (stopgap SG-001).
   - **Materialism:** the economic simulation is the base, and the grand strategy is built on it. Ideologies are a byproduct of material and economic conditions and class interests: events, politics and movements should emerge from the sim's state, not from scripts. For example, a collapse age makes nationalist and particularist politics more likely, while a nation that wants to expand encourages supranational movements.
   - **Multiplayer first:** diplomacy between human players matters more than single-player polish. This is not a blobbing game like HOI4.
   - **Optimisation:** a major factor in every choice, measured against the benchmark, but never at the cost of verisimilitude.
-- When a design question comes up mid-implementation, ask rather than invent new mechanics. If it's a specific the design doc doesn't pin down (a number, rule, list or formula), add a blocking entry to `docs/open-specs.md` and stop that piece of work. The user settles specs in separate design sessions and records the answers in `docs/design.md`.
+- When a design question comes up mid-implementation, ask rather than invent new mechanics. If it's a specific the design doc doesn't pin down (a number, rule, list or formula), add a blocking entry to `docs/open-specs.md` and stop that piece of work. The user settles specs either in separate design sessions or here: Claude may propose an answer following `docs/design-criteria.md`, but builds nothing from it until the user approves, and records the approved answer in the spec or design doc.
