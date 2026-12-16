@@ -1,5 +1,6 @@
 using Sim.Core;
 using Sim.Core.Commands;
+using Sim.Core.Stores;
 using Sim.Core.Systems;
 
 namespace Sim.Tests.Systems;
@@ -77,6 +78,67 @@ public class PriceFloorTests
         CommandProcessor.ApplyAll(state, new[] { Command.SetPriceFloor(0, 0, 1, Grain, reference / 2) });
         Assert.Equal(CommandResult.ConflictingPolicy, CommandProcessor.Validate(state, Command.SetPriceCap(0, 0, 0, Grain, reference / 2)));
         Assert.Equal(nation * Products + Grain, Array.FindIndex(state.Nations.PriceFloor, f => f != Fixed.Zero));
+    }
+
+    [Fact]
+    public void SetPriceFloor_Intervention_OnlyOnBenchmarkGoods_AndPlannedNationsOnlyIntervene()
+    {
+        var (nation, _, _) = GrainSeller();
+        var state = World(nation);
+        int food = TestCommands.Product("processed_food");
+        Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.SetPriceFloor(0, 0, 0, Grain, Reference(Grain), FloorMode.Intervention)));
+        Assert.Equal(CommandResult.NotAllowed, CommandProcessor.Validate(state, Command.SetPriceFloor(0, 0, 0, food, Reference(food), FloorMode.Intervention)));
+        Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.SetPriceFloor(0, 0, 0, food, Reference(food))));
+        Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.SetPriceFloor(0, 0, 0, Grain, Reference(Grain), (FloorMode)2)));
+
+        state.Nations.Regime[nation] = AllocationRegime.Planned;
+        Assert.Equal(CommandResult.NotAllowed, CommandProcessor.Validate(state, Command.SetPriceFloor(0, 0, 0, Grain, Reference(Grain))));
+        Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.SetPriceFloor(0, 0, 0, Grain, Reference(Grain), FloorMode.Intervention)));
+        Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.SetPriceFloor(0, 0, 0, Grain, Fixed.Zero))); // removing is always allowed
+
+        CommandProcessor.ApplyAll(state, new[] { Command.SetPriceFloor(0, 0, 0, Grain, Reference(Grain), FloorMode.Intervention) });
+        Assert.Equal(FloorMode.Intervention, state.Nations.FloorMode[nation * Products + Grain]);
+        CommandProcessor.ApplyAll(state, new[] { Command.SetPriceFloor(0, 0, 0, Grain, Fixed.Zero) });
+        Assert.Equal(FloorMode.Deficiency, state.Nations.FloorMode[nation * Products + Grain]);
+    }
+
+    [Fact]
+    public void InterventionShare_FadesAcrossTheBandBelowTheFloor()
+    {
+        Fixed floor = Fixed.FromInt(100);
+        Assert.Equal(Fixed.One, Markets.InterventionShare(floor, Fixed.FromInt(90)));
+        Assert.Equal(Fixed.One, Markets.InterventionShare(floor, Fixed.FromInt(95)));
+        Assert.Equal(Fixed.FromRatio(1, 2), Markets.InterventionShare(floor, Fixed.FromRatio(195, 2)));
+        Assert.Equal(Fixed.Zero, Markets.InterventionShare(floor, Fixed.FromInt(100)));
+        Assert.Equal(Fixed.Zero, Markets.InterventionShare(floor, Fixed.FromInt(110)));
+    }
+
+    [Fact]
+    public void InterventionFloor_LiftsThePriceToJustBelowTheFloor_IntoTheStockpile()
+    {
+        // Steel in a market that just clears (no glut), floor 30% above the price: the state takes
+        // the nation's offer off the market, the price climbs and settles in the band just below
+        // the floor, and the stockpile holds what the market wouldn't pay the floor for. As a
+        // deficiency payment the same floor leaves the price where it was.
+        int steel = TestCommands.Product("steel");
+        var start = TestWorldGenerator.Generate(TestData.Static, 2037);
+        SimTick.Run(start);
+        int lines = start.Data.Lines.Count, nation = -1, market = -1;
+        for (int row = 0; row < start.Establishments.LineRowCount && nation < 0; row++)
+            if (start.Data.Lines.Output[row % lines] == steel && start.Scratch.Offer[row] != Fixed.Zero)
+            {
+                nation = start.States.Owner[row / lines];
+                market = Markets.RegionalMarket(start, row / lines, steel);
+            }
+        Fixed floor = start.Markets.Price[market] * Fixed.FromRatio(13, 10);
+        var state = RunWithFloor(nation, steel, floor, ticks: 1);
+        Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.SetPriceFloor(1, 0, 0, steel, floor, FloorMode.Intervention)));
+        SimTick.Run(state, new[] { Command.SetPriceFloor(1, 0, 0, steel, floor, FloorMode.Intervention) });
+        for (int t = 2; t < 120; t++)
+            SimTick.Run(state);
+        Fixed price = state.Markets.Price[market];
+        Assert.InRange(price.Raw, (floor * Fixed.FromRatio(95, 100)).Raw, floor.Raw);
+        Assert.True(state.Nations.Stockpile[nation * Products + steel] > Fixed.Zero);
     }
 
     // ---- The floor at work ----

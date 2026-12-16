@@ -93,7 +93,7 @@ namespace Sim.Core.Systems
                 case 0: AverageAskingPrices(state, state.Scratch.Offer); break;
                 case 1: BuildPairs(state); break;
                 case 2: CollectDemand(state); break;
-                case 3: ClearCappedMarkets(state); break;
+                case 3: InterventionBuy(state); ClearCappedMarkets(state); break;
                 case 4: AllocateShortages(state); break;
                 case 5: SellerQuantities(state); break;
                 case 6: BuyerPurchases(state); break;

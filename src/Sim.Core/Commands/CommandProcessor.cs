@@ -61,10 +61,15 @@ namespace Sim.Core.Commands
                 case CommandType.SetPriceFloor:
                 {
                     var products = state.Data.Products;
-                    if (!IsIndex(command.Target0, products.Count))
+                    if (!IsIndex(command.Target0, products.Count) || !IsIndex(command.Target1, 2))
                         return CommandResult.TargetOutOfRange;
                     if (!Markets.CanFloor(products, command.Target0))
                         return CommandResult.NotAllowed;
+                    if (command.Value0 != 0 && state.Nations.Regime[nation] == AllocationRegime.Planned
+                        && command.Target1 != (int)FloorMode.Intervention)
+                        return CommandResult.NotAllowed; // a planned economy procures at the floor
+                    if (command.Value0 != 0 && command.Target1 == (int)FloorMode.Intervention && !Markets.CanIntervene(products, command.Target0))
+                        return CommandResult.NotAllowed; // intervention lifts only market-set (benchmark) prices
                     if (command.Value0 == 0)
                         return CommandResult.Ok;
                     Fixed reference = products.ReferencePrice[command.Target0] * products.Batch[command.Target0];
@@ -137,8 +142,12 @@ namespace Sim.Core.Commands
                     break;
 
                 case CommandType.SetPriceFloor:
-                    state.Nations.PriceFloor[state.Slots.Nation[command.PlayerSlot] * state.Data.Products.Count + command.Target0] = Fixed.FromRaw(command.Value0);
+                {
+                    int i = state.Slots.Nation[command.PlayerSlot] * state.Data.Products.Count + command.Target0;
+                    state.Nations.PriceFloor[i] = Fixed.FromRaw(command.Value0);
+                    state.Nations.FloorMode[i] = command.Value0 == 0 ? FloorMode.Deficiency : (FloorMode)command.Target1;
                     break;
+                }
 
                 case CommandType.SetServicePublicShare:
                     state.Services.ProvisionPublicShare[command.Target0 * state.Data.ServiceCount + command.Target1] = Fixed.FromRaw(command.Value0);

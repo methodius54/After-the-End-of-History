@@ -319,7 +319,8 @@ public class SaveTests
             log.Add(new Command(tick, 1, 1, (CommandType)500, 1, 2, 3, 4));      // rejected
             int floored = TestCommands.Product(tick / 5 % 2 == 0 ? "grain" : "steel");
             Fixed floorReference = TestData.Static.Products.ReferencePrice[floored] * TestData.Static.Products.Batch[floored];
-            log.Add(Command.SetPriceFloor(tick, 1, 2, floored, floorReference * Fixed.FromRatio(tick % 5 + 15, 10))); // 1.5–1.9× reference
+            log.Add(Command.SetPriceFloor(tick, 1, 2, floored, floorReference * Fixed.FromRatio(tick % 5 + 15, 10), // 1.5–1.9× reference
+                tick / 5 % 2 == 0 ? Sim.Core.Stores.FloorMode.Intervention : Sim.Core.Stores.FloorMode.Deficiency));
         }
         return log;
     }

@@ -238,6 +238,10 @@ namespace Sim.Core
                     return $"price floor entry {i} ({floor}) is outside 0.2–5× reference, not below the cap, or set on a product that can't have one.";
                 if (state.Nations.Stockpile[i] < Fixed.Zero)
                     return $"stockpile entry {i} is negative.";
+                var mode = state.Nations.FloorMode[i];
+                if (mode != Stores.FloorMode.Deficiency && (mode != Stores.FloorMode.Intervention || floor == Fixed.Zero
+                                                            || !Systems.Markets.CanIntervene(goods, product)))
+                    return $"floor mode entry {i} ({mode}) is unknown or set without a floor.";
             }
             int lineCount = state.Data.Lines.Count;
             for (int row = 0; row < est.LineRowCount; row++)
