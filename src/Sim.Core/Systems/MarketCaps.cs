@@ -50,9 +50,13 @@ namespace Sim.Core.Systems
     /// </remarks>
     public static partial class Markets
     {
-        /// <summary>Products a cap may target: goods other than housing (spec 9.6: networks later, housing uses rent control).</summary>
-        public static bool CanCap(ProductTable products, int p) =>
-            products.Kind[p] == ProductKind.Good && products.Pricing[p] != PricingRegime.Rent;
+        /// <summary>
+        /// Products a cap may target: goods other than housing, and electricity (spec 9.6, SPEC-023:
+        /// compute and telecoms can't be capped in Phase 1; housing uses rent control).
+        /// </summary>
+        public static bool CanCap(StaticData data, int p) =>
+            (data.Products.Kind[p] == ProductKind.Good && data.Products.Pricing[p] != PricingRegime.Rent)
+            || p == data.Recipes.ElectricityProduct;
 
         /// <summary>The nation's cap on the market's good if it binds today (cap below the market price), else 0.</summary>
         public static Fixed BindingCap(SimState state, int nation, int market)
@@ -110,10 +114,12 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// With the pairs: whether any nation has a cap (<c>CapsActive</c>), and if so which
-        /// regional goods markets have a binding one today, clearing those markets' sub-market
-        /// counters for the binding nations.
+        /// regional markets have a binding one today, clearing those markets' sub-market counters
+        /// for the binding nations. Electricity is marked with the network allocation
+        /// (<paramref name="networks"/>, during Production) and goods with the daily markets, so
+        /// neither pass wipes the other's sub-markets.
         /// </summary>
-        private static void MarkCappedMarkets(SimState state)
+        private static void MarkCappedMarkets(SimState state, bool networks)
         {
             var scratch = state.Scratch;
             var caps = state.Nations.PriceCap;
@@ -128,13 +134,14 @@ namespace Sim.Core.Systems
             }
             if (scratch.CapsActive == 0)
                 return;
-            var goods = state.Data.Products;
-            int products = goods.Count;
+            int products = state.Data.Products.Count;
             for (int m = 0; m < state.Markets.RegionalCount; m++)
             {
+                if (IsNetworkMarket(state, m) != networks)
+                    continue;
                 scratch.CappedMarket[m] = 0;
                 int region = m / products, product = m - region * products;
-                if (!CanCap(goods, product))
+                if (!CanCap(state.Data, product))
                     continue;
                 int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
                 for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
@@ -154,6 +161,7 @@ namespace Sim.Core.Systems
                     scratch.CapPaidSoFar[g] = Fixed.Zero;
                     scratch.CapImportDemand[g] = Fixed.Zero;
                     scratch.CapImported[g] = Fixed.Zero;
+                    scratch.CapTaken[g] = Fixed.Zero;
                 }
             }
         }
@@ -182,8 +190,8 @@ namespace Sim.Core.Systems
                     continue;
                 int s = row / lines;
                 int product = data.Lines.Output[row - s * lines];
-                if (!CanCap(data.Products, product))
-                    continue;
+                if (data.Products.Kind[product] != ProductKind.Good || !CanCap(data, product))
+                    continue; // goods only: electricity's sub-market is cleared with the network allocation
                 int m = RegionalMarket(state, s, product);
                 int nation = state.States.Owner[s];
                 if (scratch.CappedMarket[m] == 0 || BindingCap(state, nation, m) == Fixed.Zero)
@@ -192,12 +200,26 @@ namespace Sim.Core.Systems
             }
 
             for (int m = 0; m < markets.RegionalCount; m++)
+                if (scratch.CappedMarket[m] != 0 && !IsNetworkMarket(state, m))
+                    ClearSubMarkets(state, m, markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract]);
+        }
+
+        /// <summary>
+        /// One market with a binding cap: each binding nation's sub-market (its own sellers'
+        /// supply, imports in the fade band, and its buyers' grants by class and regime), and the
+        /// rest of the region's supply, demand and contract demand, which starts from
+        /// <paramref name="contractDemand"/> (contracts for goods; the network producers' own
+        /// draws for electricity, which play the contracts' part). Sets the market's fill ratio.
+        /// </summary>
+        private static void ClearSubMarkets(SimState state, int m, Fixed contractDemand)
+        {
+            var scratch = state.Scratch;
+            var markets = state.Markets;
+            int products = state.Data.Products.Count;
             {
-                if (scratch.CappedMarket[m] == 0)
-                    continue;
                 int region = m / products, product = m - region * products;
                 Fixed restSupply = markets.Supply[m], restDemand = markets.Demand[m];
-                Fixed restContract = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
+                Fixed restContract = contractDemand;
                 int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
                 // First pass: each binding nation's demand and its own sellers' supply. A surplus
                 // joins the region; a shortfall asks the region for imports (the fade, SPEC-026).
@@ -290,6 +312,144 @@ namespace Sim.Core.Systems
                         importsServed += scratch.CapImported[pair * products + product];
                 served += Fixed.Max(Fixed.Zero, Fixed.Min(restSupply, restDemand) - importsServed);
                 markets.FillRatio[m] = markets.Demand[m] == Fixed.Zero ? Fixed.One : Fixed.Min(Fixed.One, served / markets.Demand[m]);
+            }
+        }
+
+        /// <summary>
+        /// In <see cref="AllocateNetworks"/>, once demand is collected: each binding electricity
+        /// cap's domestic supply, its own sellers' offers in the region.
+        /// </summary>
+        private static void CapNetworkSupply(SimState state)
+        {
+            var scratch = state.Scratch;
+            var data = state.Data;
+            int lines = data.Lines.Count, products = data.Products.Count, nations = state.NationCount;
+            for (int row = 0; row < state.Establishments.LineRowCount; row++)
+            {
+                Fixed offer = scratch.Offer[row];
+                if (offer == Fixed.Zero)
+                    continue;
+                int s = row / lines;
+                int product = data.Lines.Output[row - s * lines];
+                if (data.Products.Kind[product] != ProductKind.Network)
+                    continue;
+                int m = RegionalMarket(state, s, product);
+                if (scratch.CappedMarket[m] == 0 || BindingCap(state, state.States.Owner[s], m) == Fixed.Zero)
+                    continue;
+                scratch.CapSupply[scratch.PairOf[state.States.Region[s] * nations + state.States.Owner[s]] * products + product] += offer;
+            }
+        }
+
+        /// <summary>
+        /// In <see cref="AllocateNetworks"/>, a network market with a binding cap: the binding
+        /// nations' sub-markets, then the rest of the region shared out by the usual network rules
+        /// (its producers' draws first, then its nations pro rata, the stand-in's share last).
+        /// </summary>
+        private static void AllocateCappedNetwork(SimState state, int m, Fixed standIn)
+        {
+            var scratch = state.Scratch;
+            int products = state.Data.Products.Count;
+            int region = m / products, product = m - region * products;
+            ClearSubMarkets(state, m, scratch.ProducerDemand[m]);
+            Fixed supply = scratch.RestSupply[m], demand = scratch.RestDemand[m], producers = scratch.RestContract[m];
+            Fixed restStandIn = standIn, imports = Fixed.Zero;
+            int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+            for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+            {
+                if (BindingCap(state, scratch.PairNation[pair], m) == Fixed.Zero)
+                    continue;
+                int g = pair * products + product;
+                restStandIn -= scratch.CapPops[g];
+                imports += scratch.CapImported[g];
+            }
+            if (demand <= supply)
+            {
+                scratch.StandInGrant[m] = restStandIn;
+                return;
+            }
+            Fixed rest = supply - Fixed.Min(producers, supply);
+            Fixed others = demand - producers;
+            Fixed cumulative = Fixed.Zero, granted = Fixed.Zero;
+            for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+            {
+                if (BindingCap(state, scratch.PairNation[pair], m) != Fixed.Zero)
+                    continue; // served in its own sub-market
+                int g = pair * products + product;
+                Fixed priorityDemand = scratch.PriorityDemand[g];
+                Fixed nationDemand = priorityDemand + scratch.OtherDemand[g];
+                if (nationDemand == Fixed.Zero)
+                    continue;
+                cumulative += nationDemand;
+                Fixed upTo = Fixed.MulDiv(cumulative, rest, others);
+                Fixed share = upTo - granted;
+                granted = upTo;
+                Fixed toPriority = Fixed.Min(priorityDemand, share);
+                scratch.PriorityGrant[g] = toPriority;
+                scratch.OtherGrant[g] = share - toPriority;
+            }
+            scratch.StandInGrant[m] = Fixed.Max(Fixed.Zero, rest - granted - imports); // STOPGAP(SG-012): the stand-in takes the remainder
+        }
+
+        /// <summary>
+        /// One establishment's electricity grant in a market with a binding cap: from its nation's
+        /// sub-market if its cap binds, else from the rest of the region.
+        /// </summary>
+        private static Fixed CappedNetworkGrant(SimState state, int m, int nation, Fixed order, bool producer, bool priority, int group)
+        {
+            var scratch = state.Scratch;
+            int g = CappedGroup(state, nation, m);
+            if (g >= 0)
+            {
+                if (producer)
+                    return ShareOut(order, scratch.CapContract[g], scratch.CapContractGrant[g], ref scratch.CapContractOrderedSoFar[g], ref scratch.CapContractBoughtSoFar[g]);
+                return priority
+                    ? ShareOut(order, scratch.PriorityDemand[g], scratch.PriorityGrant[g], ref scratch.PriorityOrderedSoFar[g], ref scratch.PriorityBoughtSoFar[g])
+                    : ShareOut(order, scratch.OtherDemand[g], scratch.OtherGrant[g], ref scratch.OtherOrderedSoFar[g], ref scratch.OtherBoughtSoFar[g]);
+            }
+            Fixed supply = scratch.RestSupply[m];
+            if (scratch.RestDemand[m] <= supply)
+                return order;
+            if (producer)
+            {
+                Fixed producers = scratch.RestContract[m];
+                return ShareOut(order, producers, Fixed.Min(producers, supply), ref scratch.OrderedSoFar[m], ref scratch.BoughtSoFar[m]);
+            }
+            return priority
+                ? ShareOut(order, scratch.PriorityDemand[group], scratch.PriorityGrant[group], ref scratch.PriorityOrderedSoFar[group], ref scratch.PriorityBoughtSoFar[group])
+                : ShareOut(order, scratch.OtherDemand[group], scratch.OtherGrant[group], ref scratch.OtherOrderedSoFar[group], ref scratch.OtherBoughtSoFar[group]);
+        }
+
+        /// <summary>
+        /// In settlement, once establishments' actual draws are known (they may draw less than
+        /// their grant): each binding electricity cap's domestic sales and imports become what its
+        /// buyers took, domestic first; the rest of the region's supply gets back what the nation's
+        /// own sellers didn't sell at home, and <c>NetworkTaken</c> becomes the rest of the
+        /// region's take (imports included).
+        /// </summary>
+        private static void SettleCappedNetworks(SimState state)
+        {
+            var scratch = state.Scratch;
+            if (scratch.CapsActive == 0)
+                return;
+            int products = state.Data.Products.Count;
+            for (int m = 0; m < state.Markets.RegionalCount; m++)
+            {
+                if (scratch.CappedMarket[m] == 0 || !IsNetworkMarket(state, m))
+                    continue;
+                int region = m / products, product = m - region * products;
+                int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+                for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+                {
+                    if (BindingCap(state, scratch.PairNation[pair], m) == Fixed.Zero)
+                        continue;
+                    int g = pair * products + product;
+                    Fixed taken = scratch.CapTaken[g] + scratch.CapPopsGrant[g];
+                    Fixed domestic = Fixed.Min(scratch.CapServed[g], taken);
+                    scratch.RestSupply[m] += scratch.CapServed[g] - domestic;
+                    scratch.NetworkTaken[m] += scratch.CapPopsGrant[g] - domestic;
+                    scratch.CapServed[g] = domestic;
+                    scratch.CapImported[g] = taken - domestic;
+                }
             }
         }
 

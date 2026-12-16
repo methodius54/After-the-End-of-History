@@ -117,6 +117,8 @@ namespace Sim.Core
         /// imports granted, paid at the cap.
         /// </summary>
         public readonly Fixed[] CapImportDemand, CapImported;
+        /// <summary>Per buyer group of a binding electricity cap: what the nation's establishments actually drew today (they may draw less than their grant).</summary>
+        public readonly Fixed[] CapTaken;
         /// <summary>Per line row selling into a binding cap's sub-market: the part of today's sales made there, at the cap.</summary>
         public readonly Fixed[] CapDomestic;
         /// <summary>People in each pair's states, and in each region; counted only while <see cref="PopsSubsidyActive"/>.</summary>
@@ -199,6 +201,7 @@ namespace Sim.Core
             CapPaidSoFar = new Fixed[groups];
             CapImportDemand = new Fixed[groups];
             CapImported = new Fixed[groups];
+            CapTaken = new Fixed[groups];
             CapDomestic = new Fixed[establishments.LineRowCount];
             PriorityDemand = new Fixed[groups];
             OtherDemand = new Fixed[groups];

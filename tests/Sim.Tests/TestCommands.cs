@@ -55,7 +55,7 @@ internal static class TestCommands
             // A price cap on a good: 0.2–2× reference (often binding), or now and then removed.
             var products2 = TestData.Static.Products;
             int good = products[random.NextInt(products.Length)];
-            if (Markets.CanCap(products2, good))
+            if (Markets.CanCap(TestData.Static, good))
             {
                 Fixed reference = products2.ReferencePrice[good] * products2.Batch[good];
                 Fixed cap = random.NextInt(5) == 0 ? Fixed.Zero : reference / 5 + Fixed.MulDiv(reference, Fixed.FromRaw(random.NextInt(18 * (int)Fixed.Scale / 10 + 1)), Fixed.One);

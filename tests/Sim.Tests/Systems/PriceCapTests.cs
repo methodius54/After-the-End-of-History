@@ -99,7 +99,7 @@ public class PriceCapTests
     // ---- The command ----
 
     [Fact]
-    public void SetPriceCap_AcceptsGoodsWithinThePriceBounds_Only()
+    public void SetPriceCap_AcceptsGoodsAndElectricityWithinThePriceBounds_Only()
     {
         var state = TestWorldGenerator.Generate(TestData.Static, 2037);
         int grain = TestCommands.Product("grain");
@@ -113,7 +113,10 @@ public class PriceCapTests
         Assert.Equal(CommandResult.ValueOutOfRange, CommandProcessor.Validate(state, Command.SetPriceCap(0, 0, 0, grain, reference * 5 + Fixed.FromRaw(1))));
         Assert.Equal(CommandResult.ValueOutOfRange, CommandProcessor.Validate(state, Command.SetPriceCap(0, 0, 0, grain, Fixed.FromRaw(-1))));
         Assert.Equal(CommandResult.TargetOutOfRange, CommandProcessor.Validate(state, Command.SetPriceCap(0, 0, 0, -1, reference)));
-        foreach (string id in new[] { "housing", "electricity", "compute", "telecoms", "healthcare" })
+        int electricity = TestCommands.Product("electricity");
+        Fixed power = state.Data.Products.ReferencePrice[electricity] * state.Data.Products.Batch[electricity];
+        Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.SetPriceCap(0, 0, 0, electricity, power))); // electricity: SG-023's follow-up
+        foreach (string id in new[] { "housing", "compute", "telecoms", "healthcare" })
             Assert.Equal(CommandResult.NotAllowed, CommandProcessor.Validate(state, Command.SetPriceCap(0, 0, 0, TestCommands.Product(id), reference)));
     }
 
@@ -234,6 +237,109 @@ public class PriceCapTests
         Assert.True(state.Scratch.CapImported[Group(state, market, nation)] > Fixed.Zero, "no imports in the band");
     }
 
+    // ---- Electricity (SG-023's follow-up) ----
+
+    /// <summary>
+    /// The nation with the smallest share of a shared region's electricity supply, its market,
+    /// and that market's first-day price.
+    /// </summary>
+    private static (int nation, int market, Fixed price) SmallElectricitySeller()
+    {
+        var start = TestWorldGenerator.Generate(TestData.Static, 2037);
+        SimTick.Run(start);
+        int power = TestCommands.Product("electricity"), products = start.Data.Products.Count, lines = start.Data.Lines.Count;
+        var supply = new Fixed[start.Regions.Count, start.NationCount];
+        var total = new Fixed[start.Regions.Count];
+        for (int row = 0; row < start.Establishments.LineRowCount; row++)
+        {
+            if (start.Data.Lines.Output[row % lines] != power)
+                continue;
+            int s = row / lines, r = start.States.Region[s];
+            supply[r, start.States.Owner[s]] += start.Scratch.Offer[row];
+            total[r] += start.Scratch.Offer[row];
+        }
+        int nation = -1, market = -1;
+        Fixed smallest = Fixed.One;
+        for (int r = 0; r < start.Regions.Count; r++)
+            for (int n = 0; n < start.NationCount; n++)
+                if (supply[r, n] != Fixed.Zero && supply[r, n] != total[r] && supply[r, n] / total[r] < smallest)
+                {
+                    smallest = supply[r, n] / total[r];
+                    nation = n;
+                    market = r * products + power;
+                }
+        return (nation, market, start.Markets.Price[market]);
+    }
+
+    private static Fixed NationDraw(SimState state, int nation, int market)
+    {
+        int buildings = state.Data.Buildings.Count, networks = state.Data.Networks.Count;
+        int n = state.Data.Networks.IndexOf[market % state.Data.Products.Count];
+        Fixed drawn = Fixed.Zero;
+        for (int a = 0; a < state.Scratch.ActiveCount; a++)
+        {
+            int e = state.Scratch.Active[a], s = e / buildings;
+            if (state.States.Owner[s] == nation && Markets.RegionalMarket(state, s, market % state.Data.Products.Count) == market)
+                drawn += state.Scratch.NetworkOrder[e * networks + n];
+        }
+        return drawn;
+    }
+
+    [Fact]
+    public void ElectricityCapAboveThePrice_ChangesNothing()
+    {
+        var (nation, market, price) = SmallElectricitySeller();
+        int power = market % state0Products;
+        var capped = TestWorldGenerator.Generate(TestData.Static, 2037);
+        capped.Slots.Nation[0] = nation;
+        SimTick.Run(capped, new[] { Command.SetPriceCap(0, 0, 0, power, Fixed.Min(price * 4, TestData.Static.Products.ReferencePrice[power] * TestData.Static.Products.Batch[power] * 5)) });
+        var free = TestWorldGenerator.Generate(TestData.Static, 2037);
+        free.Slots.Nation[0] = nation;
+        SimTick.Run(free);
+        for (int t = 1; t < 5; t++)
+        {
+            SimTick.Run(capped);
+            SimTick.Run(free);
+        }
+        Assert.Equal(PolicyNeutralityTests.HashWithoutPolicies(free), PolicyNeutralityTests.HashWithoutPolicies(capped));
+    }
+
+    [Fact]
+    public void BindingElectricityCap_ServesTheNationAtTheCap_FromItsOwnPlantsFirst()
+    {
+        // A small producer caps electricity at 0.8 × the price. Its buyers are served from its own
+        // plants first, imports stop outside the fade band, so its establishments draw less than
+        // without the cap; what they draw is paid at the cap into its own pool; and the cap stays
+        // in force (no switching) for 60 days.
+        var (nation, market, price) = SmallElectricitySeller();
+        int power = market % state0Products;
+        Fixed cap = price * Fixed.FromRatio(8, 10);
+        var capped = TestWorldGenerator.Generate(TestData.Static, 2037);
+        capped.Slots.Nation[0] = nation;
+        var free = TestWorldGenerator.Generate(TestData.Static, 2037);
+        SimTick.Run(capped, new[] { Command.SetPriceCap(0, 0, 0, power, cap) });
+        SimTick.Run(free);
+        int switches = 0;
+        bool was = Markets.BindingCap(capped, nation, market) != Fixed.Zero;
+        for (int t = 1; t < 60; t++)
+        {
+            SimTick.Run(capped);
+            SimTick.Run(free);
+            bool now = Markets.BindingCap(capped, nation, market) != Fixed.Zero;
+            if (now != was)
+                switches++;
+            was = now;
+        }
+        Assert.True(was, "the cap isn't binding after 60 days");
+        Assert.True(switches <= 3, $"{switches} switches");
+        Assert.True(NationDraw(capped, nation, market) < NationDraw(free, nation, market), "the capped nation drew no less than without the cap");
+        int g = Group(capped, market, nation);
+        Fixed drawn = NationDraw(capped, nation, market);
+        Fixed atCap = Fixed.MulDiv(drawn, cap, TestData.Static.Products.Batch[power]);
+        Assert.True(capped.Scratch.CapPaid[g] + capped.Scratch.BuyerPaid[market] >= atCap * Fixed.FromRatio(99, 100), "buyers didn't pay the cap");
+        Assert.Null(SimStateLayout.FindProblem(capped));
+    }
+
     [Fact]
     public void RemovingTheCap_RestoresTheUncappedPath()
     {
@@ -256,6 +362,7 @@ public class PriceCapTests
             Command.SetPriceCap(0, 0, 0, grain, price / 2),
             Command.SetPriceCap(0, 0, 1, TestCommands.Product("steel"), SharedMarket("steel").price / 2),
             Command.SetSubsidy(0, 0, 2, grain, SubsidyKind.ConsumerPops, Fixed.FromRatio(1, 2)),
+            Command.SetPriceCap(0, 0, 3, TestCommands.Product("electricity"), TestData.Static.Products.ReferencePrice[TestCommands.Product("electricity")] * TestData.Static.Products.Batch[TestCommands.Product("electricity")] * Fixed.FromRatio(7, 10)),
             Command.SetPriceCap(0, 1, 0, TestCommands.Product("processed_food"), TestData.Static.Products.ReferencePrice[TestCommands.Product("processed_food")] * TestData.Static.Products.Batch[TestCommands.Product("processed_food")] / 5),
         });
         for (int t = 0; t < 30; t++)

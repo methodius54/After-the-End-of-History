@@ -225,7 +225,7 @@ namespace Sim.Core
                 Fixed cap = state.Nations.PriceCap[i];
                 int product = i % goods.Count;
                 Fixed reference = goods.ReferencePrice[product] * goods.Batch[product];
-                if (cap != Fixed.Zero && (!Systems.Markets.CanCap(goods, product) || cap < reference / 5 || cap > reference * 5))
+                if (cap != Fixed.Zero && (!Systems.Markets.CanCap(state.Data, product) || cap < reference / 5 || cap > reference * 5))
                     return $"price cap entry {i} ({cap}) is outside 0.2–5× reference, or set on a product that can't be capped.";
             }
             for (int i = 0; i < state.Nations.PriceFloor.Length; i++)

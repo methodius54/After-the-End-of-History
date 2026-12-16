@@ -157,10 +157,10 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ### SG-023: price caps without black markets or contract exits
 
-- **Where:** `Systems.Markets` caps (`src/Sim.Core/Systems/MarketCaps.cs`, tagged), and `CommandProcessor`'s `SetPriceCap` validation (networks refused).
-- **Why:** SPEC-023 (2026-12-14) leaves three parts of a cap for later. **Black market:** under a binding cap, an off-book share of the capped nation's supply, min(0.25, 0.5 (P_uncapped ÷ cap − 1)) × (1 − 0.5 min(c, 1)) × (1 + F), sells at the uncapped price, untaxed; it needs admin coverage c and friction F (M6), so there is none, and caps work perfectly. **Contract exits:** a seller may end a contract the cap undercuts at its next renewal; contracts here roll on with no renewal decision, so sellers never end one. **Electricity:** caps on electricity follow once the goods version has passed its tests, with the same sub-market inside `Markets.AllocateNetworks`.
-- **Remove when:** M6 (admin coverage and friction) for the black market; corporations' contract decisions (M4) for exits; the next step after 2.5b's goods caps for electricity.
-- **How:** move the off-book share of the capped nation's domestic supply to the rest of the region at the market price (untaxed once taxes exist); let sellers drop contracts whose price the cap undercuts; build the sub-market into network allocation and allow electricity in `CanCap`.
+- **Where:** `Systems.Markets` caps (`src/Sim.Core/Systems/MarketCaps.cs`, tagged).
+- **Why:** SPEC-023 (2026-12-14) left three parts of a cap for later; electricity was done 2026-12-15, two remain. **Black market:** under a binding cap, an off-book share of the capped nation's supply, min(0.25, 0.5 (P_uncapped ÷ cap − 1)) × (1 − 0.5 min(c, 1)) × (1 + F), sells at the uncapped price, untaxed; it needs admin coverage c and friction F (M6), so there is none, and caps work perfectly. **Contract exits:** a seller may end a contract the cap undercuts at its next renewal; contracts here roll on with no renewal decision, so sellers never end one. (**Electricity**, done 2026-12-15: the same sub-market runs inside `Markets.AllocateNetworks`, with a network's producers' own draws in the contracts' place.)
+- **Remove when:** M6 (admin coverage and friction) for the black market; corporations' contract decisions (M4) for exits.
+- **How:** move the off-book share of the capped nation's domestic supply to the rest of the region at the market price (untaxed once taxes exist); let sellers drop contracts whose price the cap undercuts.
 
 ### SG-024: a stockpile with no targets or releases
 

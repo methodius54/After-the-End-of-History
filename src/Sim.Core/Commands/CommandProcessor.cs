@@ -47,7 +47,7 @@ namespace Sim.Core.Commands
                     var products = state.Data.Products;
                     if (!IsIndex(command.Target0, products.Count))
                         return CommandResult.TargetOutOfRange;
-                    if (!Markets.CanCap(products, command.Target0))
+                    if (!Markets.CanCap(state.Data, command.Target0))
                         return CommandResult.NotAllowed;
                     if (command.Value0 == 0)
                         return CommandResult.Ok;
