@@ -20,14 +20,25 @@ public class PricingTests
     public void TargetPrice_AtNormalUtilisationAndStock_IsCostTimesOnePlusSectorMarkup()
     {
         // 100 money units a day for 50 units: 2 a unit, 20 a batch of 10; × 1.15.
-        Assert.Equal(F("23"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), F("0.85"), F("30"), F("10")));
+        Assert.Equal(F("23"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), F("0.85"), F("30"), F("10"), Fixed.Zero, Fixed.Zero));
     }
 
     [Fact]
     public void TargetPrice_FullUtilisationAndNoStock_AddTenPointsEach()
     {
         // μ = 0.15 + 0.1 × 0.15 ÷ 0.15 + 0.1 × 30 ÷ 30 = 0.35.
-        Assert.Equal(F("27"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), Fixed.One, Fixed.Zero, F("10")));
+        Assert.Equal(F("27"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), Fixed.One, Fixed.Zero, F("10"), Fixed.Zero, Fixed.Zero));
+    }
+
+    [Fact]
+    public void TargetPrice_ProducerSubsidy_PassedOnByConcentration()
+    {
+        // 23 before the subsidy. A 15% subsidy in a competitive market (HHI 0): 23 ÷ 1.15 = 20.
+        Assert.Equal(F("20"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), F("0.85"), F("30"), F("10"), F("0.15"), Fixed.Zero));
+        // A monopolist (HHI 1) passes on half: 23 ÷ 1.075.
+        Assert.Equal(F("23") / F("1.075"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), F("0.85"), F("30"), F("10"), F("0.15"), Fixed.One));
+        Assert.Equal(F("0.5"), Pricing.PassThrough(Fixed.One));
+        Assert.Equal(Fixed.One, Pricing.PassThrough(Fixed.Zero));
     }
 
     [Fact]
@@ -97,6 +108,42 @@ public class PricingTests
             ask += ask * F("0.02");
             Assert.Equal(ask, world.Establishments.Price[row]);
         }
+    }
+
+    [Fact]
+    public void ProducerSubsidy_LowersTheAskAndWhatBuyersPay()
+    {
+        // A nation subsidises its machinery makers by 20%. Unsubsidised, an uncapped pricing round
+        // leaves the asks where they are (the generator starts at equilibrium); subsidised, every
+        // ask of that nation's machinery line falls by about 1 ÷ 1.2, and after a day of trading
+        // the regional market price buyers pay falls too.
+        var world = SmallWorld();
+        int machinery = Data.Lines.Output[Data.Buildings.LineStart[Building("machinery_works")]];
+        int machineryBuilding = Building("machinery_works"), lines = Data.Lines.Count;
+        int line = Data.Buildings.LineStart[machineryBuilding];
+        int nation = -1, row = -1;
+        for (int s = 0; s < world.States.Count && nation < 0; s++)
+            if (Production.Utilisation(world, s * Data.Buildings.Count + machineryBuilding) > Fixed.Zero)
+            {
+                nation = world.States.Owner[s];
+                row = s * lines + line;
+            }
+        Assert.True(nation >= 0, "no active machinery works");
+        int corp = nation * Data.Buildings.Count + machineryBuilding;
+        int market = world.States.Region[row / lines] * Data.Products.Count + machinery;
+        Fixed ask = world.Establishments.Price[row];
+
+        var other = TestWorldGenerator.Generate(Data, 5, new TestWorldConfig { ProvinceCount = 200 });
+        world.Nations.SubsidyRate[Sim.Core.Stores.NationStore.SubsidyIndex(nation, machinery, Data.Products.Count, Sim.Core.Stores.SubsidyKind.Producer)] = F("0.2");
+        Pricing.SetCorporationPrices(world, corp, capped: false);
+        Pricing.SetCorporationPrices(other, corp, capped: false);
+        Fixed subsidised = world.Establishments.Price[row];
+        Assert.True(Fixed.Abs(subsidised * F("1.2") - other.Establishments.Price[row]) * 1000 <= ask, $"{ask} → {subsidised}");
+
+        SimTick.Run(world, ReadOnlySpan<Sim.Core.Commands.Command>.Empty);
+        SimTick.Run(other, ReadOnlySpan<Sim.Core.Commands.Command>.Empty);
+        Assert.True(world.Markets.Price[market] < other.Markets.Price[market],
+            $"market price {world.Markets.Price[market]} not below {other.Markets.Price[market]}");
     }
 
     [Fact]
