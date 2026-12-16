@@ -57,6 +57,15 @@ namespace Sim.Core
         /// </summary>
         public readonly Fixed[] ServiceOrder, ServiceOutput, ServiceAutomation;
         /// <summary>
+        /// Per product, today's units made into output stock, used from input stock and written
+        /// off above the output stock cap. Written by Production; read only by the M2 exit check's
+        /// conservation test, so every unit can be accounted for. Counted only while
+        /// <see cref="CountUnits"/> is set (by that test), so they cost nothing otherwise.
+        /// </summary>
+        public readonly Fixed[] UnitsMade, UnitsUsed, UnitsWrittenOff;
+        /// <summary>Set by tests to fill <see cref="UnitsMade"/>, <see cref="UnitsUsed"/> and <see cref="UnitsWrittenOff"/>. Never set by the sim.</summary>
+        public bool CountUnits;
+        /// <summary>
         /// Per service pool (a state's category, or for digital categories a region's:
         /// <c>Services.Pool</c>): capacity, demand, money paid, automation-weighted capacity, and
         /// the running totals of the sellers' share-out. Written and read by Services.
@@ -160,6 +169,9 @@ namespace Sim.Core
             ServiceOrder = new Fixed[establishments.Count * categories];
             ServiceOutput = new Fixed[establishments.LineRowCount];
             ServiceAutomation = new Fixed[establishments.LineRowCount];
+            UnitsMade = new Fixed[state.Data.Products.Count];
+            UnitsUsed = new Fixed[state.Data.Products.Count];
+            UnitsWrittenOff = new Fixed[state.Data.Products.Count];
             int pools = (state.States.Count + state.Regions.Count) * categories;
             PoolCapacity = new Fixed[pools];
             PoolDemand = new Fixed[pools];

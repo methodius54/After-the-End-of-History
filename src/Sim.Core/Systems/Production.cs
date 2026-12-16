@@ -92,6 +92,9 @@ namespace Sim.Core.Systems
             System.Array.Clear(scratch.ServiceOrder, 0, scratch.ServiceOrder.Length);
             System.Array.Clear(scratch.ServiceOutput, 0, scratch.ServiceOutput.Length);
             System.Array.Clear(scratch.ServiceAutomation, 0, scratch.ServiceAutomation.Length);
+            System.Array.Clear(scratch.UnitsMade, 0, scratch.UnitsMade.Length);
+            System.Array.Clear(scratch.UnitsUsed, 0, scratch.UnitsUsed.Length);
+            System.Array.Clear(scratch.UnitsWrittenOff, 0, scratch.UnitsWrittenOff.Length);
 
             // Per-establishment work space, allocated on the stack once for the whole job.
             Span<Fixed> carried = stackalloc Fixed[slots.MaxLinesPerBuilding];
@@ -140,6 +143,8 @@ namespace Sim.Core.Systems
                     {
                         int row = s * lines + lineStart + l;
                         carried[l] = Fixed.Min(est.OutputStock[row], carried[l] * OutputStockDays);
+                        if (scratch.CountUnits)
+                            scratch.UnitsWrittenOff[data.Lines.Output[lineStart + l]] += est.OutputStock[row] - carried[l];
                         est.OutputStock[row] = carried[l];
                         scratch.Carried[row] = carried[l];
                     }
@@ -242,6 +247,8 @@ namespace Sim.Core.Systems
                 Fixed used = need * share;
                 used += Fixed.Min(before - used, upkeep); // unpaid upkeep is M4's wear
                 est.InputStock[row] = before - used;
+                if (scratch.CountUnits)
+                    scratch.UnitsUsed[slots.SlotProduct[slots.BuildingStart[b] + k]] += used;
                 Fixed daily = need + upkeep;
                 Fixed order = Fixed.Max(Fixed.Zero, daily + (daily * InputStockDays - before) / StockAdjustmentDays);
                 scratch.Order[row] = order;
@@ -570,7 +577,11 @@ namespace Sim.Core.Systems
                             value += outQty * prices[output];
                     }
                     else if (outputToStock)
+                    {
                         est.OutputStock[row] += outQty;
+                        if (state.Scratch.CountUnits)
+                            state.Scratch.UnitsMade[output] += outQty;
+                    }
                     else
                         value += outValue;
                     if (record) flows[output] += outQty;

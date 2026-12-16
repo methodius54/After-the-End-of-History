@@ -161,7 +161,7 @@ public class SimTickTests
         var poisoned = TestWorldGenerator.Generate(TestData.Static, 3, new TestWorldConfig { ProvinceCount = 200 });
         var junk = Fixed.FromInt(123_456);
         foreach (var field in typeof(SimScratch).GetFields())
-            Assert.True(field.FieldType == typeof(Fixed[]) || field.FieldType == typeof(int[]) || field.FieldType == typeof(int), field.Name); // extend the poisoning if this fails
+            Assert.True(field.FieldType == typeof(Fixed[]) || field.FieldType == typeof(int[]) || field.FieldType == typeof(int) || field.FieldType == typeof(bool), field.Name); // extend the poisoning if this fails
         for (int i = 0; i < 10; i++)
         {
             foreach (var field in typeof(SimScratch).GetFields())
@@ -170,6 +170,8 @@ public class SimTickTests
                     Array.Fill(fixedBuffer, junk);
                 else if (field.FieldType == typeof(int))
                     field.SetValue(poisoned.Scratch, 12_345);
+                else if (field.FieldType == typeof(bool))
+                    field.SetValue(poisoned.Scratch, true); // switches (CountUnits) must not change the sim
                 else
                     Array.Fill((int[])field.GetValue(poisoned.Scratch)!, 12_345);
             }
