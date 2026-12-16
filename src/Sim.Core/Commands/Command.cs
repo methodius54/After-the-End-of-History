@@ -48,6 +48,9 @@ namespace Sim.Core.Commands
         public static Command SetPriceCap(int tick, byte playerSlot, int sequence, int product, Fixed capPerBatch) =>
             new Command(tick, playerSlot, sequence, CommandType.SetPriceCap, target0: product, value0: capPerBatch.Raw);
 
+        public static Command SetPriceFloor(int tick, byte playerSlot, int sequence, int product, Fixed floorPerBatch) =>
+            new Command(tick, playerSlot, sequence, CommandType.SetPriceFloor, target0: product, value0: floorPerBatch.Raw);
+
         public static Command SetServicePublicShare(int tick, byte playerSlot, int sequence, int stateId, int category, Fixed share) =>
             new Command(tick, playerSlot, sequence, CommandType.SetServicePublicShare, target0: stateId, target1: category, value0: share.Raw);
 

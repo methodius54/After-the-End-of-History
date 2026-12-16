@@ -150,7 +150,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ### SG-022: policies paid from nowhere, applied in full at once
 
-- **Where:** `Nations.PolicyCost` in `src/Sim.Core/Stores/NationStore.cs`, the subsidy payments in `Systems.Markets` (`BuyerPurchases`, `RecordPopsSubsidies`, `SellerPayments`) and the commands' apply in `src/Sim.Core/Commands/CommandProcessor.cs`. All tagged.
+- **Where:** `Nations.PolicyCost` and `Nations.FloorCost` in `src/Sim.Core/Stores/NationStore.cs`, the floor payments and storage in `Systems.Markets` (`MarketFloors.cs`), the subsidy payments in `Systems.Markets` (`BuyerPurchases`, `RecordPopsSubsidies`, `SellerPayments`) and the commands' apply in `src/Sim.Core/Commands/CommandProcessor.cs`. All tagged.
 - **Why:** the user decided (2026-12-14) that until state budgets (M6) subsidies and support buying are paid from nowhere, with each nation's daily cost per policy recorded so the spec's "every policy shows its budget cost" holds now. The spec also makes policies depend on administration and friction, which have no system yet: each subsidy programme is an admin burden (500 AP, spec 5.6), applies only at the nation's admin coverage share with the newest failing first, and takes 1 + 6F months to reach full effect (5.10). None of that applies yet: a command takes full effect the next day. The pops subsidy's cost is only recorded, because the stand-in buyer it acts through is paid from nowhere anyway (SG-012).
 - **Remove when:** M6 brings state budgets, admin capacity and friction.
 - **How:** charge `PolicyCost` to the nation's budget each day; add each programme to the admin burden; scale each subsidy by coverage (newest first) and ramp it in over the policy lag, holding the pending rate as state on the nation.
@@ -161,6 +161,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Why:** SPEC-023 (2026-12-14) leaves three parts of a cap for later. **Black market:** under a binding cap, an off-book share of the capped nation's supply, min(0.25, 0.5 (P_uncapped ÷ cap − 1)) × (1 − 0.5 min(c, 1)) × (1 + F), sells at the uncapped price, untaxed; it needs admin coverage c and friction F (M6), so there is none, and caps work perfectly. **Contract exits:** a seller may end a contract the cap undercuts at its next renewal; contracts here roll on with no renewal decision, so sellers never end one. **Electricity:** caps on electricity follow once the goods version has passed its tests, with the same sub-market inside `Markets.AllocateNetworks`.
 - **Remove when:** M6 (admin coverage and friction) for the black market; corporations' contract decisions (M4) for exits; the next step after 2.5b's goods caps for electricity.
 - **How:** move the off-book share of the capped nation's domestic supply to the rest of the region at the market price (untaxed once taxes exist); let sellers drop contracts whose price the cap undercuts; build the sub-market into network allocation and allow electricity in `CanCap`.
+
+### SG-024: a stockpile with no targets or releases
+
+- **Where:** `Nations.Stockpile` in `src/Sim.Core/Stores/NationStore.cs` and `Systems.Markets` floors (`src/Sim.Core/Systems/MarketFloors.cs`). Tagged.
+- **Why:** spec 9.6 gives each strategic good a stockpile target (0–180 days of national consumption), buying at ≤ 1.0× reference from surplus (≤ 10% of regional supply a day), releasing at ≥ 1.5× reference (≤ 1/30 of the stock a day), and manual release by command. The user decided (2026-12-14) that 2.5c builds only the floor's support buying into the stockpile, with targets and release later. So the stockpile only grows, is never sold, and storage (0.1% of value a month, valued at reference prices) is paid from nowhere. Its admin burden (200 AP per good, spec 5.6) waits for administration (M6).
+- **Remove when:** the stockpile step (targets, release and the `SetStockpileTarget` and release commands), and M6 for the budget and admin burden.
+- **How:** add targets and a release pass as supply in clearing; buy toward the target from surplus after the floor's buying; charge storage to the budget.
 
 ## Known limits
 

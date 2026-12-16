@@ -71,6 +71,24 @@ namespace Sim.Core.Stores
         /// (not housing or networks). Binding while the regional price is above it.
         /// </summary>
         public readonly Fixed[] PriceCap;
+        /// <summary>
+        /// Price floors (spec: <c>Nation.Policies</c>, floors; 9.6, SPEC-022), money units per
+        /// batch like <c>Markets.Price</c>, 0 for none: [nation × product count + product].
+        /// Storable goods only (goods other than housing). Binding while the regional price is below
+        /// it; below any cap the nation has on the same good.
+        /// </summary>
+        public readonly Fixed[] PriceFloor;
+        /// <summary>
+        /// The national stockpile (spec 9.6), in the good's units: [nation × product count +
+        /// product]. Filled by floor support buying. STOPGAP(SG-024): no targets or releases yet.
+        /// </summary>
+        public readonly Fixed[] Stockpile;
+        /// <summary>
+        /// What each floor cost the state today, in money units: support buying, top-ups and the
+        /// stockpile's storage, [nation × product count + product] (spec 9.6: every policy shows
+        /// its budget cost). Written daily by <c>Systems.Markets</c>. STOPGAP(SG-022): from nowhere.
+        /// </summary>
+        public readonly Fixed[] FloorCost;
 
         public NationStore(int count, int buildingCount, int productCount)
         {
@@ -79,6 +97,9 @@ namespace Sim.Core.Stores
             SubsidyRate = new Fixed[count * productCount * SubsidyKinds];
             PolicyCost = new Fixed[count * productCount * SubsidyKinds];
             PriceCap = new Fixed[count * productCount];
+            PriceFloor = new Fixed[count * productCount];
+            Stockpile = new Fixed[count * productCount];
+            FloorCost = new Fixed[count * productCount];
         }
 
         /// <summary>The index of a nation's subsidy of one kind on one product.</summary>
@@ -93,6 +114,9 @@ namespace Sim.Core.Stores
             visitor.Array("Nations.SubsidyRate", SubsidyRate);
             visitor.Array("Nations.PolicyCost", PolicyCost);
             visitor.Array("Nations.PriceCap", PriceCap);
+            visitor.Array("Nations.PriceFloor", PriceFloor);
+            visitor.Array("Nations.Stockpile", Stockpile);
+            visitor.Array("Nations.FloorCost", FloorCost);
         }
     }
 }
