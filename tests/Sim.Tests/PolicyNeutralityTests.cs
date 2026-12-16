@@ -17,9 +17,10 @@ public class PolicyNeutralityTests
     /// <summary>
     /// Seed 2037, 90 ticks, no commands. Recorded on <c>main</c> at a7941fe (before 2.5a) as
     /// 0xCB6D26E3ECFC7183; re-recorded 2026-12-15 for SPEC-019, which is meant to move the
-    /// economy (markups now include 0.5 × HHI). Update it only for such a change, and say so.
+    /// economy (markups now include 0.5 × HHI); re-recorded 2026-12-16 for SPEC-028's quality
+    /// references (quality is saved; nothing reads it yet). Update it only for such a change, and say so.
     /// </summary>
-    private const ulong RecordedBefore25a = 0xFEF9D9719C3B971CUL;
+    private const ulong RecordedBefore25a = 0x301E6B6F19C24152UL;
 
     [Fact]
     public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()

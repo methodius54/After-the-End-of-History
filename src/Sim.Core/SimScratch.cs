@@ -71,6 +71,8 @@ namespace Sim.Core
         /// the running totals of the sellers' share-out. Written and read by Services.
         /// </summary>
         public readonly Fixed[] PoolCapacity, PoolDemand, PoolPaid, PoolAutomation, PoolOutputSoFar, PoolPaidSoFar;
+        /// <summary>Per service pool: providers' staff employed and the people living in its area (a state, or a region for digital categories), for quality's staff term (SPEC-028).</summary>
+        public readonly Fixed[] PoolStaff, PoolPopulation;
         /// <summary>Per market: offers and orders seen so far in the share-out, and what they got.</summary>
         public readonly Fixed[] OfferedSoFar, SoldSoFar, OrderedSoFar, BoughtSoFar;
         /// <summary>
@@ -177,6 +179,8 @@ namespace Sim.Core
             PoolDemand = new Fixed[pools];
             PoolPaid = new Fixed[pools];
             PoolAutomation = new Fixed[pools];
+            PoolStaff = new Fixed[pools];
+            PoolPopulation = new Fixed[pools];
             PoolOutputSoFar = new Fixed[pools];
             PoolPaidSoFar = new Fixed[pools];
             OfferedSoFar = new Fixed[markets.Count];

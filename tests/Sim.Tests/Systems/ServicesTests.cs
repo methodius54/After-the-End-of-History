@@ -134,7 +134,7 @@ public class ServicesTests
         Services.Daily(world);
         Assert.True(world.Services.Price[r] > before);
         Assert.Equal(Fixed.Zero, world.Services.WaitingShare[r]); // leisure is private: no waiting list
-        Assert.True(world.Services.Quality[r] < Fixed.FromRatio(8, 10));
+        // Quality reads staff per head, not demand (SPEC-028): excess demand shows in the price and waiting.
     }
 
     [Fact]
@@ -204,17 +204,42 @@ public class ServicesTests
     [Fact]
     public void Quality_FollowsTheFormula()
     {
-        // Q = 0.5 × min(1.5, capacity ÷ demand) + 0.3 × education index (1) + 0.2 × compute index.
+        // Q = 0.5 × min(1.5, S ÷ S_ref) + 0.3 × education index (1) + 0.2 × min(2, a ÷ a_ref), with
+        // S the pool's staff per head and S_ref = staff per level at a_ref × use per head ÷ output.
         var world = SmallWorld();
         Production.Daily(world);
         Services.Daily(world);
         int leisure = Category("leisure");
         int s = StateWithCapacity(world, leisure);
         int r = s * C + leisure;
-        Fixed capacity = world.Scratch.PoolCapacity[r], demand = world.Scratch.PoolDemand[r];
-        Fixed staff = demand == Fixed.Zero ? Fixed.FromRatio(3, 2) : Fixed.Min(Fixed.FromRatio(3, 2), capacity / demand);
-        Fixed compute = Fixed.Min(Fixed.One, world.Scratch.PoolAutomation[r] / capacity);
-        Fixed expected = Fixed.FromRatio(5, 10) * staff + Fixed.FromRatio(3, 10) + Fixed.FromRatio(2, 10) * compute;
+        Services.References(world.Data, leisure, out Fixed aRef, out Fixed refStaff, out Fixed refOutput);
+        Fixed staffTerm = Fixed.Min(Fixed.FromRatio(3, 2), Fixed.MulDiv(world.Scratch.PoolStaff[r], refOutput, world.Scratch.PoolPopulation[r] * refStaff));
+        Fixed computeTerm = Fixed.Min(Fixed.FromInt(2), world.Scratch.PoolAutomation[r] / world.Scratch.PoolCapacity[r] / aRef);
+        Fixed expected = Fixed.FromRatio(5, 10) * staffTerm + Fixed.FromRatio(3, 10) + Fixed.FromRatio(2, 10) * computeTerm;
+        Assert.True(world.Scratch.PoolStaff[r] > Fixed.Zero && world.Scratch.PoolPopulation[r] > Fixed.Zero);
         Assert.Equal(Fixed.Clamp(expected, Fixed.Zero, Fixed.FromRatio(3, 2)), world.Services.Quality[r]);
+    }
+
+    [Theory]
+    [InlineData("healthcare")]
+    [InlineData("education")]
+    [InlineData("software_digital")]
+    public void Quality_IsOneAtTheOecdReference_AndMovesWithStaffAndAutomation(string id)
+    {
+        var world = SmallWorld();
+        int c = Category(id);
+        Services.References(world.Data, c, out Fixed aRef, out Fixed refStaff, out Fixed refOutput);
+        Fixed population = Fixed.FromInt(10_000_000);
+        Fixed atReference = Fixed.MulDiv(population, refStaff, refOutput); // staff per head = S_ref
+        Fixed Near(Fixed value) => Fixed.Abs(value) <= Fixed.FromRatio(2, 1000) ? Fixed.Zero : value;
+        Assert.Equal(Fixed.Zero, Near(Services.Quality(world, c, atReference, population, aRef) - Fixed.One));
+        // Half the staff per head: the staff term halves, 1 − 0.25.
+        Assert.Equal(Fixed.Zero, Near(Services.Quality(world, c, atReference / 2, population, aRef) - Fixed.FromRatio(75, 100)));
+        // Twice the reference automation: the compute term doubles, 1 + 0.2; more is capped there.
+        Assert.Equal(Fixed.Zero, Near(Services.Quality(world, c, atReference, population, aRef * 2) - Fixed.FromRatio(12, 10)));
+        Assert.Equal(Services.Quality(world, c, atReference, population, aRef * 2), Services.Quality(world, c, atReference, population, Fixed.One));
+        // Staff per head is capped at 1.5× the reference: 0.75 + 0.3 + 0.4 = 1.45 while the education index is 1.
+        Assert.Equal(Fixed.FromRatio(145, 100), Services.Quality(world, c, atReference * 3, population, Fixed.One));
+        Assert.Equal(Fixed.FromRatio(3, 10), Services.Quality(world, c, Fixed.Zero, population, Fixed.Zero)); // education term only
     }
 }
