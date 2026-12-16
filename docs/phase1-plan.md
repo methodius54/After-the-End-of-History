@@ -106,13 +106,24 @@ Each milestone lists its main new state (all named in the spec, so approved) and
 
 ### M3. Pops and labour
 
-3.1 Pop spending in the spec's order (housing, debt service, needs, taxes and saving, budget shares), durables stocks, substitution, shortfalls and militancy and radicalism.
-3.2 Labour: eligibility by education, matching, vacancies, layoffs (with hiring-week records), employment status shares, yearly wage rounds, monopsony, strikes. Replaces the M1 staffing stopgap.
-3.3 The nation budget balance (D5): income and payroll tax, unemployment benefits, pay-as-you-go pensions.
-3.4 Moving people between pops (D1) (retraining, natural mobility, education outcomes); births and deaths from needs and healthcare.
-3.5 Remove the synthetic load (SG-005).
+*Planned 2026-12-16; SPEC-029 to SPEC-032 approved the same day. Two questions are still open: the test world's calibration (3.0) and the narrower exit check.* Steps follow the money: income, then the budget, then spending, then the labour market.
 
-*Exit, the economic toy:* a 20-year run on the test world where unemployment rises when automation displaces workers and falls as they are re-employed or retrained, prices respond to demand, and money and goods invariants hold. (Tariff effects come in M8, when trade exists.)
+3.0 **Calibrate the test world** (*open: option A or B*). The world employs 1.2 billion of a 4.4 billion labour force (16% of the population), and corporations keep $53tn profit a year on $180tn output; the stand-in buyer has hidden this. Once pops pay from their income, most can't buy the needs basket. *Option A (recommended):* extend step 2.1a's generator into a loop: pops' needs and budget-share spending at a target employment (~80% of the labour force), producers grown to meet it, employment and income recomputed, repeated until it settles; wages set so labour takes ~55% of output (*test targets*). *Option B:* shrink the population to the jobs. Either way the stand-in keeps only investment (M4), the state (M6) and exports (M8).
+3.1 **Income.** `Pops.Deposits` and `Income`; wages paid daily to employed pops by headcount; D5's 50% profit payout to capitalist pops. Removes SG-011. Employment still comes from SG-010's staffing until 3.4.
+3.2 **Nation budget balance** (D5, `Nations.Budget`). Income tax (SPEC-030) and payroll tax; unemployment benefits and pay-as-you-go pensions (8.5, SPEC-031); SG-022's policy costs, floor buying and the public share of services charged to it instead of to nowhere. It may go negative until bonds (M4).
+3.3 **Spending** (7.2–7.4, 7.6, 7.7). Rent, needs basket, saving into deposits, budget shares above needs, the 35% retail margin, durables stocks and deferral, substitution, the financial-wealth effect. Monthly per pop, staggered by state; paid daily through the household purse (SPEC-032), one order per state and product. Mixed provision split by what pops can afford (SG-021). The stand-in loses its pops' part.
+3.4 **Labour market** (8.1–8.4). Eligibility by education shares, employment status shares (no gig until platform corporations, M4), vacancies, matching, layoffs with recent hires first and severance, yearly wage rounds (π^e fixed at 2% until M6), firm wages, monopsony counting domestic sector corporations as `equivalent_firms` firms (as SPEC-019). Replaces SG-010; quality's staff education index from employed pops' education (SG-021).
+3.5 **Living standards** (7.5). Consumer price index per nation, militancy and radicalism (0–100), life satisfaction, strikes. Replaces the placeholder pop fields.
+3.6 **Moving people** (8.1, 4.2 outcomes). Natural mobility, retraining paid by pops (the state programme comes with M6's admin burden), education raising pops' education with the education outcome, births, deaths and ageing (SPEC-029, test world only; SPEC-033 for the real world) with the healthcare outcome and sick share.
+3.7 **Remove the synthetic load** (SG-005): save major bump, benchmark re-baselined.
+
+**Held at a fixed value until later (D4 hooks, each a stopgap):** consumer credit, mortgages, housing shares, home-ownership radicalism and fund units (M4–M5); confidence and the real deposit rate in saving rates (M4); gig work (M4); VAT and the other taxes (M6); π^e (M6); state retraining programmes (M6).
+
+**Money invariant** (a daily test, like M2's goods check): pops' deposits + corporations' cash + nations' budgets change only by money from nowhere, which in M3 is the stand-in's remaining spending. Everything else moves between accounts.
+
+**Cost:** about 3,000 pops a day in the monthly pop jobs; markets see per-state orders, never a 90,000-pop loop. Target: under +3 ms a day, a game year under 5 s.
+
+*Exit, the economic toy* (*open: proposed narrower check*): the spec has no rule that raises automation before M4 (the yearly "base automation drift" has no formula; owners raise automation when they invest). Proposed: a test raises automation in one sector of one nation; unemployment in the affected occupations rises, then partly falls as workers are hired where there are vacancies or retrain into short occupations (recovery through new investment moves to M4's exit); prices respond to a demand shock; money and goods invariants hold over a 20-year run.
 
 ### M4. Corporations and money
 
