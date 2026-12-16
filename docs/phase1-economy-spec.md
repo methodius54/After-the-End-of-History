@@ -616,6 +616,7 @@ Credibility (0–1) rises while inflation stays near 2% under an independent cen
 **Price caps (SPEC-023, resolved 2026-12-14).** A cap is a domestic sub-market. While the regional price is above a nation's cap, the nation's own sellers in the region serve its buyers first at the cap. Foreign sellers stop selling to it, any domestic surplus is sold to the rest of the region at the market price, and a shortage is rationed by the allocation regime (9.7).
 
 - **Coverage:** goods first (step 2.5b). Electricity follows once the goods version passes its tests, with the same sub-market inside `Markets.AllocateNetworks`. Compute and telecoms cannot be capped in Phase 1. Housing uses rent control (10).
+- **Fade (SPEC-026, resolved 2026-12-15):** imports don't stop at once. While the regional price is within 5% above the cap (*estimate*), the cheapest importers still sell at the cap: the nation imports a share s of its shortfall, s falling linearly from 1 at the cap to 0 at 1.05 × cap, competing for the region's supply as spot demand and paid at the cap. The price settles just above the cap with partial imports rather than switching the cap on and off.
 - **Contracts:** contracted inputs priced above the cap are paid at the cap. The seller may end the contract at its next renewal without penalty.
 - **Black market:** none until admin coverage and friction are coded (stopgap). Then the off-book share of the capped nation's supply, sold at the uncapped price and untaxed, is:
 

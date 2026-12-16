@@ -879,6 +879,7 @@ namespace Sim.Core.Systems
 
         private static void SellerPayments(SimState state)
         {
+            MoveImportPayments(state);
             var data = state.Data;
             var est = state.Establishments;
             var scratch = state.Scratch;

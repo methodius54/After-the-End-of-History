@@ -90,10 +90,10 @@ public class PriceCapTests
         return state;
     }
 
-    private static int Group(SimState state, int market)
+    private static int Group(SimState state, int market, int nation = -1)
     {
         int products = state.Data.Products.Count;
-        return state.Scratch.PairOf[market / products * state.NationCount + Nation] * products + market % products;
+        return state.Scratch.PairOf[market / products * state.NationCount + (nation < 0 ? Nation : nation)] * products + market % products;
     }
 
     // ---- The command ----
@@ -171,6 +171,67 @@ public class PriceCapTests
         for (int t = 0; t < 5; t++)
             SimTick.Run(free);
         Assert.Equal(PolicyNeutralityTests.HashWithoutPolicies(free), PolicyNeutralityTests.HashWithoutPolicies(capped));
+    }
+
+    [Fact]
+    public void ImportShare_FadesAcrossTheBandAboveTheCap()
+    {
+        Fixed cap = Fixed.FromInt(100);
+        Assert.Equal(Fixed.One, Markets.ImportShare(cap, Fixed.FromInt(100)));
+        Assert.Equal(Fixed.FromRatio(1, 2), Markets.ImportShare(cap, Fixed.FromRatio(205, 2)));
+        Assert.Equal(Fixed.Zero, Markets.ImportShare(cap, Fixed.FromInt(105)));
+        Assert.Equal(Fixed.Zero, Markets.ImportShare(cap, Fixed.FromInt(200)));
+    }
+
+    [Fact]
+    public void SmallSeller_GrainCapSettlesInsteadOfSwitching()
+    {
+        // SPEC-026's measurement: the nation with the smallest share of a shared region's grain
+        // supply (3% on seed 2037) caps grain at 0.8 × the first day's price. Before the fade the
+        // cap switched on and off 18 times in 120 days; now the price settles in the band above
+        // the cap with partial imports.
+        var start = TestWorldGenerator.Generate(TestData.Static, 2037);
+        SimTick.Run(start);
+        int grain = TestCommands.Product("grain"), products = start.Data.Products.Count, lines = start.Data.Lines.Count;
+        var supply = new Fixed[start.Regions.Count, start.NationCount];
+        var total = new Fixed[start.Regions.Count];
+        for (int row = 0; row < start.Establishments.LineRowCount; row++)
+        {
+            if (start.Data.Lines.Output[row % lines] != grain)
+                continue;
+            int s = row / lines, r = start.States.Region[s];
+            supply[r, start.States.Owner[s]] += start.Scratch.Offer[row];
+            total[r] += start.Scratch.Offer[row];
+        }
+        int nation = -1, market = -1;
+        Fixed smallest = Fixed.One;
+        for (int r = 0; r < start.Regions.Count; r++)
+            for (int n = 0; n < start.NationCount; n++)
+                if (supply[r, n] != Fixed.Zero && supply[r, n] != total[r] && supply[r, n] / total[r] < smallest)
+                {
+                    smallest = supply[r, n] / total[r];
+                    nation = n;
+                    market = r * products + grain;
+                }
+        Fixed cap = start.Markets.Price[market] * Fixed.FromRatio(8, 10);
+
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037);
+        state.Slots.Nation[0] = nation;
+        SimTick.Run(state, new[] { Command.SetPriceCap(0, 0, 0, grain, cap) });
+        int switches = 0;
+        bool was = Markets.BindingCap(state, nation, market) != Fixed.Zero;
+        for (int t = 1; t < 120; t++)
+        {
+            SimTick.Run(state);
+            bool now = Markets.BindingCap(state, nation, market) != Fixed.Zero;
+            if (now != was)
+                switches++;
+            was = now;
+        }
+        Assert.True(switches <= 3, $"{switches} switches");
+        Fixed price = state.Markets.Price[market];
+        Assert.InRange(price.Raw, cap.Raw, (cap * Fixed.FromRatio(105, 100)).Raw);
+        Assert.True(state.Scratch.CapImported[Group(state, market, nation)] > Fixed.Zero, "no imports in the band");
     }
 
     [Fact]

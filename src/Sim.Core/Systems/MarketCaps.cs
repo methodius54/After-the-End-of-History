@@ -36,6 +36,16 @@ namespace Sim.Core.Systems
     /// coverage and friction), and sellers never end a contract a cap undercuts (no renewal
     /// decision exists yet). Networks can't be capped until the goods version is proven.
     /// </para>
+    /// <para>
+    /// <b>The fade (SPEC-026, resolved 2026-12-15).</b> Imports don't stop at once. While the
+    /// market price is within 5% above the cap, the cheapest importers can still sell at the cap:
+    /// the nation asks the rest of the region for a share s of its shortfall, s falling linearly
+    /// from 1 at the cap to 0 at 1.05 × cap (<see cref="ImportShare"/>). That import demand
+    /// competes in the rest of the region like any spot demand, and what is granted is served in
+    /// the sub-market at the cap; its money moves to the regional pool, so the rest of the
+    /// region's sellers share the discount. The price therefore settles a little above the cap
+    /// with partial imports, instead of switching the cap on and off day by day.
+    /// </para>
     /// <para>Nothing here runs unless some nation has a cap (<c>Scratch.CapsActive</c>). No allocation.</para>
     /// </remarks>
     public static partial class Markets
@@ -59,6 +69,23 @@ namespace Sim.Core.Systems
         {
             Fixed cap = BindingCap(state, nation, market);
             return cap != Fixed.Zero ? cap : state.Markets.Price[market];
+        }
+
+        /// <summary>The width of the fade band above the cap, as a share of the cap (SPEC-026; *estimate*).</summary>
+        private static readonly Fixed FadeBand = Fixed.FromRatio(5, 100);
+
+        /// <summary>
+        /// The share of a binding cap's shortfall still imported at market price
+        /// <paramref name="price"/> (SPEC-026): 1 at the cap, falling linearly to 0 at
+        /// (1 + band) × cap and above.
+        /// </summary>
+        public static Fixed ImportShare(Fixed cap, Fixed price)
+        {
+            Fixed band = cap * FadeBand;
+            Fixed above = price - cap;
+            if (above >= band || band == Fixed.Zero)
+                return Fixed.Zero;
+            return above <= Fixed.Zero ? Fixed.One : Fixed.One - above / band;
         }
 
         /// <summary>True if some nation's cap binds in this market today (set with the pairs).</summary>
@@ -124,6 +151,8 @@ namespace Sim.Core.Systems
                     scratch.CapPaid[g] = Fixed.Zero;
                     scratch.CapQtySoFar[g] = Fixed.Zero;
                     scratch.CapPaidSoFar[g] = Fixed.Zero;
+                    scratch.CapImportDemand[g] = Fixed.Zero;
+                    scratch.CapImported[g] = Fixed.Zero;
                 }
             }
         }
@@ -168,27 +197,57 @@ namespace Sim.Core.Systems
                 int region = m / products, product = m - region * products;
                 Fixed restSupply = markets.Supply[m], restDemand = markets.Demand[m];
                 Fixed restContract = markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
-                Fixed unmet = Fixed.Zero, served = Fixed.Zero;
                 int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+                // First pass: each binding nation's demand and its own sellers' supply. A surplus
+                // joins the region; a shortfall asks the region for imports (the fade, SPEC-026).
+                for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+                {
+                    int nation = scratch.PairNation[pair];
+                    Fixed cap = BindingCap(state, nation, m);
+                    if (cap == Fixed.Zero)
+                        continue;
+                    int g = pair * products + product;
+                    Fixed contract = scratch.CapContract[g];
+                    Fixed pops = scratch.RegionPopulation[region] == Fixed.Zero ? Fixed.Zero : StandInSlice(state, m, pair, out _);
+                    Fixed demand = contract + scratch.PriorityDemand[g] + scratch.OtherDemand[g] + pops;
+                    Fixed supply = scratch.CapSupply[g];
+                    scratch.CapPops[g] = pops;
+                    scratch.CapServed[g] = Fixed.Min(supply, demand);
+                    Fixed imports = supply >= demand ? Fixed.Zero : (demand - supply) * ImportShare(cap, markets.Price[m]);
+                    scratch.CapImportDemand[g] = imports;
+                    restSupply -= scratch.CapServed[g];
+                    restDemand += imports - demand;
+                    restContract -= contract;
+                }
+
+                // The rest of the region's spot fill, which the import demand shares.
+                Fixed spotSupply = restSupply - Fixed.Min(restContract, restSupply);
+                Fixed spotDemand = restDemand - restContract;
+                bool short_ = restDemand > restSupply && spotDemand > Fixed.Zero;
+
+                // Second pass: imports granted, and the sub-market's grants out of domestic supply plus imports.
+                Fixed unmet = Fixed.Zero, served = Fixed.Zero;
                 for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
                 {
                     int nation = scratch.PairNation[pair];
                     if (BindingCap(state, nation, m) == Fixed.Zero)
                         continue;
                     int g = pair * products + product;
+                    Fixed imports = scratch.CapImportDemand[g];
+                    if (short_ && imports != Fixed.Zero)
+                        imports = Fixed.MulDiv(imports, spotSupply, spotDemand);
+                    scratch.CapImported[g] = imports;
                     Fixed contract = scratch.CapContract[g];
                     Fixed priority = scratch.PriorityDemand[g], other = scratch.OtherDemand[g];
-                    Fixed pops = scratch.RegionPopulation[region] == Fixed.Zero ? Fixed.Zero : StandInSlice(state, m, pair, out _);
+                    Fixed pops = scratch.CapPops[g];
                     Fixed demand = contract + priority + other + pops;
-                    Fixed supply = scratch.CapSupply[g];
-                    scratch.CapPops[g] = pops;
+                    Fixed supply = scratch.CapServed[g] + imports;
                     if (supply >= demand)
                     {
                         scratch.CapContractGrant[g] = contract;
                         scratch.PriorityGrant[g] = priority;
                         scratch.OtherGrant[g] = other;
                         scratch.CapPopsGrant[g] = pops;
-                        scratch.CapServed[g] = demand;
                     }
                     else
                     {
@@ -214,20 +273,54 @@ namespace Sim.Core.Systems
                         scratch.PriorityGrant[g] = priorityGrant;
                         scratch.OtherGrant[g] = otherGrant;
                         scratch.CapPopsGrant[g] = left - priorityGrant - otherGrant;
-                        scratch.CapServed[g] = supply;
                     }
-                    restSupply -= scratch.CapServed[g];
-                    restDemand -= demand;
-                    restContract -= contract;
-                    unmet += demand - scratch.CapServed[g];
-                    served += scratch.CapServed[g];
+                    Fixed got = Fixed.Min(supply, demand);
+                    unmet += demand - got;
+                    served += got;
                 }
                 scratch.RestSupply[m] = restSupply;
                 scratch.RestDemand[m] = restDemand;
                 scratch.RestContract[m] = restContract;
                 scratch.CapUnmet[m] = unmet;
-                served += Fixed.Min(restSupply, restDemand);
+                // The imports are counted in the sub-markets' service; the rest serves its own buyers.
+                Fixed importsServed = Fixed.Zero;
+                for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+                    if (BindingCap(state, scratch.PairNation[pair], m) != Fixed.Zero)
+                        importsServed += scratch.CapImported[pair * products + product];
+                served += Fixed.Max(Fixed.Zero, Fixed.Min(restSupply, restDemand) - importsServed);
                 markets.FillRatio[m] = markets.Demand[m] == Fixed.Zero ? Fixed.One : Fixed.Min(Fixed.One, served / markets.Demand[m]);
+            }
+        }
+
+        /// <summary>
+        /// Before sellers are paid (SPEC-026): the money capped buyers paid, at the cap, for
+        /// imports moves from each sub-market's pool to its regional market's pool, in proportion
+        /// to the imports' share of what the sub-market served. The domestic sellers keep the rest.
+        /// </summary>
+        private static void MoveImportPayments(SimState state)
+        {
+            var scratch = state.Scratch;
+            if (scratch.CapsActive == 0)
+                return;
+            int products = state.Data.Products.Count;
+            for (int m = 0; m < state.Markets.RegionalCount; m++)
+            {
+                if (scratch.CappedMarket[m] == 0)
+                    continue;
+                int region = m / products, product = m - region * products;
+                int pairEnd = scratch.RegionPairStart[region] + scratch.RegionPairCount[region];
+                for (int pair = scratch.RegionPairStart[region]; pair < pairEnd; pair++)
+                {
+                    if (BindingCap(state, scratch.PairNation[pair], m) == Fixed.Zero)
+                        continue;
+                    int g = pair * products + product;
+                    Fixed imported = scratch.CapImported[g];
+                    if (imported == Fixed.Zero)
+                        continue;
+                    Fixed moved = Fixed.MulDiv(scratch.CapPaid[g], imported, scratch.CapServed[g] + imported);
+                    scratch.CapPaid[g] -= moved;
+                    scratch.BuyerPaid[m] += moved;
+                }
             }
         }
 
