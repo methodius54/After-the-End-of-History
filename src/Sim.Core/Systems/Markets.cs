@@ -91,7 +91,7 @@ namespace Sim.Core.Systems
             switch (step)
             {
                 case 0: AverageAskingPrices(state, state.Scratch.Offer); break;
-                case 1: BuildPairs(state); break;
+                case 1: BuildPairs(state, networks: false); MarkFloors(state); break;
                 case 2: CollectDemand(state); break;
                 case 3: InterventionBuy(state); ClearCappedMarkets(state); break;
                 case 4: AllocateShortages(state); break;
@@ -252,7 +252,7 @@ namespace Sim.Core.Systems
             int buildings = data.Buildings.Count;
             int products = data.Products.Count;
             const int classes = MarketStore.BuyerClasses;
-            BuildPairs(state);
+            BuildPairs(state, networks: true);
 
             for (int r = 0; r < state.Regions.Count; r++)
             {
@@ -282,18 +282,23 @@ namespace Sim.Core.Systems
                     int product = networks.Product[n];
                     int m = marketBase + product;
                     markets.DemandByClass[m * classes + (int)BuyerClass.FirmSpot] += order;
+                    int group = groupBase + product;
                     if (producer)
                     {
                         scratch.ProducerDemand[m] += order;
+                        if (IsCapped(state, m) && BindingCap(state, state.States.Owner[s], m) != Fixed.Zero)
+                            scratch.CapContract[group] += order; // its producers' own draws, served first in its sub-market
                         continue;
                     }
-                    int group = groupBase + product;
                     if (priority)
                         scratch.PriorityDemand[group] += order;
                     else
                         scratch.OtherDemand[group] += order;
                 }
             }
+
+            if (scratch.CapsActive != 0)
+                CapNetworkSupply(state);
 
             // Each market's grants.
             for (int r = 0; r < state.Regions.Count; r++)
@@ -305,6 +310,11 @@ namespace Sim.Core.Systems
                     Fixed standIn = StandInDemand(state, m);
                     markets.DemandByClass[m * classes + (int)BuyerClass.Pops] += standIn;
                     markets.Demand[m] += standIn;
+                    if (IsCapped(state, m))
+                    {
+                        AllocateCappedNetwork(state, m, standIn);
+                        continue;
+                    }
                     Fixed supply = markets.Supply[m], demand = markets.Demand[m];
                     if (demand <= supply)
                     {
@@ -354,7 +364,9 @@ namespace Sim.Core.Systems
                     {
                         int product = networks.Product[n];
                         int m = marketBase + product;
-                        if (markets.Demand[m] > markets.Supply[m])
+                        if (IsCapped(state, m))
+                            grant = CappedNetworkGrant(state, m, state.States.Owner[s], order, producer, priority, groupBase + product);
+                        else if (markets.Demand[m] > markets.Supply[m])
                         {
                             if (producer)
                             {
@@ -380,7 +392,7 @@ namespace Sim.Core.Systems
         /// Numbers the (region, nation) pairs present today from the states' owners, region by
         /// region in ascending nation order, into the scratch pair tables.
         /// </summary>
-        private static void BuildPairs(SimState state)
+        private static void BuildPairs(SimState state, bool networks)
         {
             var scratch = state.Scratch;
             int nations = state.NationCount;
@@ -402,8 +414,7 @@ namespace Sim.Core.Systems
                 }
                 scratch.RegionPairCount[r] = pairs - scratch.RegionPairStart[r];
             }
-            MarkCappedMarkets(state);
-            MarkFloors(state);
+            MarkCappedMarkets(state, networks);
             CountPairPopulations(state, pairs);
             int used = pairs * state.Data.Products.Count;
             Array.Clear(scratch.PriorityDemand, 0, used);
@@ -525,10 +536,16 @@ namespace Sim.Core.Systems
                 for (int n = 0; n < networks.Count; n++)
                 {
                     Fixed drawn = scratch.NetworkOrder[e * networks.Count + n];
-                    if (drawn != Fixed.Zero)
-                        scratch.NetworkTaken[RegionalMarket(state, e / buildings, networks.Product[n])] += drawn;
+                    if (drawn == Fixed.Zero)
+                        continue;
+                    int m = RegionalMarket(state, e / buildings, networks.Product[n]);
+                    scratch.NetworkTaken[m] += drawn;
+                    int g = CappedGroup(state, state.States.Owner[e / buildings], m);
+                    if (g >= 0)
+                        scratch.CapTaken[g] += drawn;
                 }
             }
+            SettleCappedNetworks(state);
 
             for (int m = 0; m < markets.Count; m++)
             {
@@ -775,9 +792,13 @@ namespace Sim.Core.Systems
                     int product = networks.Product[n];
                     int m = marketBase + product;
                     Fixed bought = order; // what it drew, within its grant (AllocateNetworks)
-                    Fixed payment = Fixed.MulDiv(bought, markets.Price[m], data.Products.Batch[product]);
+                    int capGroup = CappedGroup(state, nation, m);
+                    Fixed payment = Fixed.MulDiv(bought, capGroup >= 0 ? BindingCap(state, nation, m) : markets.Price[m], data.Products.Batch[product]);
                     scratch.MarketBought[m] += bought;
-                    scratch.BuyerPaid[m] += payment;
+                    if (capGroup >= 0)
+                        scratch.CapPaid[capGroup] += payment; // under its electricity cap, at the cap, into its sub-market's pool
+                    else
+                        scratch.BuyerPaid[m] += payment;
                     paid += payment - FirmSubsidy(rates, cost, nation, product, products, payment);
                 }
                 if (paid != Fixed.Zero)
