@@ -228,6 +228,21 @@ namespace Sim.Core
                 if (cap != Fixed.Zero && (!Systems.Markets.CanCap(goods, product) || cap < reference / 5 || cap > reference * 5))
                     return $"price cap entry {i} ({cap}) is outside 0.2–5× reference, or set on a product that can't be capped.";
             }
+            for (int i = 0; i < state.Nations.PriceFloor.Length; i++)
+            {
+                Fixed floor = state.Nations.PriceFloor[i], cap = state.Nations.PriceCap[i];
+                int product = i % goods.Count;
+                Fixed reference = goods.ReferencePrice[product] * goods.Batch[product];
+                if (floor != Fixed.Zero && (!Systems.Markets.CanFloor(goods, product) || floor < reference / 5 || floor > reference * 5
+                                            || (cap != Fixed.Zero && floor >= cap)))
+                    return $"price floor entry {i} ({floor}) is outside 0.2–5× reference, not below the cap, or set on a product that can't have one.";
+                if (state.Nations.Stockpile[i] < Fixed.Zero)
+                    return $"stockpile entry {i} is negative.";
+                var mode = state.Nations.FloorMode[i];
+                if (mode != Stores.FloorMode.Deficiency && (mode != Stores.FloorMode.Intervention || floor == Fixed.Zero
+                                                            || !Systems.Markets.CanIntervene(goods, product)))
+                    return $"floor mode entry {i} ({mode}) is unknown or set without a floor.";
+            }
             int lineCount = state.Data.Lines.Count;
             for (int row = 0; row < est.LineRowCount; row++)
             {

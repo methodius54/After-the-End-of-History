@@ -93,7 +93,7 @@ namespace Sim.Core.Systems
                 case 0: AverageAskingPrices(state, state.Scratch.Offer); break;
                 case 1: BuildPairs(state); break;
                 case 2: CollectDemand(state); break;
-                case 3: ClearCappedMarkets(state); break;
+                case 3: InterventionBuy(state); ClearCappedMarkets(state); break;
                 case 4: AllocateShortages(state); break;
                 case 5: SellerQuantities(state); break;
                 case 6: BuyerPurchases(state); break;
@@ -403,6 +403,7 @@ namespace Sim.Core.Systems
                 scratch.RegionPairCount[r] = pairs - scratch.RegionPairStart[r];
             }
             MarkCappedMarkets(state);
+            MarkFloors(state);
             CountPairPopulations(state, pairs);
             int used = pairs * state.Data.Products.Count;
             Array.Clear(scratch.PriorityDemand, 0, used);
@@ -675,6 +676,8 @@ namespace Sim.Core.Systems
                     : est.OutputStock[row] - sold;
                 scratch.Offer[row] = sold;
                 scratch.MarketSold[m] += sold;
+                if (scratch.FloorsActive != 0)
+                    SupportBuy(state, row, s, product, m, offer - sold);
             }
         }
 
@@ -879,6 +882,7 @@ namespace Sim.Core.Systems
 
         private static void SellerPayments(SimState state)
         {
+            MoveImportPayments(state);
             var data = state.Data;
             var est = state.Establishments;
             var scratch = state.Scratch;
@@ -898,8 +902,10 @@ namespace Sim.Core.Systems
                     {
                         int row = s * lines + l;
                         Fixed sold = scratch.Offer[row];
-                        if (sold == Fixed.Zero)
+                        bool floors = scratch.FloorsActive != 0;
+                        if (sold == Fixed.Zero && (!floors || scratch.FloorBought[row] == Fixed.Zero))
                             continue;
+                        Fixed soldAll = sold;
                         int product = data.Lines.Output[l];
                         int m = OutputMarket(state, s, product);
                         Fixed takings = Fixed.Zero;
@@ -929,6 +935,8 @@ namespace Sim.Core.Systems
                             cost[i] += subsidy;
                             received += subsidy;
                         }
+                        if (floors)
+                            received += FloorPayment(state, row, nation, product, m, soldAll, takings);
                     }
                     if (received != Fixed.Zero)
                         Production.PayOwners(state, s * buildings + b, received);

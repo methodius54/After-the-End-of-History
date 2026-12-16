@@ -36,6 +36,22 @@ namespace Sim.Core.Stores
     }
 
     /// <summary>
+    /// How a price floor supports sellers (spec 9.6, SPEC-027). Append only: the values are
+    /// stored in <see cref="NationStore.FloorMode"/> and the save format.
+    /// </summary>
+    public enum FloorMode : byte
+    {
+        /// <summary>A deficiency payment: sellers sell to the market and the state tops their sales up to the floor (US farm-bill model).</summary>
+        Deficiency = 0,
+        /// <summary>
+        /// Intervention buying: below the floor, sellers sell to the state at the floor instead
+        /// of to the market, which takes supply off the market and lifts the price (EU before
+        /// 1992, China's minimum purchase prices, India's MSP). A planned economy's only mode.
+        /// </summary>
+        Intervention = 1,
+    }
+
+    /// <summary>
     /// Nations (Phase 1 spec section 3, "Nation"). The allocation fields and the subsidy policies
     /// so far; budgets and the rest arrive with their systems.
     /// </summary>
@@ -71,6 +87,26 @@ namespace Sim.Core.Stores
         /// (not housing or networks). Binding while the regional price is above it.
         /// </summary>
         public readonly Fixed[] PriceCap;
+        /// <summary>
+        /// Price floors (spec: <c>Nation.Policies</c>, floors; 9.6, SPEC-022), money units per
+        /// batch like <c>Markets.Price</c>, 0 for none: [nation × product count + product].
+        /// Storable goods only (goods other than housing). Binding while the regional price is below
+        /// it; below any cap the nation has on the same good.
+        /// </summary>
+        public readonly Fixed[] PriceFloor;
+        /// <summary>How each floor supports sellers (<see cref="Stores.FloorMode"/>), laid out like <see cref="PriceFloor"/>; 0 where there is no floor.</summary>
+        public readonly FloorMode[] FloorMode;
+        /// <summary>
+        /// The national stockpile (spec 9.6), in the good's units: [nation × product count +
+        /// product]. Filled by floor support buying. STOPGAP(SG-024): no targets or releases yet.
+        /// </summary>
+        public readonly Fixed[] Stockpile;
+        /// <summary>
+        /// What each floor cost the state today, in money units: support buying, top-ups and the
+        /// stockpile's storage, [nation × product count + product] (spec 9.6: every policy shows
+        /// its budget cost). Written daily by <c>Systems.Markets</c>. STOPGAP(SG-022): from nowhere.
+        /// </summary>
+        public readonly Fixed[] FloorCost;
 
         public NationStore(int count, int buildingCount, int productCount)
         {
@@ -79,6 +115,10 @@ namespace Sim.Core.Stores
             SubsidyRate = new Fixed[count * productCount * SubsidyKinds];
             PolicyCost = new Fixed[count * productCount * SubsidyKinds];
             PriceCap = new Fixed[count * productCount];
+            PriceFloor = new Fixed[count * productCount];
+            FloorMode = new FloorMode[count * productCount];
+            Stockpile = new Fixed[count * productCount];
+            FloorCost = new Fixed[count * productCount];
         }
 
         /// <summary>The index of a nation's subsidy of one kind on one product.</summary>
@@ -93,6 +133,10 @@ namespace Sim.Core.Stores
             visitor.Array("Nations.SubsidyRate", SubsidyRate);
             visitor.Array("Nations.PolicyCost", PolicyCost);
             visitor.Array("Nations.PriceCap", PriceCap);
+            visitor.Array("Nations.PriceFloor", PriceFloor);
+            visitor.Array("Nations.Stockpile", Stockpile);
+            visitor.Array("Nations.FloorCost", FloorCost);
+            visitor.Array("Nations.FloorMode", FloorMode);
         }
     }
 }

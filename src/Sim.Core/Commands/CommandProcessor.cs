@@ -23,7 +23,7 @@ namespace Sim.Core.Commands
             if (command.PlayerSlot >= state.Slots.Count)
                 return CommandResult.UnknownSlot;
             if (command.Type != CommandType.SetSubsidy && command.Type != CommandType.SetServicePublicShare
-                    && command.Type != CommandType.SetPriceCap)
+                    && command.Type != CommandType.SetPriceCap && command.Type != CommandType.SetPriceFloor)
                 return CommandResult.UnknownType;
             // Every command so far is a nation's lever, acting on that nation only (spec 18).
             int nation = state.Slots.Nation[command.PlayerSlot];
@@ -52,8 +52,31 @@ namespace Sim.Core.Commands
                     if (command.Value0 == 0)
                         return CommandResult.Ok;
                     Fixed reference = products.ReferencePrice[command.Target0] * products.Batch[command.Target0];
-                    return command.Value0 >= (reference / 5).Raw && command.Value0 <= (reference * 5).Raw
-                        ? CommandResult.Ok : CommandResult.ValueOutOfRange;
+                    if (command.Value0 < (reference / 5).Raw || command.Value0 > (reference * 5).Raw)
+                        return CommandResult.ValueOutOfRange;
+                    Fixed floor = state.Nations.PriceFloor[nation * products.Count + command.Target0];
+                    return floor != Fixed.Zero && command.Value0 <= floor.Raw ? CommandResult.ConflictingPolicy : CommandResult.Ok;
+                }
+
+                case CommandType.SetPriceFloor:
+                {
+                    var products = state.Data.Products;
+                    if (!IsIndex(command.Target0, products.Count) || !IsIndex(command.Target1, 2))
+                        return CommandResult.TargetOutOfRange;
+                    if (!Markets.CanFloor(products, command.Target0))
+                        return CommandResult.NotAllowed;
+                    if (command.Value0 != 0 && state.Nations.Regime[nation] == AllocationRegime.Planned
+                        && command.Target1 != (int)FloorMode.Intervention)
+                        return CommandResult.NotAllowed; // a planned economy procures at the floor
+                    if (command.Value0 != 0 && command.Target1 == (int)FloorMode.Intervention && !Markets.CanIntervene(products, command.Target0))
+                        return CommandResult.NotAllowed; // intervention lifts only market-set (benchmark) prices
+                    if (command.Value0 == 0)
+                        return CommandResult.Ok;
+                    Fixed reference = products.ReferencePrice[command.Target0] * products.Batch[command.Target0];
+                    if (command.Value0 < (reference / 5).Raw || command.Value0 > (reference * 5).Raw)
+                        return CommandResult.ValueOutOfRange;
+                    Fixed cap = state.Nations.PriceCap[nation * products.Count + command.Target0];
+                    return cap != Fixed.Zero && command.Value0 >= cap.Raw ? CommandResult.ConflictingPolicy : CommandResult.Ok;
                 }
 
                 case CommandType.SetServicePublicShare:
@@ -117,6 +140,14 @@ namespace Sim.Core.Commands
                 case CommandType.SetPriceCap:
                     state.Nations.PriceCap[state.Slots.Nation[command.PlayerSlot] * state.Data.Products.Count + command.Target0] = Fixed.FromRaw(command.Value0);
                     break;
+
+                case CommandType.SetPriceFloor:
+                {
+                    int i = state.Slots.Nation[command.PlayerSlot] * state.Data.Products.Count + command.Target0;
+                    state.Nations.PriceFloor[i] = Fixed.FromRaw(command.Value0);
+                    state.Nations.FloorMode[i] = command.Value0 == 0 ? FloorMode.Deficiency : (FloorMode)command.Target1;
+                    break;
+                }
 
                 case CommandType.SetServicePublicShare:
                     state.Services.ProvisionPublicShare[command.Target0 * state.Data.ServiceCount + command.Target1] = Fixed.FromRaw(command.Value0);

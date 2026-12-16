@@ -16,20 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-026 (proposal approved 2026-12-15, implementation detail pending). SPEC-025 resolved 2026-12-15 (see Resolved).
-
-#### SPEC-026: a cap that switches itself off
-
-- **Blocks:** nothing (raised 2026-12-14 while building 2.5b; caps work as specified). Worth settling before playtests, since a player will see it.
-- **Proposal approved by the user (2026-12-15), detail pending:** replace the all-or-nothing switch with a fade. Near the cap, a share s of the capped nation's demand still trades with the region, falling linearly across a 5% band, so the regional price settles at about the cap with partial imports instead of flip-flopping. No new saved field (s comes from the day's price). Fallback if it still oscillates: a 30-day latch, which needs a new saved field (a blocker to raise, not build). Pending: whether the band sits just below the cap (buyers paying min(cap, market price)) or just above it (importers selling at the cap, the cheapest still willing), to be settled with the implementation plan.
-- **Question:** a cap binds while the regional price is above it (spec 9.6, SPEC-023). A capped nation that imports takes its demand out of the regional market (imports stop), so the regional price falls; once it falls below the cap the cap stops binding, imports resume, the price rises, and it binds again. Should a cap, once binding, stay binding until something else ends it (for example, until the price has been below the cap for a month), or is the day-by-day switching intended?
-- **An answer needs:** keep the day-by-day rule, or a rule for when a binding cap lets go (a number of days below the cap, or a margin below it).
-- **Known (measured 2026-12-14, seed 2037, cap at 0.8× the day-1 price):**
-  - A nation with 3% of its region's grain supply: binding for the first ~20 days (its own sellers serving 65–77% of its demand), then the regional price settles at the cap and the cap switches on and off 17 times in 120 days.
-  - A nation with 5% of its region's refined fuel: binding for 35 days, then off for good as the regional price keeps falling (foreign sellers, cut off from it, carry the stock).
-  - Steel (5% own supply) and processed food (14%) stay binding all 120 days.
-  - Each switch changes who is served that day (on: its own sellers only; off: the whole region), so a player sees its shortage come and go.
-- **Starting point:** the day-by-day rule is what the spec says and a real cap does (a cap below the import price stops imports, one above it doesn't), and the regional price ends up at about the cap, which is the cap working. If the switching shows badly in playtests, a cap could stay binding until the price has been below it for 30 days.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). None open: SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved).
 
 ## Resolved
 
@@ -58,6 +45,8 @@ Decided with the user in a Claude Code session, the first spec settled there rat
 
 | Entry | Answer |
 | --- | --- |
+| SPEC-027: does a floor lift the price when markets clear? | Spec 9.6. A floor has a mode, chosen by the nation. **Deficiency payment** (as built in 2.5c, the US farm-bill model): top-ups to the floor plus buying the unsold; on markets that clear it barely moves the price (measured: grain, steel, processed food unchanged over 90 days). **Intervention buying** (EU before 1992, China's minimum purchase prices, India's MSP): below the floor, sellers sell to the state at the floor instead of the market: all of their offer at 5% or more below the floor (*estimate*), falling linearly to none at the floor, the mirror of SPEC-026; no top-up on market sales. Benchmark goods only (markup goods' prices come from costs, so the state would buy their output for ever). The national model only sets limits: a planned economy may only intervene. AI nations (later) pick the mode from conditions: poor supply reliability or food-security worry → intervention and stockpiles; fiscal room and competitive producers → deficiency payments. Measured (seed 2037, floor 1.3× day-1 price): steel settles at 0.995× the floor; grain overshoots to 1.21× and stays (buyers restocking, no restoring force until releases, SG-024, and supply response, M4) |
+| SPEC-026: a cap that switches itself off | Spec 9.6. Imports fade instead of stopping at once: while the market price is within 5% above a binding cap (*estimate*), the capped nation asks the rest of the region for a share s of its shortfall, s = 1 at the cap falling linearly to 0 at 1.05 × cap. Import demand competes as spot demand; what is granted is served at the cap, its money joins the regional pool (the region's sellers share the discount). The band sits above the cap, not below: below the cap it has no legal effect. No new saved field. Measured (seed 2037, cap 0.8 × day-1 price, 120 days, every nation sharing a region): grain and refined-fuel caps switched up to 93 times before, at most 2 after, with prices settling 0–4% above the cap |
 | SPEC-025: producer subsidy and the asking price | Spec 9.3. Partial pass-through: P* = c (1 + μ) ÷ (1 + θ r), θ = 1 − 0.5 HHI (full pass-through in a competitive market, half for a monopolist facing linear demand). No new field: `Pricing` already has the HHI term. Until SPEC-019's step gives HHI real values (SG-017), θ = 1 |
 
 ### Resolved 2026-12-14, second round

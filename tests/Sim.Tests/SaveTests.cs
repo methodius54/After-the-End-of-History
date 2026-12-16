@@ -317,6 +317,10 @@ public class SaveTests
             log.Add(Command.SetPriceCap(tick, 0, 1, good, reference * Fixed.FromRatio(tick % 7 + 3, 10))); // 0.3–0.9× reference
             log.Add(Command.SetSubsidy(tick, 1, 0, -1, Sim.Core.Stores.SubsidyKind.Producer, Fixed.One)); // rejected
             log.Add(new Command(tick, 1, 1, (CommandType)500, 1, 2, 3, 4));      // rejected
+            int floored = TestCommands.Product(tick / 5 % 2 == 0 ? "grain" : "steel");
+            Fixed floorReference = TestData.Static.Products.ReferencePrice[floored] * TestData.Static.Products.Batch[floored];
+            log.Add(Command.SetPriceFloor(tick, 1, 2, floored, floorReference * Fixed.FromRatio(tick % 5 + 15, 10), // 1.5–1.9× reference
+                tick / 5 % 2 == 0 ? Sim.Core.Stores.FloorMode.Intervention : Sim.Core.Stores.FloorMode.Deficiency));
         }
         return log;
     }
@@ -324,6 +328,10 @@ public class SaveTests
     private static SimState RunWithTraffic(int ticks)
     {
         var state = TestWorldGenerator.Generate(TestData.Static, 2037);
+        // Glut every grain market (the stand-in wants half as much), so floors find unsold grain to stockpile.
+        int grain = TestCommands.Product("grain"), products = TestData.Static.Products.Count;
+        for (int r = 0; r < state.Regions.Count; r++)
+            state.Markets.StandInBase[r * products + grain] /= 2;
         RunTo(state, ticks, TrafficLog());
         return state;
     }

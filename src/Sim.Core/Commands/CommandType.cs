@@ -32,5 +32,14 @@ namespace Sim.Core.Commands
         /// price, or 0 to remove the cap.
         /// </summary>
         SetPriceCap = 4,
+
+        /// <summary>
+        /// Sets the issuing nation's price floor on a good (Phase 1 spec 9.6, SPEC-022). Target0 =
+        /// product (a storable good: any good but housing), Target1 = <see cref="Stores.FloorMode"/>
+        /// (a planned economy may only use intervention), Value0 = the floor in money units per
+        /// batch (raw Fixed), 0.2–5× the reference batch price and below any cap the nation has on
+        /// the good, or 0 to remove the floor.
+        /// </summary>
+        SetPriceFloor = 5,
     }
 }
