@@ -11,9 +11,17 @@
 # software and digital, finance, business and professional). Within a region they clear as one pool
 # until M8 adds the 3% trade cost and digital trade policy. "no" for everything else.
 # quality_ref_use: SPEC-028 (2026-12-16), service categories only: OECD-average use per head, lots a year,
-# for the staff reference of service quality (spec 4.2). *Estimates*: OECD spending or value-added share
-# of GDP x ~$55k GDP per head / $1,000 a lot (health ~9%, education ~5%, trade and transport ~14%,
-# business services ~12%, finance ~6%, ICT ~5%, hospitality ~3%, construction ~6%, public administration ~7%).
+# for the staff reference of service quality (spec 4.2). Share of GDP x OECD GDP per head ($48.9k in
+# 2024, World Bank NY.GDP.PCAP.CD, grown 1.5% a year real to 2037: $59.3k) / $1,000 a lot. Shares:
+# healthcare 8.1% (OECD Health at a Glance 2025: 9.3% of GDP in 2024, less retail pharmaceuticals,
+# which are a good here: $766 of ~$6,000 a head); education 5.3% (Education at a Glance 2025: 4.7%
+# primary to tertiary, plus 0.6% early childhood); the rest are value-added shares, mean of the US and
+# the euro area in 2012 (OECD National Accounts at a Glance 2015, table 12.2): business services 11.1%,
+# finance 6.05%, information and communication 5.35% (software and digital; telecoms not split out),
+# construction 4.55%; distributive trade, transport, accommodation and food 17.35%, split as retail
+# and logistics 14.35% and accommodation and food 3% (*estimate*); leisure = that 3% plus half of
+# "other services" (1.7%, arts and recreation, *estimate*); administration = public administration,
+# defence, education, health and social work (21.15%) less the health and education shares above.
 # Firms' use is included. 0 for everything else.
 id,name,kind,tier,unit,reference_price,batch,daily_rate,pricing,strategic,made_to_order,lead_time_months,markup,digital,quality_ref_use
 grain,Grain,good,raw,t,0.3,100,0.02,benchmark,yes,no,0,0,no,0
@@ -68,12 +76,12 @@ housing,Housing,good,housing,lot,1,10,0.0025,rent,no,no,0,0,no,0
 electricity,Electricity,network,none,MWh,0.1,100,0.05,network,no,no,0,0,no,0
 compute,Compute,network,none,CU,2,10,0.02,network,no,no,0,0,no,0
 telecoms,Telecoms,network,none,unit,1,10,0.02,network,no,no,0,0,no,0
-retail_logistics,Retail and logistics,service,none,lot,1,10,0.005,service,no,no,0,0,no,7.7
+retail_logistics,Retail and logistics,service,none,lot,1,10,0.005,service,no,no,0,0,no,8.5
 business_services,Business and professional services,service,none,lot,1,10,0.005,service,no,no,0,0,yes,6.6
-finance,Finance,service,none,lot,1,10,0.005,service,no,no,0,0,yes,3.3
-software_digital,Software and digital,service,none,lot,1,10,0.005,service,no,no,0,0,yes,2.7
-healthcare,Healthcare,service,none,lot,1,10,0.005,service,no,no,0,0,no,5
-education,Education,service,none,lot,1,10,0.005,service,no,no,0,0,no,2.7
-leisure,Leisure and hospitality,service,none,lot,1,10,0.005,service,no,no,0,0,no,1.6
-construction,Construction,service,none,lot,1,10,0.005,service,no,no,0,0,no,3.3
-administration,Administration,service,none,lot,1,10,0.005,service,no,no,0,0,no,3.8
+finance,Finance,service,none,lot,1,10,0.005,service,no,no,0,0,yes,3.6
+software_digital,Software and digital,service,none,lot,1,10,0.005,service,no,no,0,0,yes,3.2
+healthcare,Healthcare,service,none,lot,1,10,0.005,service,no,no,0,0,no,4.8
+education,Education,service,none,lot,1,10,0.005,service,no,no,0,0,no,3.1
+leisure,Leisure and hospitality,service,none,lot,1,10,0.005,service,no,no,0,0,no,2.8
+construction,Construction,service,none,lot,1,10,0.005,service,no,no,0,0,no,2.7
+administration,Administration,service,none,lot,1,10,0.005,service,no,no,0,0,no,3.9
