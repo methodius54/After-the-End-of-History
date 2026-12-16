@@ -1,6 +1,6 @@
 # Design criteria
 
-**DRAFT (2026-12-15), written by Claude from the design pillars in `CLAUDE.md` for the user to edit. Not in force until the user approves it.**
+Approved by the user 2026-12-15. Written from the design pillars in `docs/design.md` and `CLAUDE.md`.
 
 Open specs (`docs/open-specs.md`) can be settled in Claude Code sessions as well as in separate design sessions. In a Claude Code session, Claude proposes and the user decides: nothing is built from a proposal until the user approves it, and the approved answer is written into the spec or design doc like any other resolution.
 
@@ -13,14 +13,25 @@ Open specs (`docs/open-specs.md`) can be settled in Claude Code sessions as well
 5. **A recommendation**, and what would change it.
 6. **How it will be checked**: the test or measurement that shows the design does what it claims once built.
 
+## Player agency and material conditions
+
+Decided with the user, 2026-12-15. Player agency comes first among the pillars, and materialism says outcomes emerge from conditions. They are reconciled by one rule: **conditions set the price of a choice, never whether it exists.** People make their own history, but not under circumstances of their own choosing.
+
+1. **Agency decides whether a choice exists; materialism decides its cost and consequences.** Nothing is forbidden for being historically or ideologically unlikely (supranationalism in a nationalist age, intervention buying in a market economy, automation against the unions). It costs political capital, legitimacy and bloc resistance, and the sim pushes back with reactions, unrest and capital flight.
+2. **Hard limits only for accounting and physics.** Money and goods are conserved; reach, logistics, admin capacity and technology bound what can be done. Ideology and politics impose costs, not walls.
+3. **The deepest agency is changing the conditions.** In the short run the player is bound by inertia (blocs, institutions, stocks); in the long run investment, education, digital government, treaties and institutional reform reshape the conditions that constrain them.
+4. **The forces are visible.** Before choosing, the player can see which classes back or oppose a policy, what pressure is building and what a choice is likely to cost.
+5. **AI follows conditions; players may defy them.** AI nations take their defaults from their conditions; humans may go against the grain under the same rules and costs, so multiplayer stays fair.
+6. **When the two conflict, keep the choice and let conditions price it.** Never remove the choice.
+
 ## Criteria
 
-Roughly in priority order. When they conflict, the proposal says which one wins and why.
+In priority order, matching the pillars in `docs/design.md`. When they conflict, the proposal says which one wins and why.
 
-1. **Verisimilitude.** The outcome is plausible, and the sim itself prevents absurd results.
+1. **Player agency.** It gives a real choice, the player can see its effect within a reasonable time, and the effect rewards or punishes the choice. Hidden effects only count if the UI can expose them later.
+2. **Verisimilitude.** The outcome is plausible, and the sim itself prevents absurd results.
    - It has a real-world anchor (a historical case, a measured number or a standard economic result), with a source where one exists. Numbers without a source are marked *estimate* and kept in data.
    - It doesn't produce artefacts a player could exploit or that look broken (oscillation, cliff edges, free money).
-2. **Player agency.** It gives a real choice, the player can see its effect within a reasonable time, and the effect rewards or punishes the choice. Hidden effects only count if the UI can expose them later.
 3. **Materialism.** Effects come from the economic state, not from scripts. Political and social outcomes are read from material conditions.
 4. **Multiplayer first.** Deterministic, decided inside the tick from state and commands, and fair between human and AI nations. It gives players something to negotiate over, not something to grind alone.
 5. **Performance.** Its cost against the tick budget and the yearly benchmark is estimated, and measured once built. Prefer designs that stay inert (cost nothing) when not in use.
