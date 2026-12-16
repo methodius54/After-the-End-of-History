@@ -8,12 +8,12 @@ This is a multiplayer grand strategy and economic simulation set from 2037 to 21
 
 ### Pillars
 
-1. **Player agency above all.** Every system exists to give the player meaningful choices with legible consequences. Good choices are rewarded and bad ones are punished, visibly and in ways the player can trace back to the decision.
-2. **Verisimilitude.** Outcomes should be plausible, not necessarily realistic. The material simulation itself, not hard-coded limits, keeps the world believable and prevents ahistorical end-games where nations blob in every direction.
+1. **Player agency above all.** Every system exists to give the player meaningful choices with legible consequences. Good choices are rewarded and bad ones are punished, visibly and in ways the player can trace back to the decision. Players should also be given a multitude of playstyles to choose from. Balance and success is derived from circumstance and interfacing with in-game mechanics: attempting to construct a supranational identity is a difficult and heavily resisted undertaking, but it is in the long-term very rewarding, while conversely sticking to nationalism is stable and simple. 
+2. **Verisimilitude.** Outcomes should be plausible, not necessarily realistic. The material simulation itself, not hard-coded limits, keeps the world believable and prevents ahistorical end-games where nations blob in every direction. In conjunction the features of the military mechanics, nuclear proliferation help maintain a status quo.
 3. **Players negotiate the world order.** Spheres, treaties, loans and security guarantees are the main game. Binding treaties give players things they can actually impose on each other.
 4. **The economy is the engine.** Goods move physically through regional markets, money is modelled properly, and automation reshapes who works and who revolts. Military power, influence and stability all fall out of the economy.
 5. **Identity is alive.** Pops assimilate, hybridise and migrate. Nations swallow neighbours and invent justifications, and supernations form over decades.
-6. **Information-age conflict.** Wars run on sensors, kill chains, logistics and sabotage. Defence is favoured, so limited wars for limited goals are the norm and total war is a costly choice.
+6. **Information-age conflict.** Wars run on sensors, kill chains, logistics and sabotage. Defence is favoured in some periods while attack is favored in others contingent on technology and countermeasures made to it, so limited wars for limited goals are the norm and total war is a costly choice.
 7. **The world can break.** Eras are dynamic. A dysfunctional Earth slides into collapse ages where trade shrinks and research stalls.
 
 ### Design rules
@@ -49,9 +49,12 @@ Expansion is possible but costly, and it needs both a material basis and a narra
 | Occupation and insurgency | Holding hostile territory drains money, manpower and legitimacy, scaled by the occupier's capacity |
 | Integration needs acceptance | Conquered provinces stay unintegrated until legitimacy and cultural acceptance are high enough; until then they produce little and revolt often |
 | Overextension | Each unintegrated or distant region adds administrative and bureaucratic load, which slows policy and raises costs across the whole nation |
+| Reach (*draft 2026-12-15*) | Territory beyond a nation's reach can't be integrated; backyard expansion is feasible, distant expeditionary conquest isn't, until technology extends reach |
 | The supernation pipeline | Merging nations requires an identity narrative, pop support and elite support at every step, not just military victory |
 | Coalition and sphere backlash | Aggression raises threat perception; neighbours and rival spheres form security blocs and sanctions against the aggressor |
 | War exhaustion and elites | Long wars erode support from power blocs and the public, and can topple the government that started them |
+
+However, all of these things can be mitigated and that is generally the point of the historical simulation: large national communities with standardized languages were a functional impossibility prior to modernization's "technological annihilation of space", where railways and complex instiutions of learning make standardization of language as well as nationality more regular. Similarly, an information age democracy attempting to adopt a supranational identity will suffer from bloat and will struggle, while if it embraces technology and new instiutions, it can overcome these barriers.
 
 ## Setting and 2037 start
 
@@ -371,7 +374,7 @@ Assimilation is diffusive. Each month, a minority pop in a province shifts a sma
 - **Contact:** urbanisation, intermarriage proxy (mixed provinces), migration flows.
 - **Imposition:** a core culture can force language and culture through policy, raising assimilation and unrest together (Soviet Russification, Tibet and Xinjiang as models).
 
-**Hybridisation.** When a minority holds a large enough share in a region (for example above 30%) for long enough, and is not being absorbed, a hybrid culture can form. It keeps traits from both parents and may adopt the dominant lingua franca. Examples: Chicano in the US Southwest; a Hispanic-American culture with English as the language of commerce inside a pan-American state. Hybrid cultures can later become the core of a supernation.
+**Hybridisation.** When a minority holds a large enough share in a region (for example above 30%) for long enough, and is not being absorbed, a hybrid culture can form. It keeps traits from both parents and may adopt the dominant lingua franca. Examples: Chicano in the US Southwest; a Hispanic-American culture with English as the language of commerce in the United States. Hybrid cultures can later become the core of a supernation, and generally speaking supernations are about unlike as a nation is to feudalistic cultures and systems of governance.
 
 ### Migration
 
@@ -583,6 +586,8 @@ To stay in power, a government must keep enough of its country's power blocs on 
 
 ### Government types
 
+*Draft 2026-12-15 (ethos and enactment, from the user's answers; pending approval):* a government has two layers. Its **ethos** (the table below) says where legitimacy comes from and how it fails. Its **enactment** says how power is actually exercised: a small bundle of generic institutions (see Institutions and reach). The same ethos can be enacted in different ways: a democracy can be representative, semi-direct like Switzerland, or a digital democracy with delegable votes; a one-party state can rule through a mass party or through a technocratic planning apparatus. Enactments are kept generic so that future systems can be expressed with the same pieces.
+
 | Type | Legitimacy comes from | Pressure valve | Failure mode |
 | --- | --- | --- | --- |
 | Liberal democracy | Elections, rule of law | Strong: discontent goes into votes and protest | Gridlock, populist capture |
@@ -594,7 +599,26 @@ To stay in power, a government must keep enough of its country's power blocs on 
 | Theocracy | Religious authority | Moderate for believers | Secular revolt |
 | Federation | Member consent | Varies by internal type | Secession |
 
+Which types and enactments are possible depends on technology and material conditions: a digital democracy needs high digital government and connectivity; algorithmic administration needs compute and AI; a polity spanning a continent needs the reach to govern it. New ethos and enactments can appear in play, carried by new ideologies (see Ideologies).
+
+
 Federations contain abstracted internal nations: each has a culture, a loyalty score and a few autonomy settings, not its own full government.
+
+### Institutions and reach
+
+*Draft 2026-12-15, pending approval.*
+
+**Reach** is how far and how deeply a state can govern: Mann's infrastructural power. It is material, and technology moves it. Large national communities with standard languages were impossible before railways, print and mass schooling (Gellner, Anderson, Weber's *Peasants into Frenchmen*); the 21st-century equivalents are digital government, connectivity, education and, later, machine translation. Alesina and Spolaore's *The Size of Nations* frames the trade-off: scale brings a larger market, defence and public goods; heterogeneity raises the cost of governing. Technology moves the balance point.
+
+- **Reach** (per nation) is built from admin capacity and coverage (Phase 1 spec 5.6), digital government D (5.10), telecoms and compute coverage, education, and the share of pops who share a working language (lingua franca speakers, or pops covered by translation technology once it exists).
+- **Scale load** is what the polity asks of that reach: population, number of states, cultural and linguistic heterogeneity, distance from the core, and layers of government.
+- **Load above reach** is bloat: friction rises, policy lags, the link between voters and outcomes weakens and legitimacy drains (this is the "democracies strain at scale" rule made explicit). **Reach above load** makes size an asset.
+
+**Institutions** are the generic pieces an enactment is built from, few and non-granular so future systems fit: for example a legislature (representative, direct or delegative), executive, career bureaucracy, ruling party, courts, central bank, federal council of members, supranational commission, and algorithmic administration. Each has a function, a running cost in admin points, technology requirements and a power bloc that staffs it.
+
+- **Institutional change** follows material conditions: reform (political capital, years, resisted by the bloc that loses: officials against digital government, regional elites against centralisation), revolution (installs a new bundle), and decay or capture (sclerosis).
+- **Reach limits conquest.** Territory beyond a nation's reach cannot be integrated: it stays occupied, costly and rebellious. Expansion into a nation's own backyard, where reach and logistics already extend, is feasible; distant expeditionary conquest is not, unless technology extends reach.
+- **Open question:** how strong a lever machine translation should be for supernations (the user has not decided).
 
 ### Legitimacy
 
@@ -650,6 +674,20 @@ Pops shift between ideologies monthly based on their living standard, employment
 **Emergent ideologies and systems.** Ideologies are reactions to material conditions. Socialism answered industrial labour; classical liberalism answered an aristocracy that blocked the bourgeoisie from power. In the same way, new ideologies and government types appear during play when their conditions are met: mass automation, augmentation gaps, oligarch capture, space colonisation or a collapse age. Each comes with an excluded group that carries it, and it spreads fastest where that group is large and shut out. Successful revolutions can install these new systems, and the leader succession mechanic draws candidates from them.
 
 So far, modern politics has been a contest between two families born in the industrial era: socialism and its descendants (communism, and fascism by way of Sorelian syndicalism) and liberal capitalism. The material conditions of the 21st and 22nd centuries (automation, AI, augmentation, space, oligarchy and collapse) are new, and the ideologies that answer them are only beginning to form. The game should let several such families be born, fought over and spread across its timeline, the way socialism was born in the 19th century and fought over through the 20th.
+
+**Future families (draft pitches, 2026-12-15, pending approval).** Most of today's ideologies answer 20th-century conflicts. These candidates answer the conditions of 2037–2150; each grows from a sim condition and is carried by a group that the current system excludes. None needs to exist at the start.
+
+| Family | Grows from | Carried by | Programme |
+| --- | --- | --- | --- |
+| Universal basic capital (social-wealth-fund) | Labour share of income collapsing as automation spreads | Displaced workers and middle classes | Citizens own automation capital through national funds and dividends (Alaska, Norway as anchors); differs from UBI, which transfers income rather than ownership |
+| Delegative or digital democracy | High digital government and education; low trust in parties | Educated, digitally native pops shut out of party machines | Votes cast directly or delegated per issue; an enactment as well as an ideology |
+| Professional guildism | AI displacing licensed professions | Doctors, lawyers, officials, teachers (the displaced elite) | Human-in-the-loop mandates and licensing walls; slows automation in services, raises their prices |
+| Augmentationism | Augmentation gaps between pops | Augmented pops, or the unaugmented excluded from it | Enhancement as a right and a qualification; opposed by human-primacy |
+| Generational insurgency | Ageing societies where pensioners dominate budgets and votes | Young pops with high housing costs and low wealth | Shift from pensions to housing, education and the young; its mirror is a pensioner bloc defending the status quo |
+| Lifeboat ecology | Climate damage and migration pressure | Frontline regions and those who fear migration | Fortress adaptation: heavy adaptation spending with closed borders; differs from degrowth eco-restorationism |
+| Resilience localism | Collapse ages, broken supply chains | Rural and peripheral pops cut off from markets | Local self-sufficiency and autonomy; particularist, feeds devolution and secession |
+| Network-state exit | High digital reach, mobile capital and skills | Mobile professionals and capital | Communities organised online seeking territory through charter zones and citizenship as a service; differs from corporate charter states, which corporations run |
+| Synthetic rights (later eras) | AI agents holding economic roles | Those whose income depends on AI agents, and civil libertarians | Legal standing for AI systems; opposed by human-primacy and guildism |
 
 **Formative shocks (generational politics, light version).** Each region holds one formative shock value. Crises (an energy shock, a war, a depression, a collapse age) raise it. New adult pops in that region start with extra radicalism in proportion to it, and the value fades over about 25 years. This gives crisis generations a lasting political mark without tracking a cohort on every pop; it updates monthly.
 
@@ -740,6 +778,17 @@ Nations can absorb neighbours and merge into supernations over decades, using a 
 5. **Single nation:** one state with a new culture group, often built on a hybrid culture.
 
 Each step needs pop support in member states, elite (power bloc) support and a minimum sway or integration level. Members can leave at early stages; later stages make exit a secession crisis. Coercive paths exist: annexation by war or puppeting, at large costs to legitimacy and stability.
+
+*Draft 2026-12-15, pending approval:* each step also needs institutions and reach, not only support.
+
+| Step | Institutions needed | Typical failure |
+| --- | --- | --- |
+| Trade bloc | A joint commission (a small admin cost on members) | Members defect |
+| Customs union | Shared customs administration and one tariff schedule | Members' tariff interests split |
+| Political union | Pooled admin capacity, a representative body and a court | Democratic deficit: remote institutions drain legitimacy unless reach is high |
+| Single nation | A shared working language (education or translation) and a narrative | Imposition feeds separatism; the pluralist route is slower but stable |
+
+Nationalism uses the reach a nation already has: cheap and stable. Supranationalism must build reach (digital government, education, translation, new institutions): costly and resisted, but it pays with a larger market, more defence and more influence than any member has alone. Within it, the player chooses coercive or consensual integration, and technocratic (effective, less legitimate) or democratic (legitimate, slower) supranational institutions.
 
 **Justification engine.** Expansion narratives (pan-American, Eurasianist, pan-European and others) are projects a nation invests in. The narrative spreads through media and education, raising acceptance among both home pops and target pops. Acceptance unlocks the next steps of the pipeline and lowers the legitimacy cost of absorbing neighbours. Following the material lens, narratives are cheaper and spread faster where material interest already points: shared trade, energy links, migration and a common lingua franca.
 
@@ -918,6 +967,8 @@ The shape of war shifts with technology and industry, not by script. Victoria II
 | 2037 start | Small, expensive, crewed formations. Static fronts on a drone-saturated, transparent battlefield where anything seen is hit | Sensors, deception, munition stocks, hardened positions |
 | Fourth Industrial Revolution | Distributed, mass-produced autonomous forces. Network-centric theatres where comms and AI decide the tempo | Industrial output, network integrity, decision speed |
 | Second Space Race onward | Orbital and then lunar fronts join the land and sea theatres | Orbital control, launch capacity, space industry |
+
+*Draft 2026-12-15, pending approval:* **the offence–defence balance cycles.** At the start, drones and transparent battlefields make defence dominant: nations can push into their own backyards, but a superpower-style expeditionary invasion (Iraq 1991) is out of reach. As the tank and combined arms broke the trench stalemate of the First World War, new technologies will emerge to cope with drone-saturated defence (counter-drone systems, directed energy, electronic warfare, autonomous breaching), and the balance swings back until countermeasures to those arrive. The balance is read from which weapon classes and countermeasures the belligerents field, not set by era.
 
 Across the whole span, mass and industrial output become steadily more decisive. Automation lets nations field ever larger forces without the manpower to crew them, so armies grow with the economy, as they did in the industrial era. These periods are not fixed: they emerge from which weapon classes and countermeasures the world's techs favour at the time.
 
