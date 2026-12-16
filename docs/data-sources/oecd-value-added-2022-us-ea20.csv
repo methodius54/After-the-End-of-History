@@ -1,0 +1,578 @@
+area,transaction,transaction_name,activity,activity_name,year,value_millions,currency
+EA20,B1G,"Value added, gross",A,"Agriculture, forestry and fishing",2022,217929.514,EUR
+EA20,B1G,"Value added, gross",A01,"Crop and animal production, hunting and related service activities",2022,190667.656,EUR
+EA20,B1G,"Value added, gross",A02,Forestry and logging,2022,21526.57,EUR
+EA20,B1G,"Value added, gross",A03,Fishing and aquaculture,2022,5735.288,EUR
+EA20,B1G,"Value added, gross",B,Mining and quarrying,2022,40606.321,EUR
+EA20,B1G,"Value added, gross",C,Manufacturing,2022,2024760.988,EUR
+EA20,B1G,"Value added, gross",C10T12,Manufacture of food products; beverages and tobacco products,2022,221318.172,EUR
+EA20,B1G,"Value added, gross",C13T15,"Manufacture of textiles, wearing apparel, leather and related products",2022,61877.867,EUR
+EA20,B1G,"Value added, gross",C16,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials",2022,40623.662,EUR
+EA20,B1G,"Value added, gross",C16T18,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials; manufacture of paper and paper products; printing and reproduction of recorded media",2022,102291.868,EUR
+EA20,B1G,"Value added, gross",C17,Manufacture of paper and paper products,2022,41105.254,EUR
+EA20,B1G,"Value added, gross",C18,Printing and reproduction of recorded media,2022,20562.952,EUR
+EA20,B1G,"Value added, gross",C22,Manufacture of rubber and plastics products,2022,80405.337,EUR
+EA20,B1G,"Value added, gross",C22_23,Manufacture of rubber and plastic products and other non-metallic mineral products,2022,144668.449,EUR
+EA20,B1G,"Value added, gross",C23,Manufacture of other non-metallic mineral products,2022,64263.112,EUR
+EA20,B1G,"Value added, gross",C24,Manufacture of basic metals,2022,71780.487,EUR
+EA20,B1G,"Value added, gross",C24_25,"Manufacture of basic metals and fabricated metal products, except machinery and equipment",2022,244306.785,EUR
+EA20,B1G,"Value added, gross",C25,"Manufacture of fabricated metal products, except machinery and equipment",2022,172526.299,EUR
+EA20,B1G,"Value added, gross",C27,Manufacture of electrical equipment,2022,88629.446,EUR
+EA20,B1G,"Value added, gross",C29_30,"Manufacture of motor vehicles, trailers, semi-trailers and of other transport equipment",2022,268418.075,EUR
+EA20,B1G,"Value added, gross",C33,Repair and installation of machinery and equipment,2022,79398.375,EUR
+EA20,B1G,"Value added, gross",D,"Electricity, gas, steam and air conditioning supply",2022,243875.803,EUR
+EA20,B1G,"Value added, gross",E,"Water supply; sewerage, waste management and remediation activities",2022,112086.044,EUR
+EA20,B1G,"Value added, gross",E36,"Water collection, treatment and supply",2022,25899.668,EUR
+EA20,B1G,"Value added, gross",E37T39,"Sewerage, waste management, remediation activities",2022,86186.376,EUR
+EA20,B1G,"Value added, gross",F,Construction,2022,647121.01,EUR
+EA20,B1G,"Value added, gross",G,Wholesale and retail trade; repair of motor vehicles and motorcycles,2022,1417393.444,EUR
+EA20,B1G,"Value added, gross",G45,Wholesale and retail trade and repair of motor vehicles and motorcycles,2022,162305.333,EUR
+EA20,B1G,"Value added, gross",G46,"Wholesale trade, except of motor vehicles and motorcycles",2022,742566.878,EUR
+EA20,B1G,"Value added, gross",G47,"Retail trade, except of motor vehicles and motorcycles",2022,512521.233,EUR
+EA20,B1G,"Value added, gross",H,Transportation and storage,2022,605690.672,EUR
+EA20,B1G,"Value added, gross",H49,Land transport and transport via pipelines,2022,235750.401,EUR
+EA20,B1G,"Value added, gross",H50,Water transport,2022,59174.878,EUR
+EA20,B1G,"Value added, gross",H53,Postal and courier activities,2022,47110.973,EUR
+EA20,B1G,"Value added, gross",I,Accommodation and food service activities,2022,319436.757,EUR
+EA20,B1G,"Value added, gross",J,Information and communication,2022,633037.178,EUR
+EA20,B1G,"Value added, gross",J61,Telecommunications,2022,108015.12,EUR
+EA20,B1G,"Value added, gross",K,Financial and insurance activities,2022,543340.396,EUR
+EA20,B1G,"Value added, gross",K64,"Financial service activities, except insurance and pension funding",2022,329050.841,EUR
+EA20,B1G,"Value added, gross",K65,"Insurance, reinsurance and pension funding, except compulsory social security",2022,104550.025,EUR
+EA20,B1G,"Value added, gross",K66,Activities auxiliary to financial service and insurance activities,2022,109739.53,EUR
+EA20,B1G,"Value added, gross",L,Real estate activities,2022,1341099.177,EUR
+EA20,B1G,"Value added, gross",L68A,Imputed rents of owner-occupied dwellings,2022,756569.932,EUR
+EA20,B1G,"Value added, gross",M,"Professional, scientific and technical activities",2022,887473.618,EUR
+EA20,B1G,"Value added, gross",M69T71,Legal and accounting activities; activities of head offices; management consultancy activities; architectural and engineering activities; technical testing and analysis,2022,645361.927,EUR
+EA20,B1G,"Value added, gross",M69_70,Legal and accounting activities; activities of head offices; management consultancy activities,2022,463032.832,EUR
+EA20,B1G,"Value added, gross",M71,Architectural and engineering activities; technical testing and analysis,2022,182329.095,EUR
+EA20,B1G,"Value added, gross",M72,Scientific research and development,2022,126384.487,EUR
+EA20,B1G,"Value added, gross",M73,Advertising and market research,2022,51311.054,EUR
+EA20,B1G,"Value added, gross",M73T75,"Advertising and market research; other professional, scientific and technical activities; veterinary activities",2022,115727.205,EUR
+EA20,B1G,"Value added, gross",M74_75,"Other professional, scientific and technical activities; veterinary activities",2022,64416.151,EUR
+EA20,B1G,"Value added, gross",N,Administrative and support service activities,2022,603394.523,EUR
+EA20,B1G,"Value added, gross",N77,Rental and leasing activities,2022,165344.343,EUR
+EA20,B1G,"Value added, gross",N78,Employment activities,2022,150662.485,EUR
+EA20,B1G,"Value added, gross",N79,"Travel agency, tour operator, reservation service and related activities",2022,22097.958,EUR
+EA20,B1G,"Value added, gross",N80T82,"Security and investigation, service and landscape, office administrative and support activities",2022,265289.738,EUR
+EA20,B1G,"Value added, gross",O,Public administration and defence; compulsory social security,2022,793419.949,EUR
+EA20,B1G,"Value added, gross",P,Education,2022,597620.866,EUR
+EA20,B1G,"Value added, gross",Q,Human health and social work activities,2022,933484.676,EUR
+EA20,B1G,"Value added, gross",Q86,Human health activities,2022,638792.152,EUR
+EA20,B1G,"Value added, gross",Q87_88,Residential care activities and social work activities without accommodation,2022,294692.523,EUR
+EA20,B1G,"Value added, gross",R,"Arts, entertainment and recreation",2022,144322.077,EUR
+EA20,B1G,"Value added, gross",R90T92,"Creative, arts and entertainment activities; libraries, archives, museums and other cultural activities; gambling and betting activities",2022,82293.348,EUR
+EA20,B1G,"Value added, gross",R93,Sports activities and amusement and recreation activities,2022,62028.729,EUR
+EA20,B1G,"Value added, gross",S,Other service activities,2022,190805.571,EUR
+EA20,B1G,"Value added, gross",S94,Activities of membership organizations,2022,82408.995,EUR
+EA20,B1G,"Value added, gross",S95,Repair of computers and personal and household goods,2022,12641.416,EUR
+EA20,B1G,"Value added, gross",S96,Other personal service activities,2022,95755.16,EUR
+EA20,B1G,"Value added, gross",T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,2022,42816.958,EUR
+EA20,B1G,"Value added, gross",U,Activities of extraterritorial organizations and bodies,2022,0,EUR
+EA20,B1G,"Value added, gross",_T,Total - all activities,2022,12339715.542,EUR
+EA20,D1,Compensation of employees,A,"Agriculture, forestry and fishing",2022,49919.194,EUR
+EA20,D1,Compensation of employees,A01,"Crop and animal production, hunting and related service activities",2022,42596.077,EUR
+EA20,D1,Compensation of employees,A02,Forestry and logging,2022,5144.134,EUR
+EA20,D1,Compensation of employees,A03,Fishing and aquaculture,2022,2178.983,EUR
+EA20,D1,Compensation of employees,B,Mining and quarrying,2022,9807.013,EUR
+EA20,D1,Compensation of employees,C,Manufacturing,2022,1074403.188,EUR
+EA20,D1,Compensation of employees,C10T12,Manufacture of food products; beverages and tobacco products,2022,130923.517,EUR
+EA20,D1,Compensation of employees,C13T15,"Manufacture of textiles, wearing apparel, leather and related products",2022,35221.242,EUR
+EA20,D1,Compensation of employees,C16,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials",2022,20397.224,EUR
+EA20,D1,Compensation of employees,C16T18,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials; manufacture of paper and paper products; printing and reproduction of recorded media",2022,56463.346,EUR
+EA20,D1,Compensation of employees,C17,Manufacture of paper and paper products,2022,22507.633,EUR
+EA20,D1,Compensation of employees,C18,Printing and reproduction of recorded media,2022,13558.49,EUR
+EA20,D1,Compensation of employees,C22,Manufacture of rubber and plastics products,2022,51367.971,EUR
+EA20,D1,Compensation of employees,C22_23,Manufacture of rubber and plastic products and other non-metallic mineral products,2022,89564.507,EUR
+EA20,D1,Compensation of employees,C23,Manufacture of other non-metallic mineral products,2022,38196.536,EUR
+EA20,D1,Compensation of employees,C24,Manufacture of basic metals,2022,38426.167,EUR
+EA20,D1,Compensation of employees,C24_25,"Manufacture of basic metals and fabricated metal products, except machinery and equipment",2022,151528.088,EUR
+EA20,D1,Compensation of employees,C25,"Manufacture of fabricated metal products, except machinery and equipment",2022,113101.92,EUR
+EA20,D1,Compensation of employees,C27,Manufacture of electrical equipment,2022,59943.726,EUR
+EA20,D1,Compensation of employees,C29_30,"Manufacture of motor vehicles, trailers, semi-trailers and of other transport equipment",2022,139479.566,EUR
+EA20,D1,Compensation of employees,C33,Repair and installation of machinery and equipment,2022,58322.146,EUR
+EA20,D1,Compensation of employees,D,"Electricity, gas, steam and air conditioning supply",2022,58887.43,EUR
+EA20,D1,Compensation of employees,E,"Water supply; sewerage, waste management and remediation activities",2022,54145.359,EUR
+EA20,D1,Compensation of employees,E36,"Water collection, treatment and supply",2022,11417.214,EUR
+EA20,D1,Compensation of employees,E37T39,"Sewerage, waste management, remediation activities",2022,42728.146,EUR
+EA20,D1,Compensation of employees,F,Construction,2022,363256.236,EUR
+EA20,D1,Compensation of employees,G,Wholesale and retail trade; repair of motor vehicles and motorcycles,2022,751364.458,EUR
+EA20,D1,Compensation of employees,G45,Wholesale and retail trade and repair of motor vehicles and motorcycles,2022,93636.182,EUR
+EA20,D1,Compensation of employees,G46,"Wholesale trade, except of motor vehicles and motorcycles",2022,347154.21,EUR
+EA20,D1,Compensation of employees,G47,"Retail trade, except of motor vehicles and motorcycles",2022,310574.065,EUR
+EA20,D1,Compensation of employees,H,Transportation and storage,2022,337014.319,EUR
+EA20,D1,Compensation of employees,H49,Land transport and transport via pipelines,2022,150674.147,EUR
+EA20,D1,Compensation of employees,H50,Water transport,2022,10461.536,EUR
+EA20,D1,Compensation of employees,H53,Postal and courier activities,2022,38728.924,EUR
+EA20,D1,Compensation of employees,I,Accommodation and food service activities,2022,191040.728,EUR
+EA20,D1,Compensation of employees,J,Information and communication,2022,351028.63,EUR
+EA20,D1,Compensation of employees,J61,Telecommunications,2022,36576.691,EUR
+EA20,D1,Compensation of employees,K,Financial and insurance activities,2022,276241.131,EUR
+EA20,D1,Compensation of employees,K64,"Financial service activities, except insurance and pension funding",2022,167312.684,EUR
+EA20,D1,Compensation of employees,K65,"Insurance, reinsurance and pension funding, except compulsory social security",2022,43284.43,EUR
+EA20,D1,Compensation of employees,K66,Activities auxiliary to financial service and insurance activities,2022,65644.017,EUR
+EA20,D1,Compensation of employees,L,Real estate activities,2022,66567.294,EUR
+EA20,D1,Compensation of employees,M,"Professional, scientific and technical activities",2022,517272.719,EUR
+EA20,D1,Compensation of employees,M69T71,Legal and accounting activities; activities of head offices; management consultancy activities; architectural and engineering activities; technical testing and analysis,2022,394735.567,EUR
+EA20,D1,Compensation of employees,M69_70,Legal and accounting activities; activities of head offices; management consultancy activities,2022,283000.407,EUR
+EA20,D1,Compensation of employees,M71,Architectural and engineering activities; technical testing and analysis,2022,111735.16,EUR
+EA20,D1,Compensation of employees,M72,Scientific research and development,2022,64097.307,EUR
+EA20,D1,Compensation of employees,M73,Advertising and market research,2022,31757.725,EUR
+EA20,D1,Compensation of employees,M73T75,"Advertising and market research; other professional, scientific and technical activities; veterinary activities",2022,58439.845,EUR
+EA20,D1,Compensation of employees,M74_75,"Other professional, scientific and technical activities; veterinary activities",2022,26682.12,EUR
+EA20,D1,Compensation of employees,N,Administrative and support service activities,2022,367821.787,EUR
+EA20,D1,Compensation of employees,N77,Rental and leasing activities,2022,27392.559,EUR
+EA20,D1,Compensation of employees,N78,Employment activities,2022,141902.632,EUR
+EA20,D1,Compensation of employees,N79,"Travel agency, tour operator, reservation service and related activities",2022,10105.049,EUR
+EA20,D1,Compensation of employees,N80T82,"Security and investigation, service and landscape, office administrative and support activities",2022,188421.547,EUR
+EA20,D1,Compensation of employees,O,Public administration and defence; compulsory social security,2022,586469.421,EUR
+EA20,D1,Compensation of employees,P,Education,2022,499804.679,EUR
+EA20,D1,Compensation of employees,Q,Human health and social work activities,2022,712302.666,EUR
+EA20,D1,Compensation of employees,Q86,Human health activities,2022,451019.298,EUR
+EA20,D1,Compensation of employees,Q87_88,Residential care activities and social work activities without accommodation,2022,261283.367,EUR
+EA20,D1,Compensation of employees,R,"Arts, entertainment and recreation",2022,85804.696,EUR
+EA20,D1,Compensation of employees,R90T92,"Creative, arts and entertainment activities; libraries, archives, museums and other cultural activities; gambling and betting activities",2022,41442.28,EUR
+EA20,D1,Compensation of employees,R93,Sports activities and amusement and recreation activities,2022,44362.417,EUR
+EA20,D1,Compensation of employees,S,Other service activities,2022,116529.3,EUR
+EA20,D1,Compensation of employees,S94,Activities of membership organizations,2022,75304.473,EUR
+EA20,D1,Compensation of employees,S95,Repair of computers and personal and household goods,2022,7121.531,EUR
+EA20,D1,Compensation of employees,S96,Other personal service activities,2022,34103.296,EUR
+EA20,D1,Compensation of employees,T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,2022,43349.95,EUR
+EA20,D1,Compensation of employees,U,Activities of extraterritorial organizations and bodies,2022,0,EUR
+EA20,D1,Compensation of employees,_T,Total - all activities,2022,6513030.199,EUR
+EA20,P1,Output,A,"Agriculture, forestry and fishing",2022,500109.546,EUR
+EA20,P1,Output,A01,"Crop and animal production, hunting and related service activities",2022,446346.549,EUR
+EA20,P1,Output,A02,Forestry and logging,2022,41015.699,EUR
+EA20,P1,Output,A03,Fishing and aquaculture,2022,12747.298,EUR
+EA20,P1,Output,B,Mining and quarrying,2022,74048.234,EUR
+EA20,P1,Output,C,Manufacturing,2022,7335258.996,EUR
+EA20,P1,Output,C10T12,Manufacture of food products; beverages and tobacco products,2022,1109039.219,EUR
+EA20,P1,Output,C13T15,"Manufacture of textiles, wearing apparel, leather and related products",2022,198762.797,EUR
+EA20,P1,Output,C16,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials",2022,138633.833,EUR
+EA20,P1,Output,C16T18,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials; manufacture of paper and paper products; printing and reproduction of recorded media",2022,380615.038,EUR
+EA20,P1,Output,C17,Manufacture of paper and paper products,2022,183238.473,EUR
+EA20,P1,Output,C18,Printing and reproduction of recorded media,2022,58742.732,EUR
+EA20,P1,Output,C22,Manufacture of rubber and plastics products,2022,275860.128,EUR
+EA20,P1,Output,C22_23,Manufacture of rubber and plastic products and other non-metallic mineral products,2022,489876.74,EUR
+EA20,P1,Output,C23,Manufacture of other non-metallic mineral products,2022,214016.611,EUR
+EA20,P1,Output,C24,Manufacture of basic metals,2022,443944.598,EUR
+EA20,P1,Output,C24_25,"Manufacture of basic metals and fabricated metal products, except machinery and equipment",2022,960646.397,EUR
+EA20,P1,Output,C25,"Manufacture of fabricated metal products, except machinery and equipment",2022,516701.799,EUR
+EA20,P1,Output,C27,Manufacture of electrical equipment,2022,291808.702,EUR
+EA20,P1,Output,C29_30,"Manufacture of motor vehicles, trailers, semi-trailers and of other transport equipment",2022,1054982.315,EUR
+EA20,P1,Output,C33,Repair and installation of machinery and equipment,2022,202651.417,EUR
+EA20,P1,Output,D,"Electricity, gas, steam and air conditioning supply",2022,944143.462,EUR
+EA20,P1,Output,E,"Water supply; sewerage, waste management and remediation activities",2022,300498.87,EUR
+EA20,P1,Output,E36,"Water collection, treatment and supply",2022,59039.599,EUR
+EA20,P1,Output,E37T39,"Sewerage, waste management, remediation activities",2022,241459.271,EUR
+EA20,P1,Output,F,Construction,2022,1846262.848,EUR
+EA20,P1,Output,G,Wholesale and retail trade; repair of motor vehicles and motorcycles,2022,2684921.711,EUR
+EA20,P1,Output,G45,Wholesale and retail trade and repair of motor vehicles and motorcycles,2022,323811.818,EUR
+EA20,P1,Output,G46,"Wholesale trade, except of motor vehicles and motorcycles",2022,1459955.517,EUR
+EA20,P1,Output,G47,"Retail trade, except of motor vehicles and motorcycles",2022,901154.376,EUR
+EA20,P1,Output,H,Transportation and storage,2022,1615318.386,EUR
+EA20,P1,Output,H49,Land transport and transport via pipelines,2022,579196.9,EUR
+EA20,P1,Output,H50,Water transport,2022,174587.548,EUR
+EA20,P1,Output,H53,Postal and courier activities,2022,125068.398,EUR
+EA20,P1,Output,I,Accommodation and food service activities,2022,691581.509,EUR
+EA20,P1,Output,J,Information and communication,2022,1457841.219,EUR
+EA20,P1,Output,J61,Telecommunications,2022,278567.492,EUR
+EA20,P1,Output,K,Financial and insurance activities,2022,1281052.374,EUR
+EA20,P1,Output,K64,"Financial service activities, except insurance and pension funding",2022,664702.759,EUR
+EA20,P1,Output,K65,"Insurance, reinsurance and pension funding, except compulsory social security",2022,343136.748,EUR
+EA20,P1,Output,K66,Activities auxiliary to financial service and insurance activities,2022,273212.866,EUR
+EA20,P1,Output,L,Real estate activities,2022,1726635.273,EUR
+EA20,P1,Output,L68A,Imputed rents of owner-occupied dwellings,2022,861723.784,EUR
+EA20,P1,Output,M,"Professional, scientific and technical activities",2022,1784829.104,EUR
+EA20,P1,Output,M69T71,Legal and accounting activities; activities of head offices; management consultancy activities; architectural and engineering activities; technical testing and analysis,2022,1321166.136,EUR
+EA20,P1,Output,M69_70,Legal and accounting activities; activities of head offices; management consultancy activities,2022,958904.077,EUR
+EA20,P1,Output,M71,Architectural and engineering activities; technical testing and analysis,2022,362262.059,EUR
+EA20,P1,Output,M72,Scientific research and development,2022,201013.763,EUR
+EA20,P1,Output,M73,Advertising and market research,2022,133881.162,EUR
+EA20,P1,Output,M73T75,"Advertising and market research; other professional, scientific and technical activities; veterinary activities",2022,262649.205,EUR
+EA20,P1,Output,M74_75,"Other professional, scientific and technical activities; veterinary activities",2022,128768.044,EUR
+EA20,P1,Output,N,Administrative and support service activities,2022,1129040.146,EUR
+EA20,P1,Output,N77,Rental and leasing activities,2022,314338.631,EUR
+EA20,P1,Output,N78,Employment activities,2022,194672.542,EUR
+EA20,P1,Output,N79,"Travel agency, tour operator, reservation service and related activities",2022,92791.183,EUR
+EA20,P1,Output,N80T82,"Security and investigation, service and landscape, office administrative and support activities",2022,527237.79,EUR
+EA20,P1,Output,O,Public administration and defence; compulsory social security,2022,1194226.94,EUR
+EA20,P1,Output,P,Education,2022,755573.316,EUR
+EA20,P1,Output,Q,Human health and social work activities,2022,1466655.28,EUR
+EA20,P1,Output,Q86,Human health activities,2022,1027545.574,EUR
+EA20,P1,Output,Q87_88,Residential care activities and social work activities without accommodation,2022,439109.706,EUR
+EA20,P1,Output,R,"Arts, entertainment and recreation",2022,319905.415,EUR
+EA20,P1,Output,R90T92,"Creative, arts and entertainment activities; libraries, archives, museums and other cultural activities; gambling and betting activities",2022,181673.232,EUR
+EA20,P1,Output,R93,Sports activities and amusement and recreation activities,2022,138232.183,EUR
+EA20,P1,Output,S,Other service activities,2022,330289.311,EUR
+EA20,P1,Output,S94,Activities of membership organizations,2022,146120.073,EUR
+EA20,P1,Output,S95,Repair of computers and personal and household goods,2022,25007.175,EUR
+EA20,P1,Output,S96,Other personal service activities,2022,159162.062,EUR
+EA20,P1,Output,T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,2022,45356.906,EUR
+EA20,P1,Output,U,Activities of extraterritorial organizations and bodies,2022,0,EUR
+EA20,P1,Output,_T,Total - all activities,2022,27483548.846,EUR
+USA,B1G,"Value added, gross",A,"Agriculture, forestry and fishing",2022,306130,USD
+USA,B1G,"Value added, gross",A01,"Crop and animal production, hunting and related service activities",2022,288430,USD
+USA,B1G,"Value added, gross",A02,Forestry and logging,2022,13210,USD
+USA,B1G,"Value added, gross",A03,Fishing and aquaculture,2022,4490,USD
+USA,B1G,"Value added, gross",B,Mining and quarrying,2022,436400,USD
+USA,B1G,"Value added, gross",B05,Mining of coal and lignite,2022,25330,USD
+USA,B1G,"Value added, gross",B06,Extraction of crude petroleum and natural gas,2022,304360,USD
+USA,B1G,"Value added, gross",B07,Mining of metal ores,2022,18220,USD
+USA,B1G,"Value added, gross",B08,Other mining and quarrying,2022,26310,USD
+USA,B1G,"Value added, gross",B09,Mining support service activities,2022,62170,USD
+USA,B1G,"Value added, gross",C,Manufacturing,2022,2670850,USD
+USA,B1G,"Value added, gross",C10,Manufacture of food products,2022,210120,USD
+USA,B1G,"Value added, gross",C10T12,Manufacture of food products; beverages and tobacco products,2022,278880,USD
+USA,B1G,"Value added, gross",C11,Manufacture of beverages,2022,33720,USD
+USA,B1G,"Value added, gross",C12,Manufacture of tobacco products,2022,35040,USD
+USA,B1G,"Value added, gross",C13,Manufacture of textiles,2022,16730,USD
+USA,B1G,"Value added, gross",C13T15,"Manufacture of textiles, wearing apparel, leather and related products",2022,28370,USD
+USA,B1G,"Value added, gross",C14,Manufacture of wearing apparel,2022,7080,USD
+USA,B1G,"Value added, gross",C15,Manufacture of leather and related products,2022,4550,USD
+USA,B1G,"Value added, gross",C16,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials",2022,64440,USD
+USA,B1G,"Value added, gross",C16T18,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials; manufacture of paper and paper products; printing and reproduction of recorded media",2022,175190,USD
+USA,B1G,"Value added, gross",C17,Manufacture of paper and paper products,2022,69980,USD
+USA,B1G,"Value added, gross",C18,Printing and reproduction of recorded media,2022,40760,USD
+USA,B1G,"Value added, gross",C19,Manufacture of coke and refined petroleum products,2022,219010,USD
+USA,B1G,"Value added, gross",C20,Manufacture of chemicals and chemical products,2022,289220,USD
+USA,B1G,"Value added, gross",C21,Manufacture of basic pharmaceutical products and pharmaceutical preparations,2022,215740,USD
+USA,B1G,"Value added, gross",C22,Manufacture of rubber and plastics products,2022,94540,USD
+USA,B1G,"Value added, gross",C22_23,Manufacture of rubber and plastic products and other non-metallic mineral products,2022,177230,USD
+USA,B1G,"Value added, gross",C23,Manufacture of other non-metallic mineral products,2022,82690,USD
+USA,B1G,"Value added, gross",C24,Manufacture of basic metals,2022,98580,USD
+USA,B1G,"Value added, gross",C24_25,"Manufacture of basic metals and fabricated metal products, except machinery and equipment",2022,276210,USD
+USA,B1G,"Value added, gross",C25,"Manufacture of fabricated metal products, except machinery and equipment",2022,177630,USD
+USA,B1G,"Value added, gross",C26,"Manufacture of computer, electronic and optical products",2022,292350,USD
+USA,B1G,"Value added, gross",C27,Manufacture of electrical equipment,2022,69800,USD
+USA,B1G,"Value added, gross",C28,Manufacture of machinery and equipment n.e.c.,2022,173660,USD
+USA,B1G,"Value added, gross",C29,"Manufacture of motor vehicles, trailers and semi-trailers",2022,154290,USD
+USA,B1G,"Value added, gross",C29_30,"Manufacture of motor vehicles, trailers, semi-trailers and of other transport equipment",2022,314870,USD
+USA,B1G,"Value added, gross",C30,Manufacture of other transport equipment,2022,160580,USD
+USA,B1G,"Value added, gross",C31,Manufacture of furniture,2022,33630,USD
+USA,B1G,"Value added, gross",C31T33,"Manufacture of furniture; jewellery, musical instruments, toys, etc.; repair and installation of machinery and equipment",2022,160320,USD
+USA,B1G,"Value added, gross",C31_32,Manufacture of furniture; other manufacturing,2022,127320,USD
+USA,B1G,"Value added, gross",C32,Other manufacturing,2022,93690,USD
+USA,B1G,"Value added, gross",C33,Repair and installation of machinery and equipment,2022,33010,USD
+USA,B1G,"Value added, gross",D,"Electricity, gas, steam and air conditioning supply",2022,397100,USD
+USA,B1G,"Value added, gross",E,"Water supply; sewerage, waste management and remediation activities",2022,80480,USD
+USA,B1G,"Value added, gross",E36,"Water collection, treatment and supply",2022,7590,USD
+USA,B1G,"Value added, gross",E37,Sewerage,2022,1120,USD
+USA,B1G,"Value added, gross",E37T39,"Sewerage, waste management, remediation activities",2022,72890,USD
+USA,B1G,"Value added, gross",E38,"Waste collection, treatment and disposal activities; materials recovery",2022,54600,USD
+USA,B1G,"Value added, gross",E39,Remediation activities and other waste management services,2022,17180,USD
+USA,B1G,"Value added, gross",F,Construction,2022,1109870,USD
+USA,B1G,"Value added, gross",F41,Construction of buildings,2022,950460,USD
+USA,B1G,"Value added, gross",F42,Civil engineering,2022,159410,USD
+USA,B1G,"Value added, gross",G,Wholesale and retail trade; repair of motor vehicles and motorcycles,2022,2722830,USD
+USA,B1G,"Value added, gross",G45,Wholesale and retail trade and repair of motor vehicles and motorcycles,2022,455840,USD
+USA,B1G,"Value added, gross",G46,"Wholesale trade, except of motor vehicles and motorcycles",2022,1195420,USD
+USA,B1G,"Value added, gross",G47,"Retail trade, except of motor vehicles and motorcycles",2022,1071570,USD
+USA,B1G,"Value added, gross",H,Transportation and storage,2022,947190,USD
+USA,B1G,"Value added, gross",H49,Land transport and transport via pipelines,2022,411980,USD
+USA,B1G,"Value added, gross",H50,Water transport,2022,22900,USD
+USA,B1G,"Value added, gross",H51,Air transport,2022,119430,USD
+USA,B1G,"Value added, gross",H52,Warehousing and support activities for transportation,2022,223650,USD
+USA,B1G,"Value added, gross",H53,Postal and courier activities,2022,169240,USD
+USA,B1G,"Value added, gross",I,Accommodation and food service activities,2022,698830,USD
+USA,B1G,"Value added, gross",I55,Accommodation,2022,184020,USD
+USA,B1G,"Value added, gross",I56,Food and beverage service activities,2022,514800,USD
+USA,B1G,"Value added, gross",J,Information and communication,2022,1784790,USD
+USA,B1G,"Value added, gross",J58,Publishing activities,2022,363480,USD
+USA,B1G,"Value added, gross",J58T60,"Publishing, motion picture, video, television programme production; sound recording, programming and broadcasting activities",2022,576900,USD
+USA,B1G,"Value added, gross",J59,"Motion picture, video and television programme production, sound recording and music publishing activities",2022,112740,USD
+USA,B1G,"Value added, gross",J59_60,"Motion picture, video, television programme production; programming and broadcasting activities",2022,213420,USD
+USA,B1G,"Value added, gross",J60,Programming and broadcasting activities,2022,100680,USD
+USA,B1G,"Value added, gross",J61,Telecommunications,2022,342930,USD
+USA,B1G,"Value added, gross",J62,"Computer programming, consultancy and related activities",2022,451230,USD
+USA,B1G,"Value added, gross",J62_63,"Computer programming, consultancy, and information service activities",2022,864960,USD
+USA,B1G,"Value added, gross",J63,Information service activities,2022,413740,USD
+USA,B1G,"Value added, gross",K,Financial and insurance activities,2022,1943700,USD
+USA,B1G,"Value added, gross",K64,"Financial service activities, except insurance and pension funding",2022,1251840,USD
+USA,B1G,"Value added, gross",K65,"Insurance, reinsurance and pension funding, except compulsory social security",2022,424510,USD
+USA,B1G,"Value added, gross",K66,Activities auxiliary to financial service and insurance activities,2022,267340,USD
+USA,B1G,"Value added, gross",L,Real estate activities,2022,3179750,USD
+USA,B1G,"Value added, gross",L68A,Imputed rents of owner-occupied dwellings,2022,1797920,USD
+USA,B1G,"Value added, gross",M,"Professional, scientific and technical activities",2022,2040090,USD
+USA,B1G,"Value added, gross",M69,Legal and accounting activities,2022,494020,USD
+USA,B1G,"Value added, gross",M69T71,Legal and accounting activities; activities of head offices; management consultancy activities; architectural and engineering activities; technical testing and analysis,2022,1505510,USD
+USA,B1G,"Value added, gross",M69_70,Legal and accounting activities; activities of head offices; management consultancy activities,2022,1239790,USD
+USA,B1G,"Value added, gross",M70,Activities of head offices; management consultancy activities,2022,745770,USD
+USA,B1G,"Value added, gross",M71,Architectural and engineering activities; technical testing and analysis,2022,265720,USD
+USA,B1G,"Value added, gross",M72,Scientific research and development,2022,199790,USD
+USA,B1G,"Value added, gross",M73,Advertising and market research,2022,134320,USD
+USA,B1G,"Value added, gross",M73T75,"Advertising and market research; other professional, scientific and technical activities; veterinary activities",2022,334790,USD
+USA,B1G,"Value added, gross",M74,"Other professional, scientific and technical activities",2022,156460,USD
+USA,B1G,"Value added, gross",M74_75,"Other professional, scientific and technical activities; veterinary activities",2022,200470,USD
+USA,B1G,"Value added, gross",M75,Veterinary activities,2022,44010,USD
+USA,B1G,"Value added, gross",N,Administrative and support service activities,2022,1050530,USD
+USA,B1G,"Value added, gross",N77,Rental and leasing activities,2022,297620,USD
+USA,B1G,"Value added, gross",N78,Employment activities,2022,371090,USD
+USA,B1G,"Value added, gross",N79,"Travel agency, tour operator, reservation service and related activities",2022,29990,USD
+USA,B1G,"Value added, gross",N80,Security and investigation activities,2022,53620,USD
+USA,B1G,"Value added, gross",N80T82,"Security and investigation, service and landscape, office administrative and support activities",2022,351830,USD
+USA,B1G,"Value added, gross",N81,Services to buildings and landscape activities,2022,138170,USD
+USA,B1G,"Value added, gross",N82,"Office administrative, office support and other business support activities",2022,160040,USD
+USA,B1G,"Value added, gross",O,Public administration and defence; compulsory social security,2022,1968130,USD
+USA,B1G,"Value added, gross",P,Education,2022,1254380,USD
+USA,B1G,"Value added, gross",Q,Human health and social work activities,2022,1851330,USD
+USA,B1G,"Value added, gross",Q86,Human health activities,2022,1497220,USD
+USA,B1G,"Value added, gross",Q87,Residential care activities,2022,176610,USD
+USA,B1G,"Value added, gross",Q87_88,Residential care activities and social work activities without accommodation,2022,354120,USD
+USA,B1G,"Value added, gross",Q88,Social work activities without accommodation,2022,177510,USD
+USA,B1G,"Value added, gross",R,"Arts, entertainment and recreation",2022,238340,USD
+USA,B1G,"Value added, gross",R90,"Creative, arts and entertainment activities",2022,92140,USD
+USA,B1G,"Value added, gross",R90T92,"Creative, arts and entertainment activities; libraries, archives, museums and other cultural activities; gambling and betting activities",2022,125970,USD
+USA,B1G,"Value added, gross",R91,"Libraries, archives, museums and other cultural activities",2022,12140,USD
+USA,B1G,"Value added, gross",R92,Gambling and betting activities,2022,21700,USD
+USA,B1G,"Value added, gross",R93,Sports activities and amusement and recreation activities,2022,112370,USD
+USA,B1G,"Value added, gross",S,Other service activities,2022,379590,USD
+USA,B1G,"Value added, gross",S94,Activities of membership organizations,2022,215100,USD
+USA,B1G,"Value added, gross",S95,Repair of computers and personal and household goods,2022,28100,USD
+USA,B1G,"Value added, gross",S96,Other personal service activities,2022,136400,USD
+USA,B1G,"Value added, gross",T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,2022,25130,USD
+USA,B1G,"Value added, gross",T97,Activities of households as employers of domestic personnel,2022,25130,USD
+USA,B1G,"Value added, gross",_T,Total - all activities,2022,25085440,USD
+USA,D1,Compensation of employees,A,"Agriculture, forestry and fishing",2022,67380,USD
+USA,D1,Compensation of employees,A01,"Crop and animal production, hunting and related service activities",2022,56960,USD
+USA,D1,Compensation of employees,A02,Forestry and logging,2022,9780,USD
+USA,D1,Compensation of employees,A03,Fishing and aquaculture,2022,640,USD
+USA,D1,Compensation of employees,B,Mining and quarrying,2022,77790,USD
+USA,D1,Compensation of employees,B05,Mining of coal and lignite,2022,5410,USD
+USA,D1,Compensation of employees,B06,Extraction of crude petroleum and natural gas,2022,26420,USD
+USA,D1,Compensation of employees,B07,Mining of metal ores,2022,5400,USD
+USA,D1,Compensation of employees,B08,Other mining and quarrying,2022,9570,USD
+USA,D1,Compensation of employees,B09,Mining support service activities,2022,30990,USD
+USA,D1,Compensation of employees,C,Manufacturing,2022,1276490,USD
+USA,D1,Compensation of employees,C10,Manufacture of food products,2022,123200,USD
+USA,D1,Compensation of employees,C10T12,Manufacture of food products; beverages and tobacco products,2022,148420,USD
+USA,D1,Compensation of employees,C11,Manufacture of beverages,2022,20840,USD
+USA,D1,Compensation of employees,C12,Manufacture of tobacco products,2022,4380,USD
+USA,D1,Compensation of employees,C13,Manufacture of textiles,2022,13010,USD
+USA,D1,Compensation of employees,C13T15,"Manufacture of textiles, wearing apparel, leather and related products",2022,20930,USD
+USA,D1,Compensation of employees,C14,Manufacture of wearing apparel,2022,6050,USD
+USA,D1,Compensation of employees,C15,Manufacture of leather and related products,2022,1860,USD
+USA,D1,Compensation of employees,C16,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials",2022,31300,USD
+USA,D1,Compensation of employees,C16T18,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials; manufacture of paper and paper products; printing and reproduction of recorded media",2022,92050,USD
+USA,D1,Compensation of employees,C17,Manufacture of paper and paper products,2022,34520,USD
+USA,D1,Compensation of employees,C18,Printing and reproduction of recorded media,2022,26220,USD
+USA,D1,Compensation of employees,C19,Manufacture of coke and refined petroleum products,2022,16810,USD
+USA,D1,Compensation of employees,C20,Manufacture of chemicals and chemical products,2022,68630,USD
+USA,D1,Compensation of employees,C21,Manufacture of basic pharmaceutical products and pharmaceutical preparations,2022,57470,USD
+USA,D1,Compensation of employees,C22,Manufacture of rubber and plastics products,2022,58770,USD
+USA,D1,Compensation of employees,C22_23,Manufacture of rubber and plastic products and other non-metallic mineral products,2022,97860,USD
+USA,D1,Compensation of employees,C23,Manufacture of other non-metallic mineral products,2022,39090,USD
+USA,D1,Compensation of employees,C24,Manufacture of basic metals,2022,46400,USD
+USA,D1,Compensation of employees,C24_25,"Manufacture of basic metals and fabricated metal products, except machinery and equipment",2022,167120,USD
+USA,D1,Compensation of employees,C25,"Manufacture of fabricated metal products, except machinery and equipment",2022,120720,USD
+USA,D1,Compensation of employees,C26,"Manufacture of computer, electronic and optical products",2022,181030,USD
+USA,D1,Compensation of employees,C27,Manufacture of electrical equipment,2022,41870,USD
+USA,D1,Compensation of employees,C28,Manufacture of machinery and equipment n.e.c.,2022,107290,USD
+USA,D1,Compensation of employees,C29,"Manufacture of motor vehicles, trailers and semi-trailers",2022,80400,USD
+USA,D1,Compensation of employees,C29_30,"Manufacture of motor vehicles, trailers, semi-trailers and of other transport equipment",2022,170900,USD
+USA,D1,Compensation of employees,C30,Manufacture of other transport equipment,2022,90500,USD
+USA,D1,Compensation of employees,C31,Manufacture of furniture,2022,24900,USD
+USA,D1,Compensation of employees,C31T33,"Manufacture of furniture; jewellery, musical instruments, toys, etc.; repair and installation of machinery and equipment",2022,106110,USD
+USA,D1,Compensation of employees,C31_32,Manufacture of furniture; other manufacturing,2022,84090,USD
+USA,D1,Compensation of employees,C32,Other manufacturing,2022,59190,USD
+USA,D1,Compensation of employees,C33,Repair and installation of machinery and equipment,2022,22020,USD
+USA,D1,Compensation of employees,D,"Electricity, gas, steam and air conditioning supply",2022,92270,USD
+USA,D1,Compensation of employees,E,"Water supply; sewerage, waste management and remediation activities",2022,45140,USD
+USA,D1,Compensation of employees,E36,"Water collection, treatment and supply",2022,3590,USD
+USA,D1,Compensation of employees,E37,Sewerage,2022,450,USD
+USA,D1,Compensation of employees,E37T39,"Sewerage, waste management, remediation activities",2022,41550,USD
+USA,D1,Compensation of employees,E38,"Waste collection, treatment and disposal activities; materials recovery",2022,26950,USD
+USA,D1,Compensation of employees,E39,Remediation activities and other waste management services,2022,14150,USD
+USA,D1,Compensation of employees,F,Construction,2022,694620,USD
+USA,D1,Compensation of employees,F41,Construction of buildings,2022,594240,USD
+USA,D1,Compensation of employees,F42,Civil engineering,2022,100380,USD
+USA,D1,Compensation of employees,G,Wholesale and retail trade; repair of motor vehicles and motorcycles,2022,1513420,USD
+USA,D1,Compensation of employees,G45,Wholesale and retail trade and repair of motor vehicles and motorcycles,2022,263690,USD
+USA,D1,Compensation of employees,G46,"Wholesale trade, except of motor vehicles and motorcycles",2022,630260,USD
+USA,D1,Compensation of employees,G47,"Retail trade, except of motor vehicles and motorcycles",2022,619470,USD
+USA,D1,Compensation of employees,H,Transportation and storage,2022,575420,USD
+USA,D1,Compensation of employees,H49,Land transport and transport via pipelines,2022,193410,USD
+USA,D1,Compensation of employees,H50,Water transport,2022,9270,USD
+USA,D1,Compensation of employees,H51,Air transport,2022,66590,USD
+USA,D1,Compensation of employees,H52,Warehousing and support activities for transportation,2022,178090,USD
+USA,D1,Compensation of employees,H53,Postal and courier activities,2022,128050,USD
+USA,D1,Compensation of employees,I,Accommodation and food service activities,2022,495750,USD
+USA,D1,Compensation of employees,I55,Accommodation,2022,93190,USD
+USA,D1,Compensation of employees,I56,Food and beverage service activities,2022,402560,USD
+USA,D1,Compensation of employees,J,Information and communication,2022,914320,USD
+USA,D1,Compensation of employees,J58,Publishing activities,2022,159680,USD
+USA,D1,Compensation of employees,J58T60,"Publishing, motion picture, video, television programme production; sound recording, programming and broadcasting activities",2022,238950,USD
+USA,D1,Compensation of employees,J59,"Motion picture, video and television programme production, sound recording and music publishing activities",2022,46670,USD
+USA,D1,Compensation of employees,J59_60,"Motion picture, video, television programme production; programming and broadcasting activities",2022,79270,USD
+USA,D1,Compensation of employees,J60,Programming and broadcasting activities,2022,32610,USD
+USA,D1,Compensation of employees,J61,Telecommunications,2022,86980,USD
+USA,D1,Compensation of employees,J62,"Computer programming, consultancy and related activities",2022,397690,USD
+USA,D1,Compensation of employees,J62_63,"Computer programming, consultancy, and information service activities",2022,588390,USD
+USA,D1,Compensation of employees,J63,Information service activities,2022,190690,USD
+USA,D1,Compensation of employees,K,Financial and insurance activities,2022,1020850,USD
+USA,D1,Compensation of employees,K64,"Financial service activities, except insurance and pension funding",2022,668490,USD
+USA,D1,Compensation of employees,K65,"Insurance, reinsurance and pension funding, except compulsory social security",2022,186190,USD
+USA,D1,Compensation of employees,K66,Activities auxiliary to financial service and insurance activities,2022,166170,USD
+USA,D1,Compensation of employees,L,Real estate activities,2022,162210,USD
+USA,D1,Compensation of employees,M,"Professional, scientific and technical activities",2022,1459150,USD
+USA,D1,Compensation of employees,M69,Legal and accounting activities,2022,290480,USD
+USA,D1,Compensation of employees,M69T71,Legal and accounting activities; activities of head offices; management consultancy activities; architectural and engineering activities; technical testing and analysis,2022,1109470,USD
+USA,D1,Compensation of employees,M69_70,Legal and accounting activities; activities of head offices; management consultancy activities,2022,914190,USD
+USA,D1,Compensation of employees,M70,Activities of head offices; management consultancy activities,2022,623720,USD
+USA,D1,Compensation of employees,M71,Architectural and engineering activities; technical testing and analysis,2022,195280,USD
+USA,D1,Compensation of employees,M72,Scientific research and development,2022,163000,USD
+USA,D1,Compensation of employees,M73,Advertising and market research,2022,69190,USD
+USA,D1,Compensation of employees,M73T75,"Advertising and market research; other professional, scientific and technical activities; veterinary activities",2022,186680,USD
+USA,D1,Compensation of employees,M74,"Other professional, scientific and technical activities",2022,87940,USD
+USA,D1,Compensation of employees,M74_75,"Other professional, scientific and technical activities; veterinary activities",2022,117490,USD
+USA,D1,Compensation of employees,M75,Veterinary activities,2022,29550,USD
+USA,D1,Compensation of employees,N,Administrative and support service activities,2022,616960,USD
+USA,D1,Compensation of employees,N77,Rental and leasing activities,2022,46110,USD
+USA,D1,Compensation of employees,N78,Employment activities,2022,273830,USD
+USA,D1,Compensation of employees,N79,"Travel agency, tour operator, reservation service and related activities",2022,19950,USD
+USA,D1,Compensation of employees,N80,Security and investigation activities,2022,47180,USD
+USA,D1,Compensation of employees,N80T82,"Security and investigation, service and landscape, office administrative and support activities",2022,277060,USD
+USA,D1,Compensation of employees,N81,Services to buildings and landscape activities,2022,99500,USD
+USA,D1,Compensation of employees,N82,"Office administrative, office support and other business support activities",2022,130380,USD
+USA,D1,Compensation of employees,O,Public administration and defence; compulsory social security,2022,1362360,USD
+USA,D1,Compensation of employees,P,Education,2022,1096860,USD
+USA,D1,Compensation of employees,Q,Human health and social work activities,2022,1542220,USD
+USA,D1,Compensation of employees,Q86,Human health activities,2022,1211910,USD
+USA,D1,Compensation of employees,Q87,Residential care activities,2022,162350,USD
+USA,D1,Compensation of employees,Q87_88,Residential care activities and social work activities without accommodation,2022,330320,USD
+USA,D1,Compensation of employees,Q88,Social work activities without accommodation,2022,167960,USD
+USA,D1,Compensation of employees,R,"Arts, entertainment and recreation",2022,144250,USD
+USA,D1,Compensation of employees,R90,"Creative, arts and entertainment activities",2022,37060,USD
+USA,D1,Compensation of employees,R90T92,"Creative, arts and entertainment activities; libraries, archives, museums and other cultural activities; gambling and betting activities",2022,56920,USD
+USA,D1,Compensation of employees,R91,"Libraries, archives, museums and other cultural activities",2022,8170,USD
+USA,D1,Compensation of employees,R92,Gambling and betting activities,2022,11680,USD
+USA,D1,Compensation of employees,R93,Sports activities and amusement and recreation activities,2022,87330,USD
+USA,D1,Compensation of employees,S,Other service activities,2022,284090,USD
+USA,D1,Compensation of employees,S94,Activities of membership organizations,2022,176800,USD
+USA,D1,Compensation of employees,S95,Repair of computers and personal and household goods,2022,17550,USD
+USA,D1,Compensation of employees,S96,Other personal service activities,2022,89740,USD
+USA,D1,Compensation of employees,T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,2022,25130,USD
+USA,D1,Compensation of employees,T97,Activities of households as employers of domestic personnel,2022,25130,USD
+USA,D1,Compensation of employees,_T,Total - all activities,2022,13466670,USD
+USA,P1,Output,A,"Agriculture, forestry and fishing",2022,655120,USD
+USA,P1,Output,A01,"Crop and animal production, hunting and related service activities",2022,623530,USD
+USA,P1,Output,A02,Forestry and logging,2022,26020,USD
+USA,P1,Output,A03,Fishing and aquaculture,2022,5580,USD
+USA,P1,Output,B,Mining and quarrying,2022,860730,USD
+USA,P1,Output,B05,Mining of coal and lignite,2022,46960,USD
+USA,P1,Output,B06,Extraction of crude petroleum and natural gas,2022,629560,USD
+USA,P1,Output,B07,Mining of metal ores,2022,40050,USD
+USA,P1,Output,B08,Other mining and quarrying,2022,46080,USD
+USA,P1,Output,B09,Mining support service activities,2022,98080,USD
+USA,P1,Output,C,Manufacturing,2022,7157280,USD
+USA,P1,Output,C10,Manufacture of food products,2022,1015240,USD
+USA,P1,Output,C10T12,Manufacture of food products; beverages and tobacco products,2022,1189940,USD
+USA,P1,Output,C11,Manufacture of beverages,2022,104560,USD
+USA,P1,Output,C12,Manufacture of tobacco products,2022,70140,USD
+USA,P1,Output,C13,Manufacture of textiles,2022,50290,USD
+USA,P1,Output,C13T15,"Manufacture of textiles, wearing apparel, leather and related products",2022,67680,USD
+USA,P1,Output,C14,Manufacture of wearing apparel,2022,11620,USD
+USA,P1,Output,C15,Manufacture of leather and related products,2022,5770,USD
+USA,P1,Output,C16,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials",2022,179120,USD
+USA,P1,Output,C16T18,"Manufacture of wood and of products of wood and cork, except furniture; manufacture of articles of straw and plaiting materials; manufacture of paper and paper products; printing and reproduction of recorded media",2022,484210,USD
+USA,P1,Output,C17,Manufacture of paper and paper products,2022,217330,USD
+USA,P1,Output,C18,Printing and reproduction of recorded media,2022,87770,USD
+USA,P1,Output,C19,Manufacture of coke and refined petroleum products,2022,847440,USD
+USA,P1,Output,C20,Manufacture of chemicals and chemical products,2022,649060,USD
+USA,P1,Output,C21,Manufacture of basic pharmaceutical products and pharmaceutical preparations,2022,301150,USD
+USA,P1,Output,C22,Manufacture of rubber and plastics products,2022,300580,USD
+USA,P1,Output,C22_23,Manufacture of rubber and plastic products and other non-metallic mineral products,2022,500760,USD
+USA,P1,Output,C23,Manufacture of other non-metallic mineral products,2022,200180,USD
+USA,P1,Output,C24,Manufacture of basic metals,2022,346990,USD
+USA,P1,Output,C24_25,"Manufacture of basic metals and fabricated metal products, except machinery and equipment",2022,821330,USD
+USA,P1,Output,C25,"Manufacture of fabricated metal products, except machinery and equipment",2022,474340,USD
+USA,P1,Output,C26,"Manufacture of computer, electronic and optical products",2022,410190,USD
+USA,P1,Output,C27,Manufacture of electrical equipment,2022,169480,USD
+USA,P1,Output,C28,Manufacture of machinery and equipment n.e.c.,2022,433880,USD
+USA,P1,Output,C29,"Manufacture of motor vehicles, trailers and semi-trailers",2022,674080,USD
+USA,P1,Output,C29_30,"Manufacture of motor vehicles, trailers, semi-trailers and of other transport equipment",2022,979690,USD
+USA,P1,Output,C30,Manufacture of other transport equipment,2022,305610,USD
+USA,P1,Output,C31,Manufacture of furniture,2022,83760,USD
+USA,P1,Output,C31T33,"Manufacture of furniture; jewellery, musical instruments, toys, etc.; repair and installation of machinery and equipment",2022,302470,USD
+USA,P1,Output,C31_32,Manufacture of furniture; other manufacturing,2022,245220,USD
+USA,P1,Output,C32,Other manufacturing,2022,161460,USD
+USA,P1,Output,C33,Repair and installation of machinery and equipment,2022,57240,USD
+USA,P1,Output,D,"Electricity, gas, steam and air conditioning supply",2022,647400,USD
+USA,P1,Output,E,"Water supply; sewerage, waste management and remediation activities",2022,168930,USD
+USA,P1,Output,E36,"Water collection, treatment and supply",2022,14550,USD
+USA,P1,Output,E37,Sewerage,2022,2370,USD
+USA,P1,Output,E37T39,"Sewerage, waste management, remediation activities",2022,154380,USD
+USA,P1,Output,E38,"Waste collection, treatment and disposal activities; materials recovery",2022,119330,USD
+USA,P1,Output,E39,Remediation activities and other waste management services,2022,32680,USD
+USA,P1,Output,F,Construction,2022,2203660,USD
+USA,P1,Output,F41,Construction of buildings,2022,1884800,USD
+USA,P1,Output,F42,Civil engineering,2022,318860,USD
+USA,P1,Output,G,Wholesale and retail trade; repair of motor vehicles and motorcycles,2022,5156700,USD
+USA,P1,Output,G45,Wholesale and retail trade and repair of motor vehicles and motorcycles,2022,836790,USD
+USA,P1,Output,G46,"Wholesale trade, except of motor vehicles and motorcycles",2022,2384710,USD
+USA,P1,Output,G47,"Retail trade, except of motor vehicles and motorcycles",2022,1935200,USD
+USA,P1,Output,H,Transportation and storage,2022,1851910,USD
+USA,P1,Output,H49,Land transport and transport via pipelines,2022,862850,USD
+USA,P1,Output,H50,Water transport,2022,71980,USD
+USA,P1,Output,H51,Air transport,2022,268760,USD
+USA,P1,Output,H52,Warehousing and support activities for transportation,2022,410120,USD
+USA,P1,Output,H53,Postal and courier activities,2022,238190,USD
+USA,P1,Output,I,Accommodation and food service activities,2022,1393320,USD
+USA,P1,Output,I55,Accommodation,2022,301930,USD
+USA,P1,Output,I56,Food and beverage service activities,2022,1091390,USD
+USA,P1,Output,J,Information and communication,2022,3067720,USD
+USA,P1,Output,J58,Publishing activities,2022,551860,USD
+USA,P1,Output,J58T60,"Publishing, motion picture, video, television programme production; sound recording, programming and broadcasting activities",2022,980170,USD
+USA,P1,Output,J59,"Motion picture, video and television programme production, sound recording and music publishing activities",2022,193470,USD
+USA,P1,Output,J59_60,"Motion picture, video, television programme production; programming and broadcasting activities",2022,428320,USD
+USA,P1,Output,J60,Programming and broadcasting activities,2022,234850,USD
+USA,P1,Output,J61,Telecommunications,2022,680460,USD
+USA,P1,Output,J62,"Computer programming, consultancy and related activities",2022,667450,USD
+USA,P1,Output,J62_63,"Computer programming, consultancy, and information service activities",2022,1407090,USD
+USA,P1,Output,J63,Information service activities,2022,739640,USD
+USA,P1,Output,K,Financial and insurance activities,2022,3453810,USD
+USA,P1,Output,K64,"Financial service activities, except insurance and pension funding",2022,1969370,USD
+USA,P1,Output,K65,"Insurance, reinsurance and pension funding, except compulsory social security",2022,990790,USD
+USA,P1,Output,K66,Activities auxiliary to financial service and insurance activities,2022,493650,USD
+USA,P1,Output,L,Real estate activities,2022,4510540,USD
+USA,P1,Output,L68A,Imputed rents of owner-occupied dwellings,2022,2054970,USD
+USA,P1,Output,M,"Professional, scientific and technical activities",2022,3151930,USD
+USA,P1,Output,M69,Legal and accounting activities,2022,636830,USD
+USA,P1,Output,M69T71,Legal and accounting activities; activities of head offices; management consultancy activities; architectural and engineering activities; technical testing and analysis,2022,2173810,USD
+USA,P1,Output,M69_70,Legal and accounting activities; activities of head offices; management consultancy activities,2022,1745640,USD
+USA,P1,Output,M70,Activities of head offices; management consultancy activities,2022,1108810,USD
+USA,P1,Output,M71,Architectural and engineering activities; technical testing and analysis,2022,428170,USD
+USA,P1,Output,M72,Scientific research and development,2022,443990,USD
+USA,P1,Output,M73,Advertising and market research,2022,215610,USD
+USA,P1,Output,M73T75,"Advertising and market research; other professional, scientific and technical activities; veterinary activities",2022,534130,USD
+USA,P1,Output,M74,"Other professional, scientific and technical activities",2022,255740,USD
+USA,P1,Output,M74_75,"Other professional, scientific and technical activities; veterinary activities",2022,318520,USD
+USA,P1,Output,M75,Veterinary activities,2022,62780,USD
+USA,P1,Output,N,Administrative and support service activities,2022,1881550,USD
+USA,P1,Output,N77,Rental and leasing activities,2022,579370,USD
+USA,P1,Output,N78,Employment activities,2022,535590,USD
+USA,P1,Output,N79,"Travel agency, tour operator, reservation service and related activities",2022,77460,USD
+USA,P1,Output,N80,Security and investigation activities,2022,82310,USD
+USA,P1,Output,N80T82,"Security and investigation, service and landscape, office administrative and support activities",2022,689130,USD
+USA,P1,Output,N81,Services to buildings and landscape activities,2022,310020,USD
+USA,P1,Output,N82,"Office administrative, office support and other business support activities",2022,296800,USD
+USA,P1,Output,O,Public administration and defence; compulsory social security,2022,3537480,USD
+USA,P1,Output,P,Education,2022,1768820,USD
+USA,P1,Output,Q,Human health and social work activities,2022,3016800,USD
+USA,P1,Output,Q86,Human health activities,2022,2432520,USD
+USA,P1,Output,Q87,Residential care activities,2022,282570,USD
+USA,P1,Output,Q87_88,Residential care activities and social work activities without accommodation,2022,584290,USD
+USA,P1,Output,Q88,Social work activities without accommodation,2022,301720,USD
+USA,P1,Output,R,"Arts, entertainment and recreation",2022,455130,USD
+USA,P1,Output,R90,"Creative, arts and entertainment activities",2022,177220,USD
+USA,P1,Output,R90T92,"Creative, arts and entertainment activities; libraries, archives, museums and other cultural activities; gambling and betting activities",2022,249740,USD
+USA,P1,Output,R91,"Libraries, archives, museums and other cultural activities",2022,24580,USD
+USA,P1,Output,R92,Gambling and betting activities,2022,47940,USD
+USA,P1,Output,R93,Sports activities and amusement and recreation activities,2022,205390,USD
+USA,P1,Output,S,Other service activities,2022,636550,USD
+USA,P1,Output,S94,Activities of membership organizations,2022,329930,USD
+USA,P1,Output,S95,Repair of computers and personal and household goods,2022,50590,USD
+USA,P1,Output,S96,Other personal service activities,2022,256030,USD
+USA,P1,Output,T,Activities of households as employers; undifferentiated goods- and services-producing activities of households for own use,2022,25130,USD
+USA,P1,Output,T97,Activities of households as employers of domestic personnel,2022,25130,USD
+USA,P1,Output,_T,Total - all activities,2022,45600480,USD

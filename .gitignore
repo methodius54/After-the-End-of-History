@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Raw data downloads (large; see docs/data-sources/README.md for what each is and where to get it)
+docs/data-sources/raw/

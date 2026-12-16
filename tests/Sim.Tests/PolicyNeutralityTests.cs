@@ -19,9 +19,10 @@ public class PolicyNeutralityTests
     /// 0xCB6D26E3ECFC7183; re-recorded 2026-12-15 for SPEC-019, which is meant to move the
     /// economy (markups now include 0.5 × HHI); re-recorded 2026-12-16 for SPEC-028's quality
     /// references (quality is saved; nothing reads it yet), and again the same day for its sourced
-    /// use-per-head figures. Update it only for such a change, and say so.
+    /// use-per-head figures, and on 2026-12-17 for their 2022 value-added update. Update it only for
+    /// such a change, and say so.
     /// </summary>
-    private const ulong RecordedBefore25a = 0xDA0D335566DD6C10UL;
+    private const ulong RecordedBefore25a = 0x7CFF55663CFB6A7BUL;
 
     [Fact]
     public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()
