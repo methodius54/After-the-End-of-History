@@ -107,7 +107,6 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 - **Where:** `Pricing` in `src/Sim.Core/Systems/Pricing.cs` (tagged).
 - **Why:** spec 9.3's markup has parts whose inputs don't exist yet:
-  - **HHI adds nothing.** Every corporation is a domestic sector corporation, which stands in for a nation's many smaller firms, so it doesn't concentrate a market (SPEC-019; the user approved this as the stopgap until M4, 2026-12-14). Counted as one seller it would make each major a monopolist at home (HHI 1, prices about 35% higher). HHI is also what sets a producer subsidy's pass-through θ = 1 − 0.5 HHI (SPEC-025), so until then a subsidy passes through in full.
   - **Intangible intensity is 0** (intangible capital arrives in M4).
   - **Expected inflation is taken as under 4% a year**, so the 2%-a-month limit always applies (inflation expectations arrive in M6).
   - **A seller priced 10% above the regional average loses no buyers.** With one corporation per industry per nation, sellers only compete across nations in shared regions; named corporations (M4) are where the rule matters. Sellers keep selling in proportion to their offers.
@@ -165,7 +164,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 ### SG-024: a stockpile with no targets or releases
 
 - **Where:** `Nations.Stockpile` in `src/Sim.Core/Stores/NationStore.cs` and `Systems.Markets` floors (`src/Sim.Core/Systems/MarketFloors.cs`). Tagged.
-- **Why:** spec 9.6 gives each strategic good a stockpile target (0–180 days of national consumption), buying at ≤ 1.0× reference from surplus (≤ 10% of regional supply a day), releasing at ≥ 1.5× reference (≤ 1/30 of the stock a day), and manual release by command. The user decided (2026-12-14) that 2.5c builds only the floor's support buying into the stockpile, with targets and release later. So the stockpile only grows, is never sold (so an intervention floor's price that overshoots the floor, as grain's does when buyers restock after the shortage, isn't pulled back by releases at ≥ 1.5× reference), and storage (0.1% of value a month, valued at reference prices) is paid from nowhere. Its admin burden (200 AP per good, spec 5.6) waits for administration (M6).
+- **Why:** spec 9.6 gives each strategic good a stockpile target (0–180 days of national consumption), buying at ≤ 1.0× reference from surplus (≤ 10% of regional supply a day), releasing at ≥ 1.5× reference (≤ 1/30 of the stock a day), and manual release by command. The user decided (2026-12-14) that 2.5c builds only the floor's support buying into the stockpile, with targets and release later. So the stockpile only grows, is never sold (so an intervention floor's price that overshoots the floor, as grain's does when the region stays short and its basis climbs to the +½ world price clamp, isn't pulled back by releases at ≥ 1.5× reference), and storage (0.1% of value a month, valued at reference prices) is paid from nowhere. Its admin burden (200 AP per good, spec 5.6) waits for administration (M6).
 - **Remove when:** the stockpile step (targets, release and the `SetStockpileTarget` and release commands), and M6 for the budget and admin burden.
 - **How:** add targets and a release pass as supply in clearing; buy toward the target from surplus after the floor's buying; charge storage to the budget.
 

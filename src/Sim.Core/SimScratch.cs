@@ -91,6 +91,14 @@ namespace Sim.Core
         public int CapsActive;
         /// <summary>1 if any nation has a price floor, a stockpile or a floor cost to clear, else 0, set with the pairs (<c>Systems.Markets</c>, floors).</summary>
         public int FloorsActive;
+        /// <summary>
+        /// Per market: concentration (HHI, 0–1) of markup goods' regional markets, by capacity
+        /// share, each domestic sector corporation counted as its building's equivalent firms
+        /// (SPEC-019). Written daily by <c>Systems.Pricing.MeasureConcentration</c> before pricing.
+        /// </summary>
+        public readonly Fixed[] MarketHhi;
+        /// <summary>Per [(region × nation count + nation) × line count + line]: that corporation's capacity (line capital) in the region, for <see cref="MarketHhi"/>.</summary>
+        public readonly Fixed[] ConcentrationCapacity;
         /// <summary>Per market, while <see cref="FloorsActive"/>: today's support buying, which the price rule counts as state demand.</summary>
         public readonly Fixed[] FloorSupport;
         /// <summary>Per line row, while <see cref="FloorsActive"/>: what the state bought from it today at the floor.</summary>
@@ -185,6 +193,8 @@ namespace Sim.Core
             RestContract = new Fixed[markets.Count];
             CapUnmet = new Fixed[markets.Count];
             FloorSupport = new Fixed[markets.Count];
+            MarketHhi = new Fixed[markets.Count];
+            ConcentrationCapacity = new Fixed[state.Regions.Count * state.NationCount * state.Data.Lines.Count];
             FloorBought = new Fixed[establishments.LineRowCount];
             CapSupply = new Fixed[groups];
             CapContract = new Fixed[groups];

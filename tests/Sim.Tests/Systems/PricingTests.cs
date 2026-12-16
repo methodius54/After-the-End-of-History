@@ -35,8 +35,8 @@ public class PricingTests
     {
         // 23 before the subsidy. A 15% subsidy in a competitive market (HHI 0): 23 ÷ 1.15 = 20.
         Assert.Equal(F("20"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), F("0.85"), F("30"), F("10"), F("0.15"), Fixed.Zero));
-        // A monopolist (HHI 1) passes on half: 23 ÷ 1.075.
-        Assert.Equal(F("23") / F("1.075"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), F("0.85"), F("30"), F("10"), F("0.15"), Fixed.One));
+        // A monopolist (HHI 1) marks up 0.5 more (20 × 1.65 = 33) and passes on half the subsidy: 33 ÷ 1.075.
+        Assert.Equal(F("33") / F("1.075"), Pricing.TargetPrice(F("0.15"), F("100"), F("50"), F("0.85"), F("30"), F("10"), F("0.15"), Fixed.One));
         Assert.Equal(F("0.5"), Pricing.PassThrough(Fixed.One));
         Assert.Equal(Fixed.One, Pricing.PassThrough(Fixed.Zero));
     }
@@ -115,7 +115,7 @@ public class PricingTests
     {
         // A nation subsidises its machinery makers by 20%. Unsubsidised, an uncapped pricing round
         // leaves the asks where they are (the generator starts at equilibrium); subsidised, every
-        // ask of that nation's machinery line falls by about 1 ÷ 1.2, and after a day of trading
+        // ask of that nation's machinery line falls by about 1 ÷ (1 + θ × 0.2), θ = 1 − 0.5 HHI, and after a day of trading
         // the regional market price buyers pay falls too.
         var world = SmallWorld();
         int machinery = Data.Lines.Output[Data.Buildings.LineStart[Building("machinery_works")]];
@@ -138,7 +138,8 @@ public class PricingTests
         Pricing.SetCorporationPrices(world, corp, capped: false);
         Pricing.SetCorporationPrices(other, corp, capped: false);
         Fixed subsidised = world.Establishments.Price[row];
-        Assert.True(Fixed.Abs(subsidised * F("1.2") - other.Establishments.Price[row]) * 1000 <= ask, $"{ask} → {subsidised}");
+        Fixed theta = Pricing.PassThrough(world.Scratch.MarketHhi[market]);
+        Assert.True(Fixed.Abs(subsidised * (Fixed.One + theta * F("0.2")) - other.Establishments.Price[row]) * 1000 <= ask, $"{ask} → {subsidised}");
 
         SimTick.Run(world, ReadOnlySpan<Sim.Core.Commands.Command>.Empty);
         SimTick.Run(other, ReadOnlySpan<Sim.Core.Commands.Command>.Empty);
@@ -176,5 +177,48 @@ public class PricingTests
             int product = Data.Lines.Output[row % lines];
             Assert.Equal(Data.Products.Pricing[product] == PricingRegime.Markup, world.Establishments.Price[row] != Fixed.Zero);
         }
+    }
+
+    [Fact]
+    public void MeasureConcentration_CountsEachDomesticCorporationAsItsEquivalentFirms()
+    {
+        // SPEC-019: HHI = Σ share² ÷ N by capacity. Recomputed here from line capital for every
+        // markup market; a nation alone in a region gives exactly 1/N.
+        var world = SmallWorld();
+        Pricing.MeasureConcentration(world);
+        int lines = Data.Lines.Count, products = Data.Products.Count;
+        var capacity = new Fixed[world.Regions.Count, world.NationCount, lines];
+        var total = new Fixed[world.Regions.Count * products];
+        for (int row = 0; row < world.Establishments.LineRowCount; row++)
+        {
+            int s = row / lines, line = row % lines, p = Data.Lines.Output[line];
+            if (Data.Products.Pricing[p] != PricingRegime.Markup)
+                continue;
+            Fixed k = Pricing.LineCapital(world, row);
+            capacity[world.States.Region[s], world.States.Owner[s], line] += k;
+            total[world.States.Region[s] * products + p] += k;
+        }
+        var expected = new Fixed[world.Regions.Count * products];
+        for (int r = 0; r < world.Regions.Count; r++)
+            for (int n = 0; n < world.NationCount; n++)
+                for (int line = 0; line < lines; line++)
+                {
+                    Fixed k = capacity[r, n, line];
+                    if (k == Fixed.Zero)
+                        continue;
+                    int m = r * products + Data.Lines.Output[line];
+                    Fixed share = k / total[m];
+                    expected[m] += share * share / Data.Buildings.EquivalentFirms[Data.Lines.Building[line]];
+                }
+        int checkedMarkets = 0;
+        for (int m = 0; m < expected.Length; m++)
+        {
+            Assert.Equal(expected[m], world.Scratch.MarketHhi[m]);
+            if (expected[m] != Fixed.Zero)
+                checkedMarkets++;
+        }
+        Assert.True(checkedMarkets > 0);
+        int fab = Building("advanced_fab");
+        Assert.Equal(3, Data.Buildings.EquivalentFirms[fab]);
     }
 }

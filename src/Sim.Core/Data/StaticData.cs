@@ -109,6 +109,8 @@ namespace Sim.Core.Data
         public readonly bool[] StateOwnedOnly;
         /// <summary>On state-guided nations' default priority list of strategic sectors (Phase 1 spec 9.7).</summary>
         public readonly bool[] DefaultPriority;
+        /// <summary>SPEC-019's N: the domestic sector corporation counts as this many equal firms in a market's HHI (spec 6; *estimates*).</summary>
+        public readonly int[] EquivalentFirms;
         public readonly int[] LineStart;
         public readonly int[] LineCount;
 
@@ -120,6 +122,7 @@ namespace Sim.Core.Data
             Category = new string[count];
             StateOwnedOnly = new bool[count];
             DefaultPriority = new bool[count];
+            EquivalentFirms = new int[count];
             LineStart = new int[count];
             LineCount = new int[count];
         }
