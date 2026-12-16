@@ -689,6 +689,26 @@ So far, modern politics has been a contest between two families born in the indu
 | Network-state exit | High digital reach, mobile capital and skills | Mobile professionals and capital | Communities organised online seeking territory through charter zones and citizenship as a service; differs from corporate charter states, which corporations run |
 | Synthetic rights (later eras) | AI agents holding economic roles | Those whose income depends on AI agents, and civil libertarians | Legal standing for AI systems; opposed by human-primacy and guildism |
 
+**How ideologies form (draft 2026-12-15, pending approval).** Ideologies are formed by class coalitions, and largely serve the interests of the class that writes them. The French Revolution is the model: a disaffected bourgeoisie, shut out by the ancien régime, recruited the peasantry and articulated its programme in lodges and salons; the liberalism that descended from it became the justification of bourgeois wealth and power. Early socialism came largely from artisans whose trades factories had made obsolete.
+
+- **Carrier class:** an educated, resourced group shut out of power (Turchin's elite overproduction; the "elite exclusion" rule under Legitimacy). It writes the ideology, and the programme serves it first.
+- **Mass base:** a large class with a grievance and little organisation. It brings numbers; the carrier offers it concessions, and the programme shows the bargain.
+- **Hubs:** where ideas are worked out and spread: lodges, salons and coffeehouses then (Habermas, Koselleck); universities, unions, professional bodies and online communities now. Hub density grows with urbanisation, education, connectivity and freedom of association. Repression drives hubs underground rather than removing them.
+- **Lifecycle:** grievance → crystallisation (an excluded carrier meets dense hubs) → coalition (the programme bends to hold the mass base) → reform or revolution → post-hoc justification (the doctrine legitimates the new ruling class; a betrayed mass base, as at Thermidor, seeds the next ideology).
+- **The coalition decides the regime** (Barrington Moore, *Social Origins of Dictatorship and Democracy*): which classes ally shapes the ethos and enactment that a victory installs.
+
+**Class interests.** Each class's interest profile comes from its material position: income source (wages, profits, rents, transfers), assets, exposure to automation and mobility. For example: the petty bourgeoisie favours free markets, anti-monopoly and low taxes; the very wealthy favour oligarchy, regulatory capture and capital mobility; professionals favour licensing and credentials; officials favour a larger bureaucracy and resist digitalisation; wage workers favour labour protection and redistribution; pensioners and rentiers favour stable money and asset prices; owners of AI capital favour techno-capitalism and deregulation.
+
+**Templates and variants (decided by the user, 2026-12-15).** Ideology families are data-defined templates: carrier class, possible mass bases, interest profile, trigger conditions and the hubs they spread through. The sim decides which family forms in which nation, which coalition it builds and the exact mix of its programme, so each family has **local variants**. Socialism is the model: Marx expected it from the industrial proletariat of developed capitalism and denied that undeveloped societies could socialise; Lenin adapted it to a semi-agrarian empire with a vanguard party and a worker–peasant alliance; Mao made the peasantry the main force. The same template, given a different class structure, recruits a different mass base, takes a different organisational form (mass party, vanguard, union, guerrilla movement) and installs a different enactment. A variant is named for the nation or theorist that adapted it, and successful variants can spread as models of their own.
+
+**Professional guildism, expanded.** Displaced professionals are the 21st century's displaced artisans (E. P. Thompson; Sewell, *Work and Revolution in France*). Being educated, they can carry an ideology or be its mass base, and which coalition they join decides what the movement becomes:
+
+- **With displaced workers:** a labour-humanist socialism (human work as a right), the artisans-to-socialism path again.
+- **With officials:** a credentialist technocracy, where the state guarantees professional monopolies and the professions staff the state.
+- **Co-opted by owners of AI capital:** a small supervisory elite splits off, and the movement fractures.
+
+Which path happens depends on material conditions and on the player's concessions and co-optation.
+
 **Formative shocks (generational politics, light version).** Each region holds one formative shock value. Crises (an energy shock, a war, a depression, a collapse age) raise it. New adult pops in that region start with extra radicalism in proportion to it, and the value fades over about 25 years. This gives crisis generations a lasting political mark without tracking a cohort on every pop; it updates monthly.
 
 ### Unrest, revolution and secession
