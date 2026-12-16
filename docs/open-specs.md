@@ -16,7 +16,15 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). None open: SPEC-025 and SPEC-026 resolved 2026-12-15 (see Resolved).
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-027. SPEC-025 and SPEC-026 resolved 2026-12-15 (see Resolved).
+
+#### SPEC-027: does a floor lift the price when markets clear?
+
+- **Blocks:** nothing (raised 2026-12-15 while building 2.5c; floors work as specified). Worth settling before playtests: as built, a floor is a deficiency payment and barely moves the price.
+- **Question:** spec 9.6 has the state buy its sellers' *unsold* output at the floor, top up their market sales to the floor, and count the support buying as same-day demand "so the gap rule lifts the regional price toward the floor". But with the top-up, sellers get the floor whether they sell to the market or to the state, so they sell to the market first, and on the test world markets nearly clear (the stand-in buyer takes what's left), so there is almost nothing unsold to buy and the price doesn't move. Should a binding floor instead work as intervention buying, with sellers offering to the state rather than selling below the floor, which takes supply off the market and lifts the price?
+- **An answer needs:** keep the letter (a deficiency payment until production outgrows demand, M4), or intervention buying and its rule.
+- **Known (measured 2026-12-15, seed 2037, floor at 1.3× the day-1 price, 90 days):** the floor binds throughout; the regional price is unchanged (grain 30.00 with and without, steel 95.00, processed food 61.59 vs 61.58); stockpiles stay tiny (grain 40 t, steel 0, processed food 18 t); the cost is almost all top-ups (11.7m, 20.3m and 18.8m money units over 90 days). With a glutted market (the stand-in's demand halved) support buying fills the stockpile and lifts the price, as tested.
+- **Starting point (proposal):** intervention buying with a fade, the mirror of SPEC-026. While the price is more than 5% below the floor, the nation's sellers sell their whole offer to the state at the floor; within 5% below it, a share falling linearly to 0 at the floor; the rest goes to the market as now (no top-up needed on it, since the price is within 5% of the floor; keep the top-up only if the user wants sellers made whole). Withdrawing supply lifts the regional price through the gap rule, the price settles just below the floor with partial support buying, and the state's stockpile grows by what the market wouldn't pay the floor for. This is how EU intervention buying worked; the deficiency payment is the US farm-bill model, and the two could be separate levers.
 
 ## Resolved
 

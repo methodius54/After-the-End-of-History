@@ -89,6 +89,12 @@ namespace Sim.Core
         public int SlicesActive;
         /// <summary>1 if any nation has a price cap, else 0, set with the pairs (<c>Systems.Markets</c>, caps).</summary>
         public int CapsActive;
+        /// <summary>1 if any nation has a price floor, a stockpile or a floor cost to clear, else 0, set with the pairs (<c>Systems.Markets</c>, floors).</summary>
+        public int FloorsActive;
+        /// <summary>Per market, while <see cref="FloorsActive"/>: today's support buying, which the price rule counts as state demand.</summary>
+        public readonly Fixed[] FloorSupport;
+        /// <summary>Per line row, while <see cref="FloorsActive"/>: what the state bought from it today at the floor.</summary>
+        public readonly Fixed[] FloorBought;
         /// <summary>Per market, while <see cref="CapsActive"/>: 1 if some nation's cap binds there today.</summary>
         public readonly int[] CappedMarket;
         /// <summary>
@@ -176,6 +182,8 @@ namespace Sim.Core
             RestDemand = new Fixed[markets.Count];
             RestContract = new Fixed[markets.Count];
             CapUnmet = new Fixed[markets.Count];
+            FloorSupport = new Fixed[markets.Count];
+            FloorBought = new Fixed[establishments.LineRowCount];
             CapSupply = new Fixed[groups];
             CapContract = new Fixed[groups];
             CapContractGrant = new Fixed[groups];

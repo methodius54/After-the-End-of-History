@@ -19,5 +19,7 @@ namespace Sim.Core.Commands
         NotYourNation = 6,
         /// <summary>The lever doesn't apply to this target (a subsidy on a service, administration's public share).</summary>
         NotAllowed = 7,
+        /// <summary>The value contradicts another of the nation's policies (a floor at or above its cap on the same good, or a cap at or below its floor).</summary>
+        ConflictingPolicy = 8,
     }
 }

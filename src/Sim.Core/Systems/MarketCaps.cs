@@ -103,9 +103,10 @@ namespace Sim.Core.Systems
             ? state.Scratch.RestContract[m]
             : state.Markets.DemandByClass[m * MarketStore.BuyerClasses + (int)BuyerClass.Contract];
 
-        /// <summary>The demand the price rule sees: total demand less capped nations' unserved demand.</summary>
+        /// <summary>The demand the price rule sees: total demand less capped nations' unserved demand, plus floor support buying (SPEC-022).</summary>
         private static Fixed PriceDemand(SimState state, int m) =>
-            IsCapped(state, m) ? state.Markets.Demand[m] - state.Scratch.CapUnmet[m] : state.Markets.Demand[m];
+            (IsCapped(state, m) ? state.Markets.Demand[m] - state.Scratch.CapUnmet[m] : state.Markets.Demand[m])
+            + (state.Scratch.FloorsActive != 0 && m < state.Markets.RegionalCount ? state.Scratch.FloorSupport[m] : Fixed.Zero);
 
         /// <summary>
         /// With the pairs: whether any nation has a cap (<c>CapsActive</c>), and if so which
