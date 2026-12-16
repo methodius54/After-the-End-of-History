@@ -375,6 +375,7 @@ namespace Sim.Core
             }
 
             Systems.Contracts.IndexAllToMarket(state);
+            Systems.Pricing.MeasureConcentration(state);
             for (int round = 0; round < MarkupEquilibriumRounds; round++)
             {
                 for (int c = 0; c < state.Corporations.Count; c++)

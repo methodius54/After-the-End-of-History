@@ -123,6 +123,9 @@ namespace Sim.Scenario
                 table.Category[i] = row.RequiredText("category");
                 table.StateOwnedOnly[i] = row.YesNo("state_owned_only");
                 table.DefaultPriority[i] = row.YesNo("priority");
+                table.EquivalentFirms[i] = row.Int("equivalent_firms");
+                if (table.EquivalentFirms[i] < 1)
+                    throw row.Error("equivalent_firms must be at least 1");
             }
             return table;
         }

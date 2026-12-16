@@ -17,7 +17,14 @@ namespace Sim.Core.Systems
     /// <para>
     /// A producer subsidy at rate r (paid on sale value, <c>Markets</c> settlement) is partly
     /// passed on (SPEC-025): P* ÷ (1 + θ r), with pass-through θ = 1 − 0.5 HHI, all of it in a
-    /// competitive market and half for a monopolist. HHI is 0 for now (SG-017), so θ = 1.
+    /// competitive market and half for a monopolist.
+    /// </para>
+    /// <para>
+    /// HHI (SPEC-019) is each regional market's concentration, measured daily by
+    /// <see cref="MeasureConcentration"/>: every domestic sector corporation counts as its
+    /// building's <c>EquivalentFirms</c> N equal firms, adding share² ÷ N. Shares are capacity
+    /// (line capital) shares rather than sales, so they are stable and exist before the first
+    /// sale; a major alone in its region gets HHI = 1/N.
     /// </para>
     /// <para>
     /// c, the unit cost, is the corporation's daily cost of making the good in the region
@@ -26,9 +33,7 @@ namespace Sim.Core.Systems
     /// u is that utilisation, weighted by output; inventory days are output stock ÷ daily output.
     /// </para>
     /// <para>
-    /// STOPGAP(SG-017): terms that wait for later systems. HHI counts nothing (here and in the subsidy's pass-through), since every
-    /// corporation is a domestic sector corporation standing in for many small firms (SPEC-019,
-    /// until named corporations in M4); intangible intensity is 0 (M4); expected inflation never
+    /// STOPGAP(SG-017): terms that wait for later systems. Intangible intensity is 0 (M4); expected inflation never
     /// exceeds 4% a year, so the 2% monthly limit always applies (M6); a seller priced above the
     /// regional average doesn't lose buyers (M4, when named corporations compete); the unit cost
     /// is today's, not last month's average.
@@ -45,8 +50,55 @@ namespace Sim.Core.Systems
         private static readonly Fixed UtilisationRange = Fixed.FromRatio(15, 100);
         private static readonly Fixed NormalInventoryDays = Fixed.FromInt(30);
         private static readonly Fixed Half = Fixed.FromRatio(1, 2);
-        /// <summary>STOPGAP(SG-017): market concentration, 0 until SPEC-019's step counts the domestic corporation as N firms.</summary>
-        private static readonly Fixed Hhi = Fixed.Zero;
+
+        /// <summary>
+        /// Daily, before the corporations price (and by the test world generator before its
+        /// pricing rounds): each markup good's regional HHI (SPEC-019) into
+        /// <c>Scratch.MarketHhi</c>, from capacity shares. No allocation.
+        /// </summary>
+        public static void MeasureConcentration(SimState state)
+        {
+            var data = state.Data;
+            var scratch = state.Scratch;
+            var products = data.Products;
+            int lines = data.Lines.Count, nations = state.NationCount, productCount = products.Count;
+            Fixed[] capacity = scratch.ConcentrationCapacity, hhi = scratch.MarketHhi;
+            Array.Clear(capacity, 0, capacity.Length);
+            for (int row = 0; row < state.Establishments.LineRowCount; row++)
+            {
+                int s = row / lines, line = row - s * lines;
+                if (products.Pricing[data.Lines.Output[line]] != PricingRegime.Markup)
+                    continue;
+                Fixed k = LineCapital(state, row);
+                if (k != Fixed.Zero)
+                    capacity[(state.States.Region[s] * nations + state.States.Owner[s]) * lines + line] += k;
+            }
+            // Totals per market (kept in the HHI buffer), then each corporation's share² ÷ N.
+            Array.Clear(hhi, 0, hhi.Length);
+            for (int i = 0; i < capacity.Length; i++)
+                if (capacity[i] != Fixed.Zero)
+                    hhi[i / (nations * lines) * productCount + data.Lines.Output[i % lines]] += capacity[i];
+            Span<Fixed> total = stackalloc Fixed[productCount];
+            int regions = state.Regions.Count;
+            for (int r = 0; r < regions; r++)
+            {
+                for (int p = 0; p < productCount; p++)
+                {
+                    total[p] = hhi[r * productCount + p];
+                    hhi[r * productCount + p] = Fixed.Zero;
+                }
+                for (int i = r * nations * lines; i < (r + 1) * nations * lines; i++)
+                {
+                    Fixed k = capacity[i];
+                    if (k == Fixed.Zero)
+                        continue;
+                    int line = i % lines;
+                    int p = data.Lines.Output[line];
+                    Fixed share = k / total[p];
+                    hhi[r * productCount + p] += share * share / data.Buildings.EquivalentFirms[data.Lines.Building[line]];
+                }
+            }
+        }
 
         /// <summary>The monthly job for one corporation.</summary>
         public static void MonthlyCorporation(SimState state, int corporation) =>
@@ -137,7 +189,8 @@ namespace Sim.Core.Systems
                 {
                     int i = k * regions + r;
                     if (qty[i] != Fixed.Zero)
-                        target[i] = TargetPrice(products.Markup[product], cost[i], qty[i], usedQty[i] / qty[i], stock[i] / qty[i], products.Batch[product], subsidy, Hhi);
+                        target[i] = TargetPrice(products.Markup[product], cost[i], qty[i], usedQty[i] / qty[i], stock[i] / qty[i], products.Batch[product],
+                            subsidy, state.Scratch.MarketHhi[r * products.Count + product]);
                 }
             }
             for (int s = 0; s < state.States.Count; s++)
@@ -166,16 +219,16 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// P* per batch = unit cost × batch × (1 + μ) (spec 9.3), with μ from the sector markup,
-        /// utilisation and inventory days. The HHI and intangible terms are 0 for now
-        /// (STOPGAP(SG-017)); <paramref name="hhi"/> enters only the pass-through of a producer
-        /// subsidy at rate <paramref name="producerSubsidy"/>: P* ÷ (1 + θ r), θ = 1 − 0.5 HHI
-        /// (SPEC-025). Can be zero or negative when stock is far above 30 days; the caller clamps
+        /// 0.5 × <paramref name="hhi"/>, utilisation and inventory days (the intangible term is 0
+        /// for now, STOPGAP(SG-017)); a producer subsidy at rate <paramref name="producerSubsidy"/>
+        /// is passed on as P* ÷ (1 + θ r), θ = 1 − 0.5 HHI (SPEC-025). Can be zero or negative when stock is far above 30 days; the caller clamps
         /// to the price bounds.
         /// </summary>
         public static Fixed TargetPrice(Fixed sectorMarkup, Fixed dailyCost, Fixed dailyQty, Fixed utilisation, Fixed inventoryDays, Fixed batch,
             Fixed producerSubsidy, Fixed hhi)
         {
             Fixed mu = sectorMarkup
+                       + Half * hhi
                        + TermWeight * (utilisation - NormalUtilisation) / UtilisationRange
                        - TermWeight * (inventoryDays - NormalInventoryDays) / NormalInventoryDays;
             Fixed price = Fixed.MulDiv(dailyCost, batch, dailyQty) * (Fixed.One + mu);
@@ -203,7 +256,7 @@ namespace Sim.Core.Systems
             return false;
         }
 
-        private static Fixed LineCapital(SimState state, int row)
+        public static Fixed LineCapital(SimState state, int row)
         {
             Fixed total = Fixed.Zero;
             for (int g = 0; g < DataCounts.GenerationsPerLine; g++)

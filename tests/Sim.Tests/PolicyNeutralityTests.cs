@@ -15,10 +15,11 @@ public class PolicyNeutralityTests
     private static readonly string[] PolicyFields = { "Nations.Subsidy", "Nations.PolicyCost", "Nations.PriceCap", "Nations.PriceFloor", "Nations.Stockpile", "Nations.FloorCost", "Nations.FloorMode" };
 
     /// <summary>
-    /// Recorded on <c>main</c> at a7941fe (before 2.5a): seed 2037, 90 ticks, no commands.
-    /// Update it only for a change that is meant to move the economy, and say so.
+    /// Seed 2037, 90 ticks, no commands. Recorded on <c>main</c> at a7941fe (before 2.5a) as
+    /// 0xCB6D26E3ECFC7183; re-recorded 2026-12-15 for SPEC-019, which is meant to move the
+    /// economy (markups now include 0.5 × HHI). Update it only for such a change, and say so.
     /// </summary>
-    private const ulong RecordedBefore25a = 0xCB6D26E3ECFC7183UL;
+    private const ulong RecordedBefore25a = 0xFEF9D9719C3B971CUL;
 
     [Fact]
     public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()

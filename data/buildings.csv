@@ -3,57 +3,60 @@
 # state-owned establishments, energy, chips). Energy is power plants and fuel producers (oil, gas, coal,
 # uranium, refining, nuclear fuel), not data centres or telecoms. STOPGAP(SG-018): state-owned
 # establishments are stood in for by government offices until state ownership exists (M4).
-id,name,category,state_owned_only,priority
-farm,Farm,extraction,no,no
-ranch,Ranch,extraction,no,no
-plantation,Plantation,extraction,no,no
-logging_camp,Logging camp,extraction,no,no
-oil_field,Oil field,extraction,no,yes
-gas_field,Gas field,extraction,no,yes
-coal_mine,Coal mine,extraction,no,yes
-uranium_mine,Uranium mine,extraction,no,yes
-metal_mine,Metal mine,extraction,no,no
-rare_earth_mine,Rare earth mine,extraction,no,no
-lithium_operation,Lithium operation,extraction,no,no
-potash_mine,Potash and phosphate mine,extraction,no,no
-steel_mill,Steel mill,processing,no,no
-aluminium_smelter,Aluminium smelter,processing,no,no
-refinery,Refinery,processing,no,yes
-chemical_plant,Chemical plant,processing,no,no
-plastics_plant,Plastics plant,processing,no,no
-fertiliser_plant,Fertiliser plant,processing,no,no
-cement_works,Cement works,processing,no,no
-sawmill,Sawmill,processing,no,no
-textile_mill,Textile mill,processing,no,no
-glassworks,Glassworks,processing,no,no
-battery_plant,Battery plant,processing,no,no
-magnet_refinery,Magnet and rare earth refinery,processing,no,no
-nuclear_fuel_plant,Nuclear fuel plant,processing,no,yes
-commodity_fab,Commodity chip fab,advanced,no,yes
-advanced_fab,Advanced fab,advanced,no,yes
-chip_tool_works,Chip tool works,advanced,no,yes
-electronics_plant,Electronics plant,advanced,no,no
-machinery_works,Machinery works,advanced,no,no
-robotics_plant,Robotics plant,advanced,no,no
-vehicle_plant,Vehicle plant,advanced,no,no
-aerospace_shipyard,Aerospace and shipyard,advanced,no,no
-food_processor,Food processor,consumer,no,no
-garment_factory,Garment factory,consumer,no,no
-household_goods_factory,Household goods factory,consumer,no,no
-pharma_plant,Pharma plant,consumer,no,no
-arms_plant,Arms plant,defence,no,yes
-armour_works,Armour works,defence,no,yes
-military_yard,Military aerospace and naval yard,defence,no,yes
-power_plant,Power plant,energy,no,yes
-data_centre,Data centre,energy,no,no
-telecoms_operator,Telecoms operator,energy,no,no
-retail_hub,Retail and logistics hub,services,no,no
-business_services_office,Business services office,services,no,no
-financial_services_office,Financial services office,services,no,no
-software_studio,Software and digital studio,services,no,no
-hospital,Hospital and care home,services,no,no
-school,School and university,services,no,no
-hospitality_venue,Hospitality and leisure venue,services,no,no
-government_office,Government office,services,yes,yes
-residential_housing,Residential housing,services,no,no
-construction_company,Construction company,services,no,no
+# equivalent_firms: SPEC-019's N (spec 6): the domestic sector corporation counts as N equal firms in a
+# market's HHI. *Estimates* from the spec's table; buildings it doesn't list are placed by analogy
+# (batteries and robotics like vehicles, magnets like nuclear fuel, sawmills between materials and consumer goods).
+id,name,category,state_owned_only,priority,equivalent_firms
+farm,Farm,extraction,no,no,200
+ranch,Ranch,extraction,no,no,200
+plantation,Plantation,extraction,no,no,200
+logging_camp,Logging camp,extraction,no,no,200
+oil_field,Oil field,extraction,no,yes,12
+gas_field,Gas field,extraction,no,yes,12
+coal_mine,Coal mine,extraction,no,yes,12
+uranium_mine,Uranium mine,extraction,no,yes,8
+metal_mine,Metal mine,extraction,no,no,12
+rare_earth_mine,Rare earth mine,extraction,no,no,8
+lithium_operation,Lithium operation,extraction,no,no,8
+potash_mine,Potash and phosphate mine,extraction,no,no,8
+steel_mill,Steel mill,processing,no,no,20
+aluminium_smelter,Aluminium smelter,processing,no,no,15
+refinery,Refinery,processing,no,yes,10
+chemical_plant,Chemical plant,processing,no,no,20
+plastics_plant,Plastics plant,processing,no,no,20
+fertiliser_plant,Fertiliser plant,processing,no,no,15
+cement_works,Cement works,processing,no,no,20
+sawmill,Sawmill,processing,no,no,50
+textile_mill,Textile mill,processing,no,no,55
+glassworks,Glassworks,processing,no,no,20
+battery_plant,Battery plant,processing,no,no,8
+magnet_refinery,Magnet and rare earth refinery,processing,no,no,5
+nuclear_fuel_plant,Nuclear fuel plant,processing,no,yes,5
+commodity_fab,Commodity chip fab,advanced,no,yes,4
+advanced_fab,Advanced fab,advanced,no,yes,3
+chip_tool_works,Chip tool works,advanced,no,yes,3
+electronics_plant,Electronics plant,advanced,no,no,20
+machinery_works,Machinery works,advanced,no,no,20
+robotics_plant,Robotics plant,advanced,no,no,8
+vehicle_plant,Vehicle plant,advanced,no,no,10
+aerospace_shipyard,Aerospace and shipyard,advanced,no,no,4
+food_processor,Food processor,consumer,no,no,55
+garment_factory,Garment factory,consumer,no,no,55
+household_goods_factory,Household goods factory,consumer,no,no,55
+pharma_plant,Pharma plant,consumer,no,no,10
+arms_plant,Arms plant,defence,no,yes,5
+armour_works,Armour works,defence,no,yes,5
+military_yard,Military aerospace and naval yard,defence,no,yes,5
+power_plant,Power plant,energy,no,yes,30
+data_centre,Data centre,energy,no,no,6
+telecoms_operator,Telecoms operator,energy,no,no,5
+retail_hub,Retail and logistics hub,services,no,no,30
+business_services_office,Business services office,services,no,no,30
+financial_services_office,Financial services office,services,no,no,30
+software_studio,Software and digital studio,services,no,no,30
+hospital,Hospital and care home,services,no,no,30
+school,School and university,services,no,no,30
+hospitality_venue,Hospitality and leisure venue,services,no,no,200
+government_office,Government office,services,yes,yes,30
+residential_housing,Residential housing,services,no,no,200
+construction_company,Construction company,services,no,no,200
