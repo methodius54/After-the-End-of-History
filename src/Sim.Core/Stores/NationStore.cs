@@ -36,6 +36,22 @@ namespace Sim.Core.Stores
     }
 
     /// <summary>
+    /// How a price floor supports sellers (spec 9.6, SPEC-027). Append only: the values are
+    /// stored in <see cref="NationStore.FloorMode"/> and the save format.
+    /// </summary>
+    public enum FloorMode : byte
+    {
+        /// <summary>A deficiency payment: sellers sell to the market and the state tops their sales up to the floor (US farm-bill model).</summary>
+        Deficiency = 0,
+        /// <summary>
+        /// Intervention buying: below the floor, sellers sell to the state at the floor instead
+        /// of to the market, which takes supply off the market and lifts the price (EU before
+        /// 1992, China's minimum purchase prices, India's MSP). A planned economy's only mode.
+        /// </summary>
+        Intervention = 1,
+    }
+
+    /// <summary>
     /// Nations (Phase 1 spec section 3, "Nation"). The allocation fields and the subsidy policies
     /// so far; budgets and the rest arrive with their systems.
     /// </summary>
@@ -78,6 +94,8 @@ namespace Sim.Core.Stores
         /// it; below any cap the nation has on the same good.
         /// </summary>
         public readonly Fixed[] PriceFloor;
+        /// <summary>How each floor supports sellers (<see cref="Stores.FloorMode"/>), laid out like <see cref="PriceFloor"/>; 0 where there is no floor.</summary>
+        public readonly FloorMode[] FloorMode;
         /// <summary>
         /// The national stockpile (spec 9.6), in the good's units: [nation × product count +
         /// product]. Filled by floor support buying. STOPGAP(SG-024): no targets or releases yet.
@@ -98,6 +116,7 @@ namespace Sim.Core.Stores
             PolicyCost = new Fixed[count * productCount * SubsidyKinds];
             PriceCap = new Fixed[count * productCount];
             PriceFloor = new Fixed[count * productCount];
+            FloorMode = new FloorMode[count * productCount];
             Stockpile = new Fixed[count * productCount];
             FloorCost = new Fixed[count * productCount];
         }
@@ -117,6 +136,7 @@ namespace Sim.Core.Stores
             visitor.Array("Nations.PriceFloor", PriceFloor);
             visitor.Array("Nations.Stockpile", Stockpile);
             visitor.Array("Nations.FloorCost", FloorCost);
+            visitor.Array("Nations.FloorMode", FloorMode);
         }
     }
 }

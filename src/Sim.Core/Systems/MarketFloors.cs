@@ -1,5 +1,6 @@
 using System;
 using Sim.Core.Data;
+using Sim.Core.Stores;
 
 namespace Sim.Core.Systems
 {
@@ -18,6 +19,17 @@ namespace Sim.Core.Systems
     /// top-up and through lower stocks (the inventory term of the markup).
     /// </para>
     /// <para>
+    /// A floor has a <b>mode</b> (SPEC-027, <c>Nations.FloorMode</c>). As a <b>deficiency
+    /// payment</b>, the above is all. With <b>intervention buying</b>, sellers sell to the state at
+    /// the floor rather than to the market below it: before clearing, a share of each of the
+    /// nation's sellers' offers is taken off the market into the stockpile, all of it while the
+    /// price is 5% or more below the floor, falling linearly to none at the floor
+    /// (<see cref="InterventionShare"/>, the mirror of the caps' fade). The market's supply falls,
+    /// so the price rises and settles just below the floor; sales to the market get no top-up.
+    /// Benchmark goods only (<see cref="CanIntervene"/>). Without stockpile releases (SG-024) a
+    /// price that overshoots the floor (buyers restocking after the shortage) isn't pulled back.
+    /// </para>
+    /// <para>
     /// Every cost (support buying, top-ups, and storage at 0.1% of the stockpile's value at
     /// reference prices a month) is recorded in <c>Nations.FloorCost</c>. STOPGAP(SG-022): paid
     /// from nowhere until state budgets. STOPGAP(SG-024): the stockpile has no targets or releases yet.
@@ -26,6 +38,70 @@ namespace Sim.Core.Systems
     /// </remarks>
     public static partial class Markets
     {
+        /// <summary>The width of the intervention band below the floor, as a share of the floor (SPEC-027, like SPEC-026's 5%; *estimate*).</summary>
+        private static readonly Fixed InterventionBand = Fixed.FromRatio(5, 100);
+
+        /// <summary>
+        /// The share of its offer a seller sells to the state under an intervention floor at
+        /// market price <paramref name="price"/> (SPEC-027): 1 at (1 − band) × floor or below,
+        /// falling linearly to 0 at the floor and above.
+        /// </summary>
+        public static Fixed InterventionShare(Fixed floor, Fixed price)
+        {
+            Fixed band = floor * InterventionBand;
+            Fixed below = floor - price;
+            if (below <= Fixed.Zero || band == Fixed.Zero)
+                return Fixed.Zero;
+            return below >= band ? Fixed.One : below / band;
+        }
+
+        /// <summary>
+        /// Daily, before clearing (with the caps step): under binding intervention floors, the
+        /// state buys its share of each of the nation's sellers' offers into the stockpile, taking
+        /// it off the market's supply.
+        /// </summary>
+        private static void InterventionBuy(SimState state)
+        {
+            var scratch = state.Scratch;
+            if (scratch.FloorsActive == 0)
+                return;
+            var data = state.Data;
+            var nations = state.Nations;
+            int lines = data.Lines.Count, products = data.Products.Count;
+            for (int row = 0; row < state.Establishments.LineRowCount; row++)
+            {
+                Fixed offer = scratch.Offer[row];
+                if (offer == Fixed.Zero)
+                    continue;
+                int s = row / lines;
+                int product = data.Lines.Output[row - s * lines];
+                int nation = state.States.Owner[s];
+                int i = nation * products + product;
+                if (nations.FloorMode[i] != FloorMode.Intervention)
+                    continue;
+                int m = RegionalMarket(state, s, product);
+                Fixed floor = BindingFloor(state, nation, m);
+                if (floor == Fixed.Zero)
+                    continue;
+                Fixed bought = offer * InterventionShare(floor, state.Markets.Price[m]);
+                if (bought == Fixed.Zero)
+                    continue;
+                scratch.Offer[row] = offer - bought;
+                state.Markets.Supply[m] -= bought;
+                state.Establishments.OutputStock[row] -= bought;
+                nations.Stockpile[i] += bought;
+                scratch.FloorBought[row] += bought;
+            }
+        }
+
+        /// <summary>
+        /// Goods an intervention floor may target: benchmark-priced commodities, whose price the
+        /// market sets (spec 9.1). Markup goods' prices come from sellers' costs, so buying their
+        /// output never lifts the price and the state would buy it all for ever.
+        /// </summary>
+        public static bool CanIntervene(ProductTable products, int p) =>
+            CanFloor(products, p) && products.Pricing[p] == PricingRegime.Benchmark;
+
         /// <summary>Storage per day: 0.1% of value a month over a 30-day month (spec 9.6).</summary>
         private const int StorageDivisor = 30_000;
 
@@ -89,7 +165,7 @@ namespace Sim.Core.Systems
             state.Establishments.OutputStock[row] -= unsold;
             state.Nations.Stockpile[nation * state.Data.Products.Count + product] += unsold;
             state.Scratch.FloorSupport[market] += unsold;
-            state.Scratch.FloorBought[row] = unsold;
+            state.Scratch.FloorBought[row] += unsold;
         }
 
         /// <summary>
@@ -103,7 +179,9 @@ namespace Sim.Core.Systems
             if (floor == Fixed.Zero)
                 return Fixed.Zero;
             Fixed batch = state.Data.Products.Batch[product];
-            Fixed topUp = Fixed.Max(Fixed.Zero, Fixed.MulDiv(sold, floor, batch) - takings);
+            Fixed topUp = state.Nations.FloorMode[nation * state.Data.Products.Count + product] == FloorMode.Deficiency
+                ? Fixed.Max(Fixed.Zero, Fixed.MulDiv(sold, floor, batch) - takings)
+                : Fixed.Zero; // intervention: market sales get the market price
             Fixed payment = topUp + Fixed.MulDiv(state.Scratch.FloorBought[row], floor, batch);
             state.Nations.FloorCost[nation * state.Data.Products.Count + product] += payment;
             return payment;
