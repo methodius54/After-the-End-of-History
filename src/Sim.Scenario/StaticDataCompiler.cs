@@ -71,6 +71,9 @@ namespace Sim.Scenario
                 table.IsDigital[i] = row.YesNo("digital");
                 if (table.IsDigital[i] && table.Kind[i] != ProductKind.Service)
                     throw row.Error("only service categories can be digital");
+                table.QualityRefUse[i] = row.Fixed("quality_ref_use");
+                if ((table.Kind[i] == ProductKind.Service) != (table.QualityRefUse[i] > Sim.Core.Fixed.Zero) || table.QualityRefUse[i] < Sim.Core.Fixed.Zero)
+                    throw row.Error("service categories need a positive quality_ref_use, and only they have one");
             }
             return table;
         }

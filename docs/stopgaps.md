@@ -141,7 +141,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Why:** spec 4.2's layer leans on systems that don't exist yet:
   - **Outcomes** (death rate and sick share, education mobility, productivity and WACC from software, finance and business services, retail's share of goods reaching buyers, life satisfaction, build speed, admin capacity) are not applied: their consumers come in M3 (pops), M4 (corporations, investment) and M6 (administration). Quality and the served share are computed and stored for them.
   - **Mixed provision** serves everyone the same share when short; the spec serves those who can afford it privately, which needs pops' budgets (M3).
-  - **Staff education index** in quality is 1 (the 2037 OECD average) until staffing tracks education (M3). The staff-per-user term is capacity ÷ demand (capped at 1.5), standing in for staff per user against a reference the spec doesn't define.
+  - **Staff education index** in quality is 1 (the 2037 OECD average) until staffing tracks education (M3). (The staff and compute terms follow SPEC-028 since 2026-12-16.)
   - **Digital trade** (business, finance, software) clears as one pool per region, free; the spec's 3% cost per lot, telecom capacity and digital trade policy, and trade between regions, wait for M8.
   - **Finance demand** from loans and fund assets (spec 10.5) and the state's demand (public provision, administration, construction) wait for M5 and M6; the stand-in buyer stands in for pops and the state (SG-012), and the public part is paid from nowhere.
 - **Remove when:** each piece with its system (M3, M4, M5, M6, M8).

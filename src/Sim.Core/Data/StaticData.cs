@@ -77,6 +77,8 @@ namespace Sim.Core.Data
         public readonly Fixed[] Markup;
         /// <summary>Service categories that can serve other states over telecoms (spec 4.2): business, finance, software.</summary>
         public readonly bool[] IsDigital;
+        /// <summary>Service categories: OECD-average use per head, lots a year, the staff reference of quality (SPEC-028; *estimates*). 0 otherwise.</summary>
+        public readonly Fixed[] QualityRefUse;
 
         public ProductTable(int count)
         {
@@ -94,6 +96,7 @@ namespace Sim.Core.Data
             IsMadeToOrder = new bool[count];
             Markup = new Fixed[count];
             IsDigital = new bool[count];
+            QualityRefUse = new Fixed[count];
             LeadTimeMonths = new int[count];
         }
     }
