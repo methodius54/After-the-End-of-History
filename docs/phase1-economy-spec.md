@@ -581,6 +581,7 @@ P^{*} = c (1 + \mu), \qquad \mu = \mu_{\text{sector}} + 0.5\,\text{HHI} + 0.1 \f
 - c = last month's unit cost (inputs, labour, and WACC × capital per unit). μ_sector: consumer 15%, advanced manufacturing and defence 20%, chips and chip tools 30%, pharmaceuticals 60%.
 - The price moves toward P* by at most 2% a month, or by monthly π^e + 2% when π^e > 4% a year.
 - A seller 10% above the regional average loses 10% of its buyers' share a month (linear).
+- **Producer subsidies (SPEC-025, resolved 2026-12-15).** A producer subsidy at rate r of sale value is partly passed on: P* = c (1 + μ) ÷ (1 + θ r), with pass-through θ = 1 − 0.5 HHI. A competitive market (HHI near 0) passes nearly all of it to buyers; a monopoly (HHI 1) passes half, the result for a monopolist facing linear demand, and keeps the rest as margin. Benchmark goods are unaffected (their price is the world price plus basis).
 
 ### 9.4 Clearing, rationing, inventory, backlogs
 

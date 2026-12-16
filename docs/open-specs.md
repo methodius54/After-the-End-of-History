@@ -16,11 +16,12 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-025, SPEC-026.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). Open: SPEC-026 (proposal approved 2026-12-15, implementation detail pending). SPEC-025 resolved 2026-12-15 (see Resolved).
 
 #### SPEC-026: a cap that switches itself off
 
 - **Blocks:** nothing (raised 2026-12-14 while building 2.5b; caps work as specified). Worth settling before playtests, since a player will see it.
+- **Proposal approved by the user (2026-12-15), detail pending:** replace the all-or-nothing switch with a fade. Near the cap, a share s of the capped nation's demand still trades with the region, falling linearly across a 5% band, so the regional price settles at about the cap with partial imports instead of flip-flopping. No new saved field (s comes from the day's price). Fallback if it still oscillates: a 30-day latch, which needs a new saved field (a blocker to raise, not build). Pending: whether the band sits just below the cap (buyers paying min(cap, market price)) or just above it (importers selling at the cap, the cheapest still willing), to be settled with the implementation plan.
 - **Question:** a cap binds while the regional price is above it (spec 9.6, SPEC-023). A capped nation that imports takes its demand out of the regional market (imports stop), so the regional price falls; once it falls below the cap the cap stops binding, imports resume, the price rises, and it binds again. Should a cap, once binding, stay binding until something else ends it (for example, until the price has been below the cap for a month), or is the day-by-day switching intended?
 - **An answer needs:** keep the day-by-day rule, or a rule for when a binding cap lets go (a number of days below the cap, or a margin below it).
 - **Known (measured 2026-12-14, seed 2037, cap at 0.8× the day-1 price):**
@@ -29,16 +30,6 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
   - Steel (5% own supply) and processed food (14%) stay binding all 120 days.
   - Each switch changes who is served that day (on: its own sellers only; off: the whole region), so a player sees its shortage come and go.
 - **Starting point:** the day-by-day rule is what the spec says and a real cap does (a cap below the import price stops imports, one above it doesn't), and the regional price ends up at about the cap, which is the cap working. If the switching shows badly in playtests, a cap could stay binding until the price has been below it for 30 days.
-
-#### SPEC-025: does a producer subsidy lower the asking price?
-
-- **Blocks:** nothing (raised 2026-12-14 while building 2.5a; the user approved 2.5a without settling it). Built as money only until answered: the subsidy is paid to sellers on top of their takings and `Pricing` is unchanged.
-- **Question:** spec 9.3 sets a markup good's asking price as P* = c (1 + μ) from unit cost. Does a producer subsidy at rate r of sale value enter it, for example P* = c (1 + μ) ÷ (1 + r) (the seller receives P (1 + r), so the same margin needs a lower price), or does the corporation keep its price and the subsidy only raises profit?
-- **An answer needs:** yes or no, and if yes the formula. Benchmark goods (gap rule) aren't affected either way until investment (M4) responds to profit.
-- **Known:**
-  - As built, a subsidy only moves money until investment (M4) reads profit: no price or quantity changes the day it starts, so a player sees its cost but no effect on the market until then.
-  - With pass-through, a subsidised markup good gets cheaper within months (prices move at most 2% a month), so buyers in the region, including foreign nations' buyers, gain at once. That's the real effect of production subsidies (and why trade partners complain about them).
-- **Starting point:** pass-through, P* = c (1 + μ) ÷ (1 + r): it shows the player a visible effect now, and it's what a markup-pricing firm does.
 
 ## Resolved
 
@@ -60,6 +51,14 @@ All resolved on 2026-12-13 in the design sessions. Where the two documents diffe
 | SPEC-014: telecoms network numbers | Resolved 2026-12-13 from the spec's own definitions, following its intent: a level is 2,740 money units of output a day at reference price and the telecoms operator makes 2,740 units, so a telecom unit's reference price is 1.00; the batch rule (at least 10 money units) gives 10. The daily price rate is 2%, as for compute (a guess, tune in playtests). In `data/products.csv` |
 | SPEC-015: the sim calendar | Decided by the user 2026-12-13: a sim month is 30 ticks, a quarter 90, a year 360. Jobs stagger by `id % 30 == tick % 30` (monthly), `id % 90 == tick % 90` (quarterly) and `id % 360 == tick % 360` (yearly), where `id` is the state id or, for corporation jobs, the corporation id. The displayed calendar maps ticks to dates |
 | SPEC-016: Phase 1 scope, exit test and map | Decided by the user 2026-12-13: the consolidated spec defines Phase 1 (it replaces the `design.md` roadmap entry; no Unity work in Phase 1), built in the spec's section 19 order as milestones, each with its own exit check. Systems are built and tested on the generated test world, extended with nations, the 26 regions and establishments; the real 2037 Earth start state is separate work |
+
+### Resolved 2026-12-15
+
+Decided with the user in a Claude Code session, the first spec settled there rather than in a separate design session.
+
+| Entry | Answer |
+| --- | --- |
+| SPEC-025: producer subsidy and the asking price | Spec 9.3. Partial pass-through: P* = c (1 + μ) ÷ (1 + θ r), θ = 1 − 0.5 HHI (full pass-through in a competitive market, half for a monopolist facing linear demand). No new field: `Pricing` already has the HHI term. Until SPEC-019's step gives HHI real values (SG-017), θ = 1 |
 
 ### Resolved 2026-12-14, second round
 

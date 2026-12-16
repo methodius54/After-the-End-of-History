@@ -107,7 +107,7 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 - **Where:** `Pricing` in `src/Sim.Core/Systems/Pricing.cs` (tagged).
 - **Why:** spec 9.3's markup has parts whose inputs don't exist yet:
-  - **HHI adds nothing.** Every corporation is a domestic sector corporation, which stands in for a nation's many smaller firms, so it doesn't concentrate a market (SPEC-019; the user approved this as the stopgap until M4, 2026-12-14). Counted as one seller it would make each major a monopolist at home (HHI 1, prices about 35% higher).
+  - **HHI adds nothing.** Every corporation is a domestic sector corporation, which stands in for a nation's many smaller firms, so it doesn't concentrate a market (SPEC-019; the user approved this as the stopgap until M4, 2026-12-14). Counted as one seller it would make each major a monopolist at home (HHI 1, prices about 35% higher). HHI is also what sets a producer subsidy's pass-through θ = 1 − 0.5 HHI (SPEC-025), so until then a subsidy passes through in full.
   - **Intangible intensity is 0** (intangible capital arrives in M4).
   - **Expected inflation is taken as under 4% a year**, so the 2%-a-month limit always applies (inflation expectations arrive in M6).
   - **A seller priced 10% above the regional average loses no buyers.** With one corporation per industry per nation, sellers only compete across nations in shared regions; named corporations (M4) are where the rule matters. Sellers keep selling in proportion to their offers.
