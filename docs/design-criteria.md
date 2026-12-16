@@ -21,8 +21,14 @@ Decided with the user, 2026-12-15. Player agency comes first among the pillars, 
 2. **Hard limits only for accounting and physics.** Money and goods are conserved; reach, logistics, admin capacity and technology bound what can be done. Ideology and politics impose costs, not walls.
 3. **The deepest agency is changing the conditions.** In the short run the player is bound by inertia (blocs, institutions, stocks); in the long run investment, education, digital government, treaties and institutional reform reshape the conditions that constrain them.
 4. **The forces are visible.** Before choosing, the player can see which classes back or oppose a policy, what pressure is building and what a choice is likely to cost.
-5. **AI follows conditions; players may defy them.** AI nations take their defaults from their conditions; humans may go against the grain under the same rules and costs, so multiplayer stays fair.
+5. **AI follows conditions; players may defy them.** AI nations take their defaults from their conditions (weighted by chance, rule 7); humans may go against the grain under the same rules and costs, so multiplayer stays fair.
 6. **When the two conflict, keep the choice and let conditions price it.** Never remove the choice.
+7. **Conditions weight the dice; chance rolls them (user, 2026-12-15).** No two games may end the same way. Small random events can have wide effects, so AI nations don't act as a deterministic function of their conditions, and history stays contingent:
+   - **AI choices are weighted, not fixed.** Conditions set the odds of each option; the AI draws from them, and its leaders carry temperaments (risk appetite, ideological lean) drawn when they take office.
+   - **Small contingent events** (a harvest, an accident, a leader's death, a discovery, a scandal) happen with odds that conditions set, and the sim's feedbacks amplify them: a shock that lands in a fragile nation spreads, the same shock in a stable one fades.
+   - **Path dependence.** Early outcomes lock in through institutions, stocks and identities, so divergences grow rather than average out.
+   - **Determinism is kept.** Every draw comes from the sim's one seeded RNG, in a fixed order, so lockstep and replays still match; each new game gets a new seed, and the same seed and commands replay the same history.
+   - **Within plausibility.** Chance never breaks accounting or physics, and a run's variation stays inside what the conditions make plausible.
 
 ## Criteria
 
