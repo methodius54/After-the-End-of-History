@@ -13,6 +13,7 @@ When you add a source: put the download in `raw/` under a descriptive name, add 
 | `oecd-education-at-a-glance-2025.pdf` | OECD Education at a Glance 2025 | OECD | Education use per head: 4.7% of GDP primary to tertiary (2022), plus 0.59% for ages 3–5 (indicator C1, C2) |
 | `oecd-education-at-a-glance-2026-us-note.pdf` | Education at a Glance 2026, United States country note | OECD | Not used yet |
 | `oecd-national-accounts-at-a-glance-2015.pdf` | OECD National Accounts at a Glance 2015 (2012 data) | OECD | Superseded by the Table 6A download; kept for reference |
+| `worldbank-wdi-bulk.csv` | World Bank World Development Indicators, full bulk export (3.8 GB, Data360 format: one row per area, indicator, breakdown and year) | World Bank Data360, downloaded 2026-12-17 | Extract: `worldbank-wdi-extract.csv`, 26 indicators (labour, population by age, birth and death rates, health and education spending, saving, Gini, GDP per head), every area, 2015 on, totals over sex. M3 calibration targets and SPEC-029 (below) |
 | `worldbank-gdp-per-capita-NY.GDP.PCAP.CD.zip` | World Bank GDP per capita, current US$ (NY.GDP.PCAP.CD), all countries | World Bank WDI | OECD members' GDP per head: $48,882 in 2024 |
 
 ## Derived numbers
@@ -43,9 +44,30 @@ Healthcare and education use spending because it measures what is bought; their 
 
 Compensation of employees ÷ gross value added, 2022: US 53.7%, euro area 52.8%. This excludes the self-employed's mixed income, so the full labour share is a few points higher, which supports the ~55% target proposed for the test world.
 
+### M3 calibration targets (World Bank WDI, latest year, mostly 2025)
+
+| | US | EU | China | Russia | India | OECD | World |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Employed, % of people 15+ | 59.1 | 53.9 | 61.6 | 59.8 | 53.3 | 57.6 | 58.1 |
+| Labour force participation, % of 15+ | 61.7 | 57.3 | 64.6 | 61.1 | 55.7 | 60.6 | 61.0 |
+| Unemployment, % of labour force | 4.2 | 5.9 | 4.6 | 2.1 | 4.2 | 4.9 | 4.8 |
+| Services, % of employment | 79.6 | 72.9 | 46.5 | 69.1 | 32.6 | 74.0 | 50.6 |
+| Industry, % of employment | 18.9 | 23.9 | 31.8 | 25.8 | 25.8 | 21.7 | 23.7 |
+| Agriculture, % of employment | 1.5 | 3.2 | 21.7 | 5.1 | 41.6 | 4.3 | 25.8 |
+| Self-employed, % of employment | 6.1 | 14.2 | 37.7 | 6.3 | 74.9 | 15.5 | 46.4 |
+| Aged 0–14, % | 17.1 | 14.2 | 15.4 | 17.0 | 24.2 | 16.4 | 24.4 |
+| Aged 15–64, % | 64.5 | 63.3 | 69.7 | 65.2 | 68.4 | 64.5 | 65.2 |
+| Aged 65+, % | 18.4 | 22.4 | 14.9 | 17.8 | 7.4 | 19.0 | 10.4 |
+| Births per 1,000 (2024) | 10.6 | 7.9 | 6.8 | 8.4 | 16.0 | 9.7 | 16.3 |
+| Deaths per 1,000 (2024) | 9.0 | 10.7 | 7.8 | 12.4 | 6.6 | 9.0 | 7.6 |
+| Fertility, births per woman (2024) | 1.6 | 1.3 | 1.0 | 1.4 | 2.0 | 1.5 | 2.2 |
+| Health spending, % of GDP (2023–24) | 16.7 | 10.5 | 5.9 | 7.0 | 3.3 | 12.7 | 10.1 |
+| Gross saving, % of GDP (2024–25) | 16.6 | 24.3 | 42.7 | 28.6 | 34.7 | 22.3 | 26.0 |
+
+World employment is about 58% of people over 15, so about 44% of the whole population (3.6 billion of 8.2); the test world employs 16%. SPEC-029's test-world rates (births 1.6%, deaths 0.8% a year) match the world's 16.3 and 7.6 per 1,000.
+
 ## Wanted
 
 - OECD employment by economic activity (persons, ISIC Rev. 4, same detail as Table 6A), US and euro area: checks each category's staff reference against real staff per head.
-- World Bank WDI (the bulk CSV covers all of these): employment to population (SL.EMP.TOTL.SP.ZS), labour force participation (SL.TLF.CACT.ZS), employment in services, industry and agriculture (SL.SRV.EMPL.ZS, SL.IND.EMPL.ZS, SL.AGR.EMPL.ZS), self-employment (SL.EMP.SELF.ZS), unemployment (SL.UEM.TOTL.ZS), population by age (SP.POP.0014.TO.ZS, SP.POP.1564.TO.ZS, SP.POP.65UP.TO.ZS), birth and death rates and fertility (SP.DYN.CBRT.IN, SP.DYN.CDRT.IN, SP.DYN.TFRT.IN), health spending (SH.XPD.CHEX.GD.ZS), education spending (SE.XPD.TOTL.GD.ZS), Gini (SI.POV.GINI).
 - OECD: union density, minimum wage relative to median wage, household saving rates, net replacement rates of unemployment benefits; Pensions at a Glance (pension replacement rates). ILOSTAT: informal employment shares.
 - UN World Population Prospects (SPEC-033).
