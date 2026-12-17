@@ -3,7 +3,7 @@
 A multiplayer grand strategy and economic simulation set from 2037 to 2150. A United States in hard times faces rising challengers in a world where automation, AI and space reshape economies and warfare. Players negotiate spheres of influence, run 21st-century economies and manage domestic power blocs; war is occasional and political. Touchstones: Victoria II, Terra Invicta, Solar Nations. The game itself is original.
 
 - Full design: `docs/design.md` (exported from the design document).
-- Research notes and sources: `docs/research.md`.
+- Research notes and sources: `docs/research.md`. Real-world data behind numbers in `data/`: `docs/data-sources/` (index in its README; raw downloads in `raw/`, not in git).
 - Criteria for design proposals made in Claude Code sessions: `docs/design-criteria.md`.
 - Phase 1 economy spec: `docs/phase1-economy-spec.md`, with trade detail in `docs/spec-009-trade.md` (both 2026-12-13). Where they differ from `docs/design.md` on Phase 1 economy rules, the spec wins; where the spec says `game/CLAUDE.md`, it means this file. The spec is design-session output, not a strict contract: implement its intent (verisimilitude, agency, performance), and where its letter is awkward or contradictory, choose what serves the intent and say what changed. Genuinely new mechanics or numbers still go to `docs/open-specs.md`.
 - **Before implementing any system, read its section in `docs/design.md`** (and for Phase 1 economy systems, in the Phase 1 spec). If the design is unclear or seems to conflict with these rules, ask before guessing.
