@@ -78,7 +78,7 @@ namespace Sim.Core.Stores
         /// <summary>
         /// What each subsidy cost the state today, in money units, laid out like
         /// <see cref="SubsidyRate"/> (spec 9.6: every policy shows its budget cost). Written daily
-        /// by <c>Systems.Markets</c>. STOPGAP(SG-022): paid from nowhere until state budgets (M6).
+        /// by <c>Systems.Markets</c>. Charged to <c>Nations.Budget</c> by <c>Systems.NationBudgets</c> (the pops subsidy only recorded); STOPGAP(SG-022): in full at once.
         /// </summary>
         public readonly Fixed[] PolicyCost;
         /// <summary>
@@ -104,12 +104,38 @@ namespace Sim.Core.Stores
         /// <summary>
         /// What each floor cost the state today, in money units: support buying, top-ups and the
         /// stockpile's storage, [nation × product count + product] (spec 9.6: every policy shows
-        /// its budget cost). Written daily by <c>Systems.Markets</c>. STOPGAP(SG-022): from nowhere.
+        /// its budget cost). Written daily by <c>Systems.Markets</c>; charged to <c>Nations.Budget</c> by <c>Systems.NationBudgets</c>. STOPGAP(SG-022): storage is paid to no one.
         /// </summary>
         public readonly Fixed[] FloorCost;
 
+        /// <summary>
+        /// The nation's budget balance in money units (spec 3's <c>Nation.Budget</c>, plan D5):
+        /// taxes in, benefits, pensions and policy costs out. Written daily by
+        /// <c>Systems.NationBudgets</c>. May go negative until government bonds (M4).
+        /// </summary>
+        public readonly Fixed[] Budget;
+        /// <summary>Top rate of personal income tax, 0 to 1 (spec 13.1; lower bands per SPEC-030). Policy.</summary>
+        public readonly Fixed[] IncomeTaxTopRate;
+        /// <summary>Payroll and social contributions as a share of formal wages, 0 to 1 (spec 13.1). Policy.</summary>
+        public readonly Fixed[] PayrollTaxRate;
+        /// <summary>Unemployment benefit as a share of the occupation wage, 0 to 1 (spec 8.5). Policy.</summary>
+        public readonly Fixed[] BenefitReplacement;
+        /// <summary>
+        /// Months an unemployed person draws the benefit (spec 8.5). Policy.
+        /// STOPGAP(SG-030): not applied until 3.4 tracks unemployment spells.
+        /// </summary>
+        public readonly int[] BenefitMonths;
+        /// <summary>Pay-as-you-go pension as a share of the occupation wage, 0 to 1 (spec 8.5). Policy.</summary>
+        public readonly Fixed[] PensionReplacement;
+
         public NationStore(int count, int buildingCount, int productCount)
         {
+            Budget = new Fixed[count];
+            IncomeTaxTopRate = new Fixed[count];
+            PayrollTaxRate = new Fixed[count];
+            BenefitReplacement = new Fixed[count];
+            BenefitMonths = new int[count];
+            PensionReplacement = new Fixed[count];
             Regime = new AllocationRegime[count];
             Priority = new byte[count * buildingCount];
             SubsidyRate = new Fixed[count * productCount * SubsidyKinds];
@@ -137,6 +163,12 @@ namespace Sim.Core.Stores
             visitor.Array("Nations.Stockpile", Stockpile);
             visitor.Array("Nations.FloorCost", FloorCost);
             visitor.Array("Nations.FloorMode", FloorMode);
+            visitor.Array("Nations.Budget", Budget);
+            visitor.Array("Nations.IncomeTaxTopRate", IncomeTaxTopRate);
+            visitor.Array("Nations.PayrollTaxRate", PayrollTaxRate);
+            visitor.Array("Nations.BenefitReplacement", BenefitReplacement);
+            visitor.Array("Nations.BenefitMonths", BenefitMonths);
+            visitor.Array("Nations.PensionReplacement", PensionReplacement);
         }
     }
 }

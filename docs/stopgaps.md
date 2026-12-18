@@ -140,12 +140,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** each piece with its system (M3, M4, M5, M6, M8).
 - **How:** apply each outcome where its consumer lands; split mixed provision by pops' budgets; replace the index and terms; route digital trade through M8's telecom links.
 
-### SG-022: policies paid from nowhere, applied in full at once
+### SG-022: policies applied in full at once (paid from the budget since 3.2)
 
 - **Where:** `Nations.PolicyCost` and `Nations.FloorCost` in `src/Sim.Core/Stores/NationStore.cs`, the floor payments and storage in `Systems.Markets` (`MarketFloors.cs`), the subsidy payments in `Systems.Markets` (`BuyerPurchases`, `RecordPopsSubsidies`, `SellerPayments`) and the commands' apply in `src/Sim.Core/Commands/CommandProcessor.cs`. All tagged.
 - **Why:** the user decided (2026-12-14) that until state budgets (M6) subsidies and support buying are paid from nowhere, with each nation's daily cost per policy recorded so the spec's "every policy shows its budget cost" holds now. The spec also makes policies depend on administration and friction, which have no system yet: each subsidy programme is an admin burden (500 AP, spec 5.6), applies only at the nation's admin coverage share with the newest failing first, and takes 1 + 6F months to reach full effect (5.10). None of that applies yet: a command takes full effect the next day. The pops subsidy's cost is only recorded, because the stand-in buyer it acts through is paid from nowhere anyway (SG-012).
 - **Remove when:** M6 brings state budgets, admin capacity and friction.
-- **How:** charge `PolicyCost` to the nation's budget each day; add each programme to the admin burden; scale each subsidy by coverage (newest first) and ramp it in over the policy lag, holding the pending rate as state on the nation.
+- **Since step 3.2 (2026-12-17):** `Systems.NationBudgets` charges producer and firm consumer subsidies and floor costs to `Nations.Budget` each day, so they are no longer from nowhere. The pops consumer subsidy is still only recorded (the stand-in pays the seller in full, SG-012), and the stockpile's storage is charged but paid to no one, a small sink.
+- **How:** charge the pops subsidy once pops buy (3.3); pay storage to a provider; add each programme to the admin burden; scale each subsidy by coverage (newest first) and ramp it in over the policy lag, holding the pending rate as state on the nation.
 
 ### SG-023: price caps without black markets or contract exits
 
@@ -168,8 +169,16 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** the real 2037 start state (SPEC-016) provides population, employment, wages and capacity from data.
 - **How:** delete `TestWorldCalibration.cs` and its call, or keep it only for generated test worlds.
 
+### SG-030: benefits without a duration limit; all work formal
+
+- **Where:** `Systems.Incomes` (`src/Sim.Core/Systems/Incomes.cs`) and `Nations.BenefitMonths` (`src/Sim.Core/Stores/NationStore.cs`), tagged. (SG-026 to SG-029 are left to M3 lane B.)
+- **Why:** step 3.2 pays unemployment benefits and collects payroll and income tax, but pops have no unemployment spells (`Pops.MonthsUnemployed`) or employment status shares until step 3.4 (lane B). Every unemployed person (labour force − employed) draws the benefit indefinitely, and all work is formal: payroll tax on every wage and full income-tax compliance (spec 13.1's formal 100%, self-employed 70%, gig 30%, informal 0%). Collection efficiency (spec 13.1, admin coverage 5.6) is 1 until M6. On the test world this overstates benefits where real spells are short (US 6 months) and revenue where informal work is large (China).
+- **Remove when:** 3.4 tracks spells and status shares; M6 for collection efficiency.
+- **How:** limit the benefit to the unemployed within `BenefitMonths`; levy payroll tax on formal wages only and income tax by each status's compliance; scale by collection efficiency.
+
 ## Known limits
 
+- **Daily taxes and transfers over every pop (step 3.2).** `Systems.Incomes` now also withholds income tax and pays benefits and pensions per pop each day: 1.07 ms a day on the dev machine (0.40 in 3.1). Benefits and pensions could be paid monthly per state (a thirtieth of the pops a day) if the daily budget tightens; `Pops.Income` would then need the transfers smoothed separately.
 - **Daily income loop over every pop (step 3.1).** `Systems.Incomes` visits all ~90,000 pops a day (0.40 ms on the dev machine), unlike the monthly pop jobs. Paying monthly would need a saved per-state wage accumulator. Revisit if the daily budget tightens.
 - **A day's profit is the change in a corporation's cash (step 3.1).** That counts stock building as a loss and run-downs as gains (they even out over a year: the payout measured 1.000 × half of positive net profit on the test world). Once M4 adds investment, loans and share issues, cash change stops being profit, and the payout must use a profit figure instead.
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.

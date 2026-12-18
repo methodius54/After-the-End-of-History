@@ -97,6 +97,7 @@ namespace Sim.Core.Systems
             System.Array.Clear(scratch.UnitsUsed, 0, scratch.UnitsUsed.Length);
             System.Array.Clear(scratch.UnitsWrittenOff, 0, scratch.UnitsWrittenOff.Length);
             System.Array.Clear(scratch.WagesPaid, 0, scratch.WagesPaid.Length);
+            scratch.MoneyFromNowhere[0] = Fixed.Zero;
             System.Array.Copy(state.Corporations.Cash, scratch.CashAtDayStart, scratch.CashAtDayStart.Length);
 
             // Per-establishment work space, allocated on the stack once for the whole job.

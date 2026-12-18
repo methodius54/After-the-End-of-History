@@ -322,6 +322,7 @@ namespace Sim.Core
             InitialiseServices(state);
             StartAtMarkupEquilibrium(state);
             GenerateAllocationRegimes(state);
+            GenerateFiscalPolicies(state);
         }
 
         /// <summary>
@@ -342,6 +343,32 @@ namespace Sim.Core
                 state.Nations.Regime[n] = guided ? AllocationRegime.StateGuided : AllocationRegime.Market;
                 for (int b = 0; b < buildings; b++)
                     state.Nations.Priority[n * buildings + b] = (byte)(guided && state.Data.Buildings.DefaultPriority[b] ? 1 : 0);
+            }
+        }
+
+        // Spec 13.1 and 8.5's 2037 starting values, in Major order (US, EU, China, Russia), percent.
+        private static readonly int[] MajorIncomeTaxTop = { 40, 45, 45, 15 };
+        private static readonly int[] MajorPayrollTax = { 15, 30, 25, 30 };
+        private static readonly int[] MajorBenefitReplacement = { 40, 60, 20, 15 };
+        private static readonly int[] MajorBenefitMonths = { 6, 12, 6, 6 };
+        private static readonly int[] MajorPensionReplacement = { 40, 55, 30, 30 };
+
+        /// <summary>
+        /// Taxes, benefits and pensions (spec 13.1, 8.5): the majors' starting values; other
+        /// nations copy China's or Russia's alternately by nation id (SPEC-031, a stopgap until
+        /// SPEC-016's real start state, like SG-009).
+        /// </summary>
+        private static void GenerateFiscalPolicies(SimState state)
+        {
+            var nations = state.Nations;
+            for (int n = 0; n < state.NationCount; n++)
+            {
+                int m = n < DataCounts.Majors ? n : (int)Major.China + n % 2;
+                nations.IncomeTaxTopRate[n] = Fixed.FromRatio(MajorIncomeTaxTop[m], 100);
+                nations.PayrollTaxRate[n] = Fixed.FromRatio(MajorPayrollTax[m], 100);
+                nations.BenefitReplacement[n] = Fixed.FromRatio(MajorBenefitReplacement[m], 100);
+                nations.BenefitMonths[n] = MajorBenefitMonths[m];
+                nations.PensionReplacement[n] = Fixed.FromRatio(MajorPensionReplacement[m], 100);
             }
         }
 

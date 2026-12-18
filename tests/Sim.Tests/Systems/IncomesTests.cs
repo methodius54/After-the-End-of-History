@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Sim.Tests.Systems;
 
-/// <summary>Pops' income: wages and profit paid to pops (plan step 3.1, D5).</summary>
+/// <summary>Pops' income: wages and profit paid to pops (plan step 3.1, D5); taxes, benefits and pensions (3.2).</summary>
 public class IncomesTests
 {
     private static readonly StaticData Data = TestData.Static;
@@ -14,6 +14,18 @@ public class IncomesTests
 
     private static SimState SmallWorld() =>
         TestWorldGenerator.Generate(Data, 7, new TestWorldConfig { ProvinceCount = 60 });
+
+    /// <summary>The small world with no taxes, benefits or pensions, to see wages and payouts alone.</summary>
+    private static SimState UntaxedWorld()
+    {
+        var world = SmallWorld();
+        var n = world.Nations;
+        Array.Clear(n.IncomeTaxTopRate);
+        Array.Clear(n.PayrollTaxRate);
+        Array.Clear(n.BenefitReplacement);
+        Array.Clear(n.PensionReplacement);
+        return world;
+    }
 
     private static int NationOf(SimState world, int pop) =>
         world.States.Owner[world.Provinces.State[world.Pops.Province[pop]]];
@@ -35,7 +47,7 @@ public class IncomesTests
     [Fact]
     public void Wages_ReachTheEmployedPops_Exactly()
     {
-        var world = SmallWorld();
+        var world = UntaxedWorld();
         SimTick.Run(world);
         var received = new Fixed[world.States.Count * O];
         for (int i = 0; i < world.Pops.Count; i++)
@@ -60,7 +72,7 @@ public class IncomesTests
     [Fact]
     public void HalfOfEachPositiveProfit_GoesToTheNationsCapitalists_BySize()
     {
-        var world = SmallWorld();
+        var world = UntaxedWorld();
         SimTick.Run(world);
         var scratch = world.Scratch;
         var expected = new Fixed[world.NationCount];
@@ -125,7 +137,11 @@ public class IncomesTests
         Fixed before = Total(world);
         foreach (var paid in world.Scratch.WagesPaid) before += paid;
         Incomes.Daily(world);
-        Assert.Equal(before, Total(world));
+        // What the state took and paid is recorded by nation, for NationBudgets to book.
+        Fixed state = Fixed.Zero;
+        for (int n = 0; n < world.NationCount; n++)
+            state += world.Scratch.PayrollTaxPaid[n] + world.Scratch.IncomeTaxPaid[n] - world.Scratch.BenefitsPaid[n] - world.Scratch.PensionsPaid[n];
+        Assert.Equal(before, Total(world) + state);
         Fixed deposits = Fixed.Zero;
         foreach (var d in world.Pops.Deposits) deposits += d;
         Assert.True(deposits > Fixed.Zero);
@@ -134,7 +150,7 @@ public class IncomesTests
     [Fact]
     public void Income_FollowsReceiptsAsAYearlyRate()
     {
-        var world = SmallWorld();
+        var world = UntaxedWorld();
         for (int day = 0; day < 6 * SimCalendar.TicksPerMonth; day++)
             SimTick.Run(world);
         Assert.Null(SimStateLayout.FindProblem(world));
@@ -169,5 +185,94 @@ public class IncomesTests
             deposits += world.Pops.Deposits[i];
         }
         Assert.True(deposits > Fixed.Zero);
+    }
+
+    [Theory]
+    [InlineData(5, 0)]          // under $10k: nothing
+    [InlineData(20, 1600)]      // 0.4 × 40% × (20 − 10) = 1.6
+    [InlineData(50, 8800)]      // 0.4 × 40% × 20 + 0.7 × 40% × 20 = 3.2 + 5.6
+    [InlineData(100, 25200)]    // 3.2 + 0.7 × 40% × 50 + 40% × 20 = 3.2 + 14 + 8
+    public void IncomeTax_UsesSpec030sMarginalBands(int incomePerHead, int expectedRaw10k)
+    {
+        Fixed tax = Incomes.IncomeTaxPerHead(Fixed.FromRatio(40, 100), Fixed.FromInt(incomePerHead));
+        Assert.Equal(expectedRaw10k * 10L, tax.Raw);
+    }
+
+    [Fact]
+    public void State_TakesPayrollAndIncomeTax_AndPaysBenefitsAndPensions()
+    {
+        // The daily systems only: weekly staffing, later in the tick, would change Employed.
+        var world = SmallWorld();
+        Production.Daily(world);
+        Markets.Daily(world);
+        Services.Daily(world);
+        Incomes.Daily(world);
+        var scratch = world.Scratch;
+        var expectedPayroll = new Fixed[world.NationCount];
+        var expectedBenefits = new Fixed[world.NationCount];
+        var expectedPensions = new Fixed[world.NationCount];
+        for (int s = 0; s < world.States.Count; s++)
+        {
+            int n = world.States.Owner[s];
+            for (int o = 0; o < O; o++)
+                expectedPayroll[n] += scratch.WagesPaid[s * O + o] * world.Nations.PayrollTaxRate[n];
+            for (int i = world.States.PopStart[s]; i < world.States.PopStart[s] + world.States.PopCount[s]; i++)
+            {
+                int o = world.Pops.Occupation[i];
+                Fixed wage = world.States.Wage[s * O + o];
+                if (o != (int)Occupation.Military && o != (int)Occupation.Capitalists)
+                {
+                    long unemployed = (Fixed.FromInt(world.Pops.Size[i]) * world.Pops.WorkingShare[i]).ToLongTruncated() - world.Pops.Employed[i];
+                    if (unemployed > 0)
+                        expectedBenefits[n] += wage * world.Nations.BenefitReplacement[n] * unemployed / SimCalendar.TicksPerYear;
+                }
+                if (o != (int)Occupation.Capitalists)
+                    expectedPensions[n] += wage * world.Nations.PensionReplacement[n] * (Fixed.FromInt(world.Pops.Size[i]) * world.Pops.RetiredShare[i]) / SimCalendar.TicksPerYear;
+            }
+        }
+        Fixed anyTax = Fixed.Zero, anyBenefit = Fixed.Zero, anyPension = Fixed.Zero;
+        for (int n = 0; n < world.NationCount; n++)
+        {
+            Assert.Equal(expectedPayroll[n], scratch.PayrollTaxPaid[n]);
+            // Incomes rounds a day's rate per person first, so allow 0.1% (and a unit per pop).
+            Near(expectedBenefits[n], scratch.BenefitsPaid[n]);
+            Near(expectedPensions[n], scratch.PensionsPaid[n]);
+            Assert.True(scratch.IncomeTaxPaid[n] >= Fixed.Zero);
+            anyTax += scratch.IncomeTaxPaid[n];
+            anyBenefit += scratch.BenefitsPaid[n];
+            anyPension += scratch.PensionsPaid[n];
+        }
+        Assert.True(anyTax > Fixed.Zero && anyBenefit > Fixed.Zero && anyPension > Fixed.Zero);
+    }
+
+    private static void Near(Fixed expected, Fixed actual)
+    {
+        long tolerance = expected.Raw / 1000 + 10_000;
+        Assert.InRange(actual.Raw, expected.Raw - tolerance, expected.Raw + tolerance);
+    }
+
+    [Fact]
+    public void IncomeTax_IsWithheldFromWages_AtTheAverageRateOfTheBands()
+    {
+        // With income tax only, an employed pop's deposits are its wages less the tax at its
+        // wage income per head: net ÷ gross ≈ 1 − IncomeTaxPerHead(w) ÷ w.
+        var world = UntaxedWorld();
+        world.Nations.IncomeTaxTopRate[0] = Fixed.FromRatio(40, 100);
+        var gross = UntaxedWorld();
+        SimTick.Run(world);
+        SimTick.Run(gross);
+        bool checkedOne = false;
+        for (int i = 0; i < world.Pops.Count; i++)
+        {
+            int s = world.Provinces.State[world.Pops.Province[i]];
+            if (world.States.Owner[s] != 0 || world.Pops.Employed[i] < 1_000 || world.Pops.Occupation[i] == (byte)Occupation.Capitalists)
+                continue;
+            Fixed wage = gross.Pops.Deposits[i];
+            Fixed perHead = wage * SimCalendar.TicksPerYear / world.Pops.Size[i];
+            Fixed expected = wage - Incomes.IncomeTaxPerHead(world.Nations.IncomeTaxTopRate[0], perHead) * world.Pops.Size[i] / SimCalendar.TicksPerYear;
+            Assert.InRange((world.Pops.Deposits[i] - expected).Raw, -5, 5);
+            checkedOne = true;
+        }
+        Assert.True(checkedOne);
     }
 }

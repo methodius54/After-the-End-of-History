@@ -19,8 +19,21 @@ namespace Sim.Core.Systems
     /// <para>
     /// Every payment is shared out cumulatively, so the pops receive exactly what was paid. Money
     /// goes into <c>Pops.Deposits</c> (plain cash until banks, M4); <c>Pops.Income</c> follows the
-    /// day's receipts as a yearly rate, smoothed over a month. Military pops are paid from the
-    /// defence budget (M6) and retirees from pensions (3.2), so neither gets anything yet.
+    /// day's receipts (before income tax) as a yearly rate, smoothed over a month. Military pops
+    /// are paid from the defence budget (M6), so they get nothing from work yet.
+    /// </para>
+    /// <para>
+    /// The state's part (plan step 3.2, spec 13.1 and 8.5): payroll tax comes off each state's wage
+    /// bill before it is shared out (the wage bill is compensation of employees, so the
+    /// contributions of employer and employee both fall inside it); income tax is withheld from
+    /// each pop's wages at the average of SPEC-030's marginal rates for its wage income per head
+    /// of the whole pop. Every unemployed person (labour force − employed, in the occupations
+    /// establishments hire) draws the benefit, replacement × the state's occupation wage, and
+    /// every retired person the pay-as-you-go pension, replacement × the occupation wage
+    /// (capitalists have no wage, so no pension). The flows are recorded by nation in scratch,
+    /// and <c>Systems.NationBudgets</c> books them. STOPGAP(SG-030): benefits have no duration
+    /// limit until 3.4 tracks unemployment spells, and all work is formal (full payroll tax and
+    /// compliance) until 3.4 adds employment status shares.
     /// </para>
     /// <para>No allocation: per-state running totals live on the stack.</para>
     /// </summary>
@@ -30,6 +43,30 @@ namespace Sim.Core.Systems
         public static readonly Fixed PayoutShare = Fixed.FromRatio(1, 2);
         /// <summary>Days over which <c>Pops.Income</c> follows its receipts.</summary>
         private const int IncomeSmoothingDays = SimCalendar.TicksPerMonth;
+
+        // SPEC-030: marginal rates by 7.2's bands of income per head (money units, $1,000).
+        private static readonly Fixed BandOne = Fixed.FromInt(10), BandTwo = Fixed.FromInt(30), BandThree = Fixed.FromInt(80);
+        private static readonly Fixed RateOne = Fixed.FromRatio(4, 10), RateTwo = Fixed.FromRatio(7, 10);
+
+        /// <summary>
+        /// A year's income tax per head on <paramref name="incomePerHead"/> a year (SPEC-030):
+        /// nothing under $10k, 0.4 × the top rate from $10k to $30k, 0.7 × from $30k to $80k, the
+        /// top rate above.
+        /// </summary>
+        public static Fixed IncomeTaxPerHead(Fixed topRate, Fixed incomePerHead)
+        {
+            Fixed tax = Fixed.Zero;
+            if (incomePerHead > BandOne)
+                tax += RateOne * (Fixed.Min(incomePerHead, BandTwo) - BandOne);
+            if (incomePerHead > BandTwo)
+                tax += RateTwo * (Fixed.Min(incomePerHead, BandThree) - BandTwo);
+            if (incomePerHead > BandThree)
+                tax += incomePerHead - BandThree;
+            return tax * topRate;
+        }
+
+        /// <summary>Occupations establishments hire, so the ones that can be unemployed.</summary>
+        private static bool Hired(int o) => o != (int)Occupation.Military && o != (int)Occupation.Capitalists;
 
         public static void Daily(SimState state)
         {
@@ -43,6 +80,11 @@ namespace Sim.Core.Systems
             System.Array.Clear(scratch.Capitalists, 0, nations);
             System.Array.Clear(scratch.CapitalistsSoFar, 0, nations);
             System.Array.Clear(scratch.PayoutSoFar, 0, nations);
+            System.Array.Clear(scratch.PayrollTaxPaid, 0, nations);
+            System.Array.Clear(scratch.IncomeTaxPaid, 0, nations);
+            System.Array.Clear(scratch.BenefitsPaid, 0, nations);
+            System.Array.Clear(scratch.PensionsPaid, 0, nations);
+            var nationStore = state.Nations;
             for (int s = 0; s < state.States.Count; s++)
             {
                 long people = 0;
@@ -69,6 +111,8 @@ namespace Sim.Core.Systems
             System.Span<int> last = stackalloc int[DataCounts.Occupations];
             System.Span<Fixed> perHead = stackalloc Fixed[DataCounts.Occupations];
             System.Span<Fixed> remainder = stackalloc Fixed[DataCounts.Occupations];
+            System.Span<Fixed> benefitPerPerson = stackalloc Fixed[DataCounts.Occupations];
+            System.Span<Fixed> pensionPerPerson = stackalloc Fixed[DataCounts.Occupations];
             for (int s = 0; s < state.States.Count; s++)
             {
                 int start = state.States.PopStart[s], end = start + state.States.PopCount[s];
@@ -86,7 +130,15 @@ namespace Sim.Core.Systems
                 }
                 for (int o = 0; o < DataCounts.Occupations; o++)
                 {
-                    Fixed bill = scratch.WagesPaid[s * DataCounts.Occupations + o];
+                    Fixed gross = scratch.WagesPaid[s * DataCounts.Occupations + o];
+                    Fixed payroll = gross * nationStore.PayrollTaxRate[nation];
+                    scratch.PayrollTaxPaid[nation] += payroll;
+                    Fixed bill = gross - payroll;
+                    // A year's benefit and pension per person, from the state's occupation wage
+                    // (divided into days only after multiplying by people, so nothing rounds away).
+                    Fixed occupationWage = state.States.Wage[s * DataCounts.Occupations + o];
+                    benefitPerPerson[o] = Hired(o) ? occupationWage * nationStore.BenefitReplacement[nation] : Fixed.Zero;
+                    pensionPerPerson[o] = o != (int)Occupation.Capitalists ? occupationWage * nationStore.PensionReplacement[nation] : Fixed.Zero;
                     perHead[o] = employed[o] == 0 ? Fixed.Zero : Fixed.FromRaw(bill.Raw / employed[o]);
                     remainder[o] = employed[o] == 0 ? Fixed.Zero : Fixed.FromRaw(bill.Raw - checked(perHead[o].Raw * employed[o]));
                 }
@@ -94,9 +146,36 @@ namespace Sim.Core.Systems
                 for (int i = start; i < end; i++)
                 {
                     int o = pops.Occupation[i];
-                    Fixed received = Fixed.FromRaw(checked(perHead[o].Raw * pops.Employed[i]));
+                    Fixed wage = Fixed.FromRaw(checked(perHead[o].Raw * pops.Employed[i]));
                     if (i == last[o])
-                        received += remainder[o];
+                        wage += remainder[o];
+                    int size = pops.Size[i];
+                    Fixed received = wage, tax = Fixed.Zero;
+                    if (wage > Fixed.Zero)
+                    {
+                        Fixed perHeadYear = wage * SimCalendar.TicksPerYear / size;
+                        tax = Fixed.Min(wage, Fixed.FromRaw(checked(IncomeTaxPerHead(nationStore.IncomeTaxTopRate[nation], perHeadYear).Raw * size) / SimCalendar.TicksPerYear));
+                        scratch.IncomeTaxPaid[nation] += tax;
+                        received -= tax;
+                    }
+                    if (benefitPerPerson[o] != Fixed.Zero && size > 0)
+                    {
+                        // Labour force as Staffing counts it (size × share, truncated), in integers:
+                        // a Fixed product of a pop's size takes the 128-bit path.
+                        long unemployed = checked((long)size * pops.WorkingShare[i].Raw) / Fixed.Scale - pops.Employed[i];
+                        if (unemployed > 0)
+                        {
+                            Fixed benefit = Fixed.FromRaw(checked(benefitPerPerson[o].Raw * unemployed) / SimCalendar.TicksPerYear);
+                            scratch.BenefitsPaid[nation] += benefit;
+                            received += benefit;
+                        }
+                    }
+                    if (pensionPerPerson[o] != Fixed.Zero && size > 0)
+                    {
+                        Fixed pension = Fixed.FromRaw(checked(pensionPerPerson[o].Raw * size * pops.RetiredShare[i].Raw) / (Fixed.Scale * SimCalendar.TicksPerYear));
+                        scratch.PensionsPaid[nation] += pension;
+                        received += pension;
+                    }
                     if (o == (int)Occupation.Capitalists && pops.Size[i] > 0 && scratch.Payout[nation] > Fixed.Zero)
                     {
                         scratch.CapitalistsSoFar[nation] += Fixed.FromInt(pops.Size[i]);
@@ -105,7 +184,8 @@ namespace Sim.Core.Systems
                         scratch.PayoutSoFar[nation] = upTo;
                     }
                     pops.Deposits[i] += received;
-                    pops.Income[i] += (received * SimCalendar.TicksPerYear - pops.Income[i]) / IncomeSmoothingDays;
+                    // Income is before income tax (spec 7.2 takes tax out of it when budgeting).
+                    pops.Income[i] = Fixed.FromRaw(pops.Income[i].Raw + (checked((received + tax).Raw * SimCalendar.TicksPerYear) - pops.Income[i].Raw) / IncomeSmoothingDays);
                 }
             }
         }
