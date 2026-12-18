@@ -1,0 +1,9 @@
+# Employment statuses (Phase 1 spec 8.2, 13.1), in EmploymentStatus enum order.
+# income_tax_compliance: share of income tax due that is paid on this status's wages (spec 13.1).
+# payroll_taxed: yes if payroll tax and social contributions are levied on its wages (13.1: formal wages only).
+id,income_tax_compliance,payroll_taxed
+formal,1,yes
+self_employed,0.7,no
+gig,0.3,no
+informal,0,no
+not_seeking,0,no

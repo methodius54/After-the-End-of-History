@@ -34,11 +34,34 @@ namespace Sim.Core.Stores
         /// <summary>Share of the pop that is retired.</summary>
         public readonly Fixed[] RetiredShare;
         /// <summary>
-        /// People employed by establishments (spec 3's Pop.Employed). Written by
-        /// <c>Systems.Staffing</c>: each state's hires in an occupation shared among its pops of
-        /// that occupation by labour force, so the pops' total equals the establishments' staff.
+        /// People employed by establishments, in any job (spec 3's Pop.Employed), including the
+        /// <see cref="Underemployed"/>. Written by <c>Systems.Labour</c> (hires) and
+        /// <c>Systems.Staffing</c> (job losses). For each state and job occupation, the pops'
+        /// people in those jobs add up to the establishments' staff (a load check).
         /// </summary>
         public readonly int[] Employed;
+        /// <summary>
+        /// People seeking work and without it (spec 3's Pop.Unemployed). The labour force is
+        /// <see cref="Employed"/> + this. Written by <c>Systems.Labour</c> and <c>Systems.Staffing</c>.
+        /// </summary>
+        public readonly int[] Unemployed;
+        /// <summary>
+        /// Average months the pop's unemployed have been out of work (spec 3's
+        /// Pop.MonthsUnemployed, 8.2, 8.5). Written monthly by <c>Systems.Labour</c>.
+        /// </summary>
+        public readonly Fixed[] MonthsUnemployed;
+        /// <summary>
+        /// Employed people working below their own occupation, in its fallback job
+        /// (<c>Occupations.Fallback</c>; SPEC-032, spec 7.5 and 8.1). Part of <see cref="Employed"/>.
+        /// </summary>
+        public readonly int[] Underemployed;
+        /// <summary>
+        /// Shares of the working-age members by <see cref="EmploymentStatus"/>, summing to 1:
+        /// [pop × <see cref="DataCounts.EmploymentStatuses"/> + status] (spec 3's
+        /// Pop.EmploymentStatusShares, 8.2). Not seeking work is everyone of working age outside
+        /// the labour force; the others split the labour force's kinds of work.
+        /// </summary>
+        public readonly Fixed[] EmploymentStatusShare;
         /// <summary>
         /// Money held, in money units (spec 3's Pop.Deposits; plain cash until banks, M4, D5).
         /// Written by <c>Systems.Incomes</c>.
@@ -69,6 +92,10 @@ namespace Sim.Core.Stores
             WorkingShare = new Fixed[count];
             RetiredShare = new Fixed[count];
             Employed = new int[count];
+            Unemployed = new int[count];
+            MonthsUnemployed = new Fixed[count];
+            Underemployed = new int[count];
+            EmploymentStatusShare = new Fixed[count * DataCounts.EmploymentStatuses];
             Deposits = new Fixed[count];
             Income = new Fixed[count];
             Wealth = new Fixed[count];
@@ -94,6 +121,10 @@ namespace Sim.Core.Stores
             visitor.Array("Pops.Employed", Employed);
             visitor.Array("Pops.Deposits", Deposits);
             visitor.Array("Pops.Income", Income);
+            visitor.Array("Pops.Unemployed", Unemployed);
+            visitor.Array("Pops.MonthsUnemployed", MonthsUnemployed);
+            visitor.Array("Pops.Underemployed", Underemployed);
+            visitor.Array("Pops.EmploymentStatusShare", EmploymentStatusShare);
         }
     }
 }

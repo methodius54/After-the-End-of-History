@@ -54,6 +54,8 @@ namespace Sim.Core.Data
             h = Strings(h, bt.Id); h = Array(h, bt.Share); h = Array(h, bt.ProductStart); h = Array(h, bt.ProductCount);
             h = Array(h, bt.Product); h = Array(h, bt.Split);
             h = Array(h, data.Occupations.SavingRate); h = Array(h, data.Occupations.NeedsMultiplier);
+            h = Array(h, data.Occupations.MinEducation); h = Array(h, data.Occupations.AdvancedJobShare); h = Array(h, data.Occupations.Fallback);
+            h = Array(h, data.Statuses.IncomeTaxCompliance); h = Array(h, data.Statuses.PayrollTaxed);
 
             var c = data.CapitalClasses;
             h = Strings(h, c.Id); h = Array(h, c.Kappa); h = Array(h, c.BuildMonths); h = Array(h, c.Wear);

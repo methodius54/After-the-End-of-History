@@ -214,18 +214,18 @@ public class IncomesTests
         for (int s = 0; s < world.States.Count; s++)
         {
             int n = world.States.Owner[s];
+            // Payroll tax on formal wages only (spec 13.1): every pop of a nation starts with the
+            // same status shares, so the formal share of work is the nation's.
+            Labour.WorkShares(Data, world.Pops, world.States.PopStart[s], out Fixed formal, out _);
             for (int o = 0; o < O; o++)
-                expectedPayroll[n] += scratch.WagesPaid[s * O + o] * world.Nations.PayrollTaxRate[n];
+                expectedPayroll[n] += scratch.WagesPaid[s * O + o] * world.Nations.PayrollTaxRate[n] * formal;
             for (int i = world.States.PopStart[s]; i < world.States.PopStart[s] + world.States.PopCount[s]; i++)
             {
                 int o = world.Pops.Occupation[i];
                 Fixed wage = world.States.Wage[s * O + o];
-                if (o != (int)Occupation.Military && o != (int)Occupation.Capitalists)
-                {
-                    long unemployed = (Fixed.FromInt(world.Pops.Size[i]) * world.Pops.WorkingShare[i]).ToLongTruncated() - world.Pops.Employed[i];
-                    if (unemployed > 0)
-                        expectedBenefits[n] += wage * world.Nations.BenefitReplacement[n] * unemployed / SimCalendar.TicksPerYear;
-                }
+                // Day 1: every spell is new, so every unemployed person is within the benefit's duration.
+                if (world.Pops.Unemployed[i] > 0)
+                    expectedBenefits[n] += wage * world.Nations.BenefitReplacement[n] * world.Pops.Unemployed[i] / SimCalendar.TicksPerYear;
                 if (o != (int)Occupation.Capitalists)
                     expectedPensions[n] += wage * world.Nations.PensionReplacement[n] * (Fixed.FromInt(world.Pops.Size[i]) * world.Pops.RetiredShare[i]) / SimCalendar.TicksPerYear;
             }
@@ -233,7 +233,7 @@ public class IncomesTests
         Fixed anyTax = Fixed.Zero, anyBenefit = Fixed.Zero, anyPension = Fixed.Zero;
         for (int n = 0; n < world.NationCount; n++)
         {
-            Assert.Equal(expectedPayroll[n], scratch.PayrollTaxPaid[n]);
+            Near(expectedPayroll[n], scratch.PayrollTaxPaid[n]);
             // Incomes rounds a day's rate per person first, so allow 0.1% (and a unit per pop).
             Near(expectedBenefits[n], scratch.BenefitsPaid[n]);
             Near(expectedPensions[n], scratch.PensionsPaid[n]);
@@ -269,7 +269,10 @@ public class IncomesTests
                 continue;
             Fixed wage = gross.Pops.Deposits[i];
             Fixed perHead = wage * SimCalendar.TicksPerYear / world.Pops.Size[i];
-            Fixed expected = wage - Incomes.IncomeTaxPerHead(world.Nations.IncomeTaxTopRate[0], perHead) * world.Pops.Size[i] / SimCalendar.TicksPerYear;
+            // Tax due, times the compliance of the pop's kinds of work (spec 13.1; US: 67% formal,
+            // 5% self-employed at 70%, 3% informal at 0%, of the 75% in the labour force).
+            Labour.WorkShares(Data, world.Pops, i, out _, out Fixed compliance);
+            Fixed expected = wage - Incomes.IncomeTaxPerHead(world.Nations.IncomeTaxTopRate[0], perHead) * world.Pops.Size[i] / SimCalendar.TicksPerYear * compliance;
             Assert.InRange((world.Pops.Deposits[i] - expected).Raw, -5, 5);
             checkedOne = true;
         }

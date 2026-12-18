@@ -27,13 +27,19 @@ namespace Sim.Core.Systems
     /// bill before it is shared out (the wage bill is compensation of employees, so the
     /// contributions of employer and employee both fall inside it); income tax is withheld from
     /// each pop's wages at the average of SPEC-030's marginal rates for its wage income per head
-    /// of the whole pop. Every unemployed person (labour force − employed, in the occupations
-    /// establishments hire) draws the benefit, replacement × the state's occupation wage, and
-    /// every retired person the pay-as-you-go pension, replacement × the occupation wage
-    /// (capitalists have no wage, so no pension). The flows are recorded by nation in scratch,
-    /// and <c>Systems.NationBudgets</c> books them. STOPGAP(SG-030): benefits have no duration
-    /// limit until 3.4 tracks unemployment spells, and all work is formal (full payroll tax and
-    /// compliance) until 3.4 adds employment status shares.
+    /// of the whole pop. Unemployed people (<c>Pops.Unemployed</c>) still within the nation's
+    /// benefit duration (<c>Nations.BenefitMonths</c>; the share read from the pop's average
+    /// spell, <see cref="Labour.ShareWithin"/>) draw the benefit, replacement × the state's
+    /// occupation wage, and every retired person the pay-as-you-go pension, replacement × the
+    /// occupation wage (capitalists have no wage, so no pension). The flows are recorded by
+    /// nation in scratch, and <c>Systems.NationBudgets</c> books them.
+    /// </para>
+    /// <para>
+    /// Employment status (step 3.4a, spec 13.1): payroll tax falls on formal wages only, the
+    /// formal share of each job pool's holders by their pops' status shares; income tax due is
+    /// scaled by the pops' compliance by status (<c>employment_statuses.csv</c>: formal 100%,
+    /// self-employed 70%, gig 30%, informal 0%). Underemployed people are paid from their
+    /// fallback job's wage bill. STOPGAP(SG-030): collection efficiency is 1 until M6.
     /// </para>
     /// <para>No allocation: per-state running totals live on the stack.</para>
     /// </summary>
@@ -105,33 +111,58 @@ namespace Sim.Core.Systems
                 scratch.Payout[home] += paid;
             }
 
-            // Wages per head for each occupation; the last employed pop also gets the rounding
-            // remainder, so the pops receive exactly what was paid.
+            // Wages per head for each job occupation; the last pop holding such jobs also gets the
+            // rounding remainder, so the pops receive exactly what was paid.
             System.Span<long> employed = stackalloc long[DataCounts.Occupations];
             System.Span<int> last = stackalloc int[DataCounts.Occupations];
             System.Span<Fixed> perHead = stackalloc Fixed[DataCounts.Occupations];
             System.Span<Fixed> remainder = stackalloc Fixed[DataCounts.Occupations];
+            System.Span<Fixed> formalHeads = stackalloc Fixed[DataCounts.Occupations];
             System.Span<Fixed> benefitPerPerson = stackalloc Fixed[DataCounts.Occupations];
             System.Span<Fixed> pensionPerPerson = stackalloc Fixed[DataCounts.Occupations];
+            int[] fallback = state.Data.Occupations.Fallback;
+            // Each pop's tax compliance, kept from the heads pass for the pay pass (status shares by pop).
+            int maxPops = 0;
+            for (int s = 0; s < state.States.Count; s++)
+                maxPops = System.Math.Max(maxPops, state.States.PopCount[s]);
+            System.Span<Fixed> compliance = stackalloc Fixed[maxPops];
             for (int s = 0; s < state.States.Count; s++)
             {
                 int start = state.States.PopStart[s], end = start + state.States.PopCount[s];
                 int nation = state.States.Owner[s];
                 employed.Clear();
+                formalHeads.Clear();
                 last.Fill(-1);
+                // Heads in each job occupation: a pop's own-occupation jobs, and its
+                // underemployed in its fallback job (step 3.4a); and how many of them work
+                // formally, by the pop's status shares, for payroll tax (spec 13.1: formal wages).
                 for (int i = start; i < end; i++)
                 {
-                    int n = pops.Employed[i];
-                    if (n > 0)
+                    int o = pops.Occupation[i];
+                    int own = pops.Employed[i] - pops.Underemployed[i];
+                    int under = pops.Underemployed[i];
+                    if (own <= 0 && under <= 0)
+                        continue;
+                    Labour.WorkShares(state.Data, pops, i, out Fixed payrollShare, out compliance[i - start]);
+                    if (own > 0)
                     {
-                        employed[pops.Occupation[i]] += n;
-                        last[pops.Occupation[i]] = i;
+                        employed[o] += own;
+                        formalHeads[o] += payrollShare * own;
+                        last[o] = i;
+                    }
+                    if (under > 0)
+                    {
+                        int f = fallback[o];
+                        employed[f] += under;
+                        formalHeads[f] += payrollShare * under;
+                        last[f] = i;
                     }
                 }
                 for (int o = 0; o < DataCounts.Occupations; o++)
                 {
                     Fixed gross = scratch.WagesPaid[s * DataCounts.Occupations + o];
-                    Fixed payroll = gross * nationStore.PayrollTaxRate[nation];
+                    Fixed payroll = employed[o] == 0 ? Fixed.Zero
+                        : Fixed.MulDiv(gross * nationStore.PayrollTaxRate[nation], formalHeads[o], Fixed.FromInt(employed[o]));
                     scratch.PayrollTaxPaid[nation] += payroll;
                     Fixed bill = gross - payroll;
                     // A year's benefit and pension per person, from the state's occupation wage
@@ -146,29 +177,36 @@ namespace Sim.Core.Systems
                 for (int i = start; i < end; i++)
                 {
                     int o = pops.Occupation[i];
-                    Fixed wage = Fixed.FromRaw(checked(perHead[o].Raw * pops.Employed[i]));
+                    int under = pops.Underemployed[i];
+                    Fixed wage = Fixed.FromRaw(checked(perHead[o].Raw * (pops.Employed[i] - under)));
                     if (i == last[o])
                         wage += remainder[o];
+                    if (under > 0)
+                    {
+                        int f = fallback[o];
+                        wage += Fixed.FromRaw(checked(perHead[f].Raw * under));
+                        if (i == last[f])
+                            wage += remainder[f];
+                    }
                     int size = pops.Size[i];
                     Fixed received = wage, tax = Fixed.Zero;
                     if (wage > Fixed.Zero)
                     {
+                        // Tax due at SPEC-030's rates, times the compliance of the pop's kinds of work.
                         Fixed perHeadYear = wage * SimCalendar.TicksPerYear / size;
-                        tax = Fixed.Min(wage, Fixed.FromRaw(checked(IncomeTaxPerHead(nationStore.IncomeTaxTopRate[nation], perHeadYear).Raw * size) / SimCalendar.TicksPerYear));
+                        Fixed due = Fixed.FromRaw(checked(IncomeTaxPerHead(nationStore.IncomeTaxTopRate[nation], perHeadYear).Raw * size) / SimCalendar.TicksPerYear);
+                        tax = Fixed.Min(wage, due * compliance[i - start]);
                         scratch.IncomeTaxPaid[nation] += tax;
                         received -= tax;
                     }
-                    if (benefitPerPerson[o] != Fixed.Zero && size > 0)
+                    if (benefitPerPerson[o] != Fixed.Zero && pops.Unemployed[i] > 0)
                     {
-                        // Labour force as Staffing counts it (size × share, truncated), in integers:
-                        // a Fixed product of a pop's size takes the 128-bit path.
-                        long unemployed = checked((long)size * pops.WorkingShare[i].Raw) / Fixed.Scale - pops.Employed[i];
-                        if (unemployed > 0)
-                        {
-                            Fixed benefit = Fixed.FromRaw(checked(benefitPerPerson[o].Raw * unemployed) / SimCalendar.TicksPerYear);
-                            scratch.BenefitsPaid[nation] += benefit;
-                            received += benefit;
-                        }
+                        // The unemployed still within the benefit's duration (spec 8.5).
+                        Fixed eligible = Fixed.FromInt(pops.Unemployed[i])
+                            * Labour.ShareWithin(state.Data, pops.MonthsUnemployed[i], nationStore.BenefitMonths[nation]);
+                        Fixed benefit = Fixed.FromRaw(checked(benefitPerPerson[o].Raw * eligible.Raw) / (Fixed.Scale * SimCalendar.TicksPerYear));
+                        scratch.BenefitsPaid[nation] += benefit;
+                        received += benefit;
                     }
                     if (pensionPerPerson[o] != Fixed.Zero && size > 0)
                     {

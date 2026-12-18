@@ -180,7 +180,7 @@ namespace Sim.Core
                 short language = (short)(native ? nation % config.LanguageCount : random.NextInt(config.LanguageCount));
                 byte religion = (byte)random.NextInt(config.ReligionCount);
                 long groupSize = RandomBetween(random, config.MinGroupSize, config.MaxGroupSize) * (native ? config.NativeGroupMultiplier : 1L);
-                var working = Fixed.FromRaw(RandomBetween(random, 4_500, 5_500));
+                var working = Fixed.FromRaw(RandomBetween(random, 5_800, 6_800)); // working age; about a quarter of it not seeking work (spec 8.2)
                 var retired = Fixed.FromRaw(RandomBetween(random, 1_000, 2_500));
 
                 long totalWeight = 0;
@@ -214,8 +214,39 @@ namespace Sim.Core
             }
 
             GenerateWages(state, random);
+            GenerateEmploymentStatus(state);
             GenerateEstablishments(state, random, config);
             return state;
+        }
+
+        /// <summary>
+        /// Starting employment status shares (formal, self-employed, gig, informal, not seeking)
+        /// for each major, percent (spec 8.2). STOPGAP(SG-028): no gig work until platform
+        /// corporations (M4), so the gig share is counted as formal.
+        /// </summary>
+        private static readonly int[,] MajorStatusShares =
+        {
+            { 67, 5, 0, 3, 25 },  // US 62/5/5/3/25
+            { 61, 8, 0, 5, 26 },  // Europe 58/8/3/5/26
+            { 45, 10, 0, 25, 20 }, // China 35/10/10/25/20
+            { 58, 5, 0, 12, 25 }, // Russia 55/5/3/12/25
+        };
+
+        /// <summary>
+        /// Every pop's employment status shares from its nation (spec 8.2; SPEC-031: other nations
+        /// copy China's or Russia's alternately by nation id, STOPGAP(SG-009)). No random draws.
+        /// </summary>
+        private static void GenerateEmploymentStatus(SimState state)
+        {
+            const int S = DataCounts.EmploymentStatuses;
+            for (int s = 0; s < state.States.Count; s++)
+            {
+                int nation = state.States.Owner[s];
+                int major = nation < DataCounts.Majors ? nation : (int)Major.China + nation % 2;
+                for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
+                    for (int k = 0; k < S; k++)
+                        state.Pops.EmploymentStatusShare[i * S + k] = Fixed.FromRatio(MajorStatusShares[major, k], 100);
+            }
         }
 
         /// <summary>
@@ -316,7 +347,12 @@ namespace Sim.Core
 
             // Start fully staffed where labour allows, as if every state's weekly job had run.
             for (int s = 0; s < state.States.Count; s++)
-                Systems.Staffing.WeeklyState(state, s);
+                Systems.Staffing.FillAtOnce(state, s);
+            // The rest of each labour force starts unemployed, its spells new.
+            for (int i = 0; i < state.Pops.Count; i++)
+                state.Pops.Unemployed[i] = Systems.Labour.InLabourMarket(state.Pops.Occupation[i])
+                    ? (int)Systems.Labour.LabourForceFromShares(state.Pops, i) - state.Pops.Employed[i]
+                    : 0;
 
             InitialiseMarkets(state);
             InitialiseServices(state);
@@ -637,7 +673,7 @@ namespace Sim.Core
             for (int pass = 0; pass < MaxBalancePasses; pass++)
             {
                 for (int s = 0; s < state.States.Count; s++)
-                    Systems.Staffing.WeeklyState(state, s);
+                    Systems.Staffing.FillAtOnce(state, s);
                 RegionalFlows(state, supply, use, flows, healthy);
                 if (finalDemand != null)
                     for (int cell = 0; cell < use.Length; cell++)
@@ -776,7 +812,7 @@ namespace Sim.Core
             {
                 long labour = 0;
                 for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
-                    labour += (Fixed.FromInt(pops.Size[i]) * pops.WorkingShare[i]).ToLongTruncated();
+                    labour += Systems.Labour.LabourForceFromShares(state.Pops, i);
                 int buildings = state.Data.Buildings.Count;
                 for (int k = s * buildings * DataCounts.Occupations; k < (s + 1) * buildings * DataCounts.Occupations; k++)
                     labour -= state.Establishments.Staff[k];

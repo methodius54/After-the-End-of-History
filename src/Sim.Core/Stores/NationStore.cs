@@ -121,8 +121,8 @@ namespace Sim.Core.Stores
         /// <summary>Unemployment benefit as a share of the occupation wage, 0 to 1 (spec 8.5). Policy.</summary>
         public readonly Fixed[] BenefitReplacement;
         /// <summary>
-        /// Months an unemployed person draws the benefit (spec 8.5). Policy.
-        /// STOPGAP(SG-030): not applied until 3.4 tracks unemployment spells.
+        /// Months an unemployed person draws the benefit (spec 8.5). Policy. Applied by
+        /// <c>Systems.Incomes</c> through each pop's average spell (step 3.4a).
         /// </summary>
         public readonly int[] BenefitMonths;
         /// <summary>Pay-as-you-go pension as a share of the occupation wage, 0 to 1 (spec 8.5). Policy.</summary>

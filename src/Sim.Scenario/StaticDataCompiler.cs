@@ -37,7 +37,8 @@ namespace Sim.Scenario
             var budget = ReadBudget(CsvTable.Read(directory, "budget_categories.csv"), CsvTable.Read(directory, "budget_products.csv"), productIds);
             var occupations = ReadOccupations(CsvTable.Read(directory, "occupations.csv"));
 
-            return new StaticData(products, buildings, lines, generations, needs, capitalClasses, budget, occupations);
+            var statuses = ReadStatuses(CsvTable.Read(directory, "employment_statuses.csv"));
+            return new StaticData(products, buildings, lines, generations, needs, capitalClasses, budget, occupations, statuses);
         }
 
         // ---- Products ----
@@ -563,8 +564,54 @@ namespace Sim.Scenario
                     throw row.Error($"expected occupation '{expected}' (rows follow the Occupation enum)");
                 table.SavingRate[o] = Share(row, "saving_rate");
                 table.NeedsMultiplier[o] = Positive(row, "needs_multiplier");
+                table.MinEducation[o] = (byte)EducationLevelId(row, "min_education");
+                table.AdvancedJobShare[o] = Share(row, "advanced_job_share");
+                table.Fallback[o] = -1;
+            }
+            // Fallbacks once every row is read: another occupation needing no more education.
+            for (int o = 0; o < DataCounts.Occupations; o++)
+            {
+                var row = csv.Rows[o];
+                string fallback = row.Text("fallback");
+                if (fallback.Length == 0)
+                    continue;
+                int f = -1;
+                for (int k = 0; k < DataCounts.Occupations; k++)
+                    if (OccupationId((Occupation)k) == fallback)
+                        f = k;
+                if (f < 0 || f == o)
+                    throw row.Error($"fallback '{fallback}' is not another occupation");
+                if (table.MinEducation[f] > table.MinEducation[o])
+                    throw row.Error($"fallback '{fallback}' needs more education than '{row.RequiredText("id")}'");
+                table.Fallback[o] = f;
             }
             return table;
+        }
+
+        private static EmploymentStatusTable ReadStatuses(CsvTable csv)
+        {
+            if (csv.Rows.Count != DataCounts.EmploymentStatuses)
+                throw new ScenarioDataException("employment_statuses.csv", $"{csv.Rows.Count} rows, expected {DataCounts.EmploymentStatuses}, one per status in enum order");
+            var table = new EmploymentStatusTable();
+            string[] ids = { "formal", "self_employed", "gig", "informal", "not_seeking" };
+            for (int k = 0; k < DataCounts.EmploymentStatuses; k++)
+            {
+                var row = csv.Rows[k];
+                if (row.RequiredText("id") != ids[k])
+                    throw row.Error($"expected status '{ids[k]}' (rows follow the EmploymentStatus enum)");
+                table.IncomeTaxCompliance[k] = Share(row, "income_tax_compliance");
+                table.PayrollTaxed[k] = row.YesNo("payroll_taxed") ? (byte)1 : (byte)0;
+            }
+            return table;
+        }
+
+        private static int EducationLevelId(CsvRow row, string column)
+        {
+            string text = row.RequiredText(column);
+            for (int level = 0; level < DataCounts.EducationLevels; level++)
+                if (((EducationLevel)level).ToString().ToLowerInvariant() == text)
+                    return level;
+            throw row.Error($"'{column}' is '{text}', not an education level (basic, secondary, tertiary, advanced)");
         }
 
         private static string OccupationId(Occupation o)

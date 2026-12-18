@@ -48,7 +48,7 @@ namespace Sim.Core
                 FillToTargetJobs(state);
                 MatchOccupations(state);
                 for (int s = 0; s < state.States.Count; s++)
-                    Staffing.WeeklyState(state, s);
+                    Staffing.FillAtOnce(state, s);
                 ScaleWages(state, payout);
             }
             // Wages moved last: size to the demand they give, with wages held, until growing one
@@ -61,7 +61,7 @@ namespace Sim.Core
                 ShrinkRegionalSurplus(state, regional);
                 MatchOccupations(state);
                 for (int s = 0; s < state.States.Count; s++)
-                    Staffing.WeeklyState(state, s);
+                    Staffing.FillAtOnce(state, s);
             }
         }
 
@@ -139,7 +139,7 @@ namespace Sim.Core
                         continue;
                     Fixed income = o == (int)Occupation.Capitalists
                         ? (capitalists[nation] == 0 ? Fixed.Zero : Fixed.MulDiv(payout[nation], Fixed.FromInt(pops.Size[i]), Fixed.FromInt(capitalists[nation])))
-                        : Fixed.FromInt(pops.Size[i]) * pops.WorkingShare[i] * TargetEmployment * state.States.Wage[s * DataCounts.Occupations + o];
+                        : Fixed.FromInt(Labour.LabourForceFromShares(pops, i)) * TargetEmployment * state.States.Wage[s * DataCounts.Occupations + o];
                     Households.Spend(data, pops.Size[i], income, Fixed.Zero, data.Occupations.SavingRate[o],
                         data.Occupations.NeedsMultiplier[o], prices, yearly);
                 }
@@ -250,14 +250,14 @@ namespace Sim.Core
             int lines = data.Lines.Count;
             var filler = FillerProducts(data);
             for (int s = 0; s < state.States.Count; s++)
-                Staffing.WeeklyState(state, s);
+                Staffing.FillAtOnce(state, s);
 
             for (int s = 0; s < state.States.Count; s++)
             {
                 long labour = 0;
                 for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
                     if (Staffs(pops.Occupation[i]))
-                        labour += (Fixed.FromInt(pops.Size[i]) * pops.WorkingShare[i]).ToLongTruncated();
+                        labour += Labour.LabourForceFromShares(pops, i);
                 long target = (Fixed.FromInt(labour) * TargetEmployment).ToLongTruncated();
 
                 long jobs = 0, fillerJobs = 0;

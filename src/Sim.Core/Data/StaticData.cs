@@ -23,6 +23,10 @@ namespace Sim.Core.Data
         public readonly BudgetTable Budget;
         /// <summary>Per-occupation household rules (spec 7.2), in <see cref="Occupation"/> order.</summary>
         public readonly OccupationTable Occupations;
+        /// <summary>Per-status tax rules (spec 8.2, 13.1), one row per <see cref="EmploymentStatus"/>.</summary>
+        public readonly EmploymentStatusTable Statuses;
+        /// <summary>e^(−x) by table, for tick code that reads one per pop (built once, not data).</summary>
+        public readonly ExpNegativeTable ExpNegative;
         /// <summary>Each generation's resolved recipe, derived from <see cref="Lines"/> and <see cref="Generations"/>.</summary>
         public readonly GenerationRecipeTable Recipes;
         /// <summary>The goods each building keeps in input stock, derived from the recipes.</summary>
@@ -32,10 +36,11 @@ namespace Sim.Core.Data
 
         public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
             GenerationTable generations, NeedsTable needs, CapitalClassTable capitalClasses,
-            BudgetTable budget, OccupationTable occupations)
+            BudgetTable budget, OccupationTable occupations, EmploymentStatusTable statuses)
         {
             Budget = budget;
             Occupations = occupations;
+            Statuses = statuses;
             CapitalClasses = capitalClasses;
             Products = products;
             Buildings = buildings;
@@ -52,6 +57,7 @@ namespace Sim.Core.Data
             for (int p = 0; p < FirstService; p++)
                 if (products.Kind[p] == ProductKind.Service)
                     throw new System.ArgumentException("Service categories must come last in the product list.");
+            ExpNegative = new ExpNegativeTable();
             RetailProduct = System.Array.IndexOf(products.Id, "retail_logistics");
             if (RetailProduct < 0)
                 throw new System.ArgumentException("The product list needs retail_logistics, which carries the retail margin (spec 7.2).");
@@ -344,5 +350,23 @@ namespace Sim.Core.Data
         public readonly Fixed[] SavingRate = new Fixed[DataCounts.Occupations];
         /// <summary>Multiplier on the needs basket a head (capitalists 1.2).</summary>
         public readonly Fixed[] NeedsMultiplier = new Fixed[DataCounts.Occupations];
+        /// <summary>Lowest <see cref="EducationLevel"/> that qualifies for the occupation's jobs (spec 8.1).</summary>
+        public readonly byte[] MinEducation = new byte[DataCounts.Occupations];
+        /// <summary>Share of the occupation's jobs that need advanced education (spec 8.1: technologists 30%).</summary>
+        public readonly Fixed[] AdvancedJobShare = new Fixed[DataCounts.Occupations];
+        /// <summary>
+        /// The occupation whose jobs its unemployed take below their own (underemployment, spec
+        /// 8.1), or -1 for none: the best-paid lower occupation it qualifies for.
+        /// </summary>
+        public readonly int[] Fallback = new int[DataCounts.Occupations];
+    }
+
+    /// <summary>Per-status rules (Phase 1 spec 8.2, 13.1), one row per <see cref="EmploymentStatus"/>.</summary>
+    public sealed class EmploymentStatusTable
+    {
+        /// <summary>Share of income tax due that is paid on the status's wages (spec 13.1).</summary>
+        public readonly Fixed[] IncomeTaxCompliance = new Fixed[DataCounts.EmploymentStatuses];
+        /// <summary>1 if payroll tax is levied on the status's wages (spec 13.1: formal wages only).</summary>
+        public readonly byte[] PayrollTaxed = new byte[DataCounts.EmploymentStatuses];
     }
 }

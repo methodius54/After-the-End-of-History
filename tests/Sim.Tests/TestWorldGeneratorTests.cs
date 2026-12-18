@@ -141,7 +141,7 @@ public class TestWorldGeneratorTests
             Assert.InRange(DefaultWorld.Pops.Culture[i], 0, config.CultureCount - 1);
             Assert.InRange(DefaultWorld.Pops.Language[i], 0, config.LanguageCount - 1);
             Assert.InRange(DefaultWorld.Pops.Religion[i], 0, config.ReligionCount - 1);
-            Assert.InRange(DefaultWorld.Pops.WorkingShare[i].Raw, 4_500, 5_500);
+            Assert.InRange(DefaultWorld.Pops.WorkingShare[i].Raw, 5_800, 6_800);
             Assert.InRange(DefaultWorld.Pops.RetiredShare[i].Raw, 1_000, 2_500);
             Fixed education = Fixed.Zero;
             for (int level = 0; level < DataCounts.EducationLevels; level++)

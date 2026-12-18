@@ -51,5 +51,12 @@ namespace Sim.Core.Data
         /// <summary>Capital is held per generation, at most 3 per line (Phase 1 spec 5.2).</summary>
         public const int GenerationsPerLine = 3;
         public const int Majors = 4;
+        public const int EmploymentStatuses = 5;
     }
+
+    /// <summary>
+    /// Employment statuses of a pop's working-age members (Phase 1 spec 8.2), the columns of
+    /// <c>Pops.EmploymentStatusShare</c>. Append only: part of the save format.
+    /// </summary>
+    public enum EmploymentStatus : byte { Formal, SelfEmployed, Gig, Informal, NotSeeking }
 }
