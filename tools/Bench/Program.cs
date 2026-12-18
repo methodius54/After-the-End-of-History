@@ -138,6 +138,7 @@ static void PrintProductionCost(SimState state)
     var services = new double[ms.Length];
     var allocation = new double[ms.Length];
     var day = new double[ms.Length];
+    var incomes = new double[ms.Length];
     for (int i = 0; i < ms.Length; i++)
     {
         long p0 = Stopwatch.GetTimestamp();
@@ -150,6 +151,8 @@ static void PrintProductionCost(SimState state)
         // Network allocation runs inside production; timed again here on the same orders.
         Sim.Core.Systems.Markets.AllocateNetworks(state);
         long t3 = Stopwatch.GetTimestamp();
+        Sim.Core.Systems.Incomes.Daily(state);
+        incomes[i] = (Stopwatch.GetTimestamp() - t3) * 1000.0 / Stopwatch.Frequency;
         ms[i] = (t1 - t0) * 1000.0 / Stopwatch.Frequency;
         services[i] = (t2 - t1) * 1000.0 / Stopwatch.Frequency;
         allocation[i] = (t3 - t2) * 1000.0 / Stopwatch.Frequency;
@@ -159,9 +162,11 @@ static void PrintProductionCost(SimState state)
     Array.Sort(services);
     Array.Sort(allocation);
     Array.Sort(day);
+    Array.Sort(incomes);
     Console.WriteLine($"Markets: median {ms[ms.Length / 2]:F2} ms, max {ms[^1]:F2} ms a day, {clearing} markets clearing");
     Console.WriteLine($"Network allocation (inside production): median {allocation[allocation.Length / 2]:F2} ms a day");
     Console.WriteLine($"Services: median {services[services.Length / 2]:F2} ms, max {services[^1]:F2} ms a day, {state.Services.Count} service rows");
+    Console.WriteLine($"Incomes: median {incomes[incomes.Length / 2]:F2} ms, max {incomes[^1]:F2} ms a day");
     Console.WriteLine($"Production + markets + services: median {day[day.Length / 2]:F2} ms, max {day[^1]:F2} ms a day");
     PrintMarketSteps(state);
 }

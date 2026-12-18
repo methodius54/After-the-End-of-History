@@ -16,7 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 on 2026-12-17 (see Resolved). Open: SPEC-033.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 on 2026-12-17 (see Resolved). Open: SPEC-033, SPEC-035.
 
 ### SPEC-033: demographic transition in the real start state
 
@@ -24,6 +24,19 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
 - **Why it blocks:** nothing yet. The test world uses SPEC-029's fixed rates, a stopgap the user accepted 2026-12-16 on the condition that the real world gets a demographic transition. It blocks the real start state's demography.
 - **An answer must include:** what drives the birth rate (income, education, urbanisation, religion, healthcare quality) and how strongly; the death rate's base by age share and its link to the healthcare outcome (spec 4.2) and shortfalls (7.5); how the working and retired shares move; per-nation 2037 starting values and where they come from.
 - **Starting point:** UN World Population Prospects (crude birth and death rates, age structure, projections to 2100) as calibration targets; the spec already has modifiers from unmet needs (7.5) and healthcare (4.2).
+
+### SPEC-035: spending that responds to relative prices
+
+- **Question (raised by the user 2026-12-17):** spec 7.2 fixes each category's *money* share of spending above needs by income alone. Should those shares, and the product splits inside a category (SPEC-034), shift with relative prices?
+- **What already responds to prices:** the needs basket is fixed quantities at local prices, so a dearer basket leaves less for everything else (strongest for the poor). Above needs, a fixed money share means a dearer category buys proportionally fewer units (a price elasticity of exactly −1 for every category). Spec 7.6 substitutes up to half of a good short or above 1.5× reference.
+- **What doesn't:** a necessity that gets dearer can't take a bigger share of the budget, and a luxury can't lose more than proportionally. Measured elasticities are far from −1 for most categories: household energy about −0.2 short run and −0.6 long run (Labandeira, Labeaga and López-Otero 2017, meta-analysis); food −0.3 to −0.8 (Andreyeva, Long and Brownell 2010); housing about −0.5 to −0.8; cars and leisure above 1. Inside a category the split never moves, so electricity can't win share from fuel when fuel is dear (the user's 2026-12-17 note on SPEC-034).
+- **Blocks:** the budget-shares part of 3.3. Not 3.1 or 3.2.
+- **Option A, keep 7.2 as written.** Agency: price policies (caps, subsidies, tariffs) move quantities but not spending patterns. Verisimilitude: every category at elasticity −1; an energy shock cuts energy use as much as a leisure-price shock cuts leisure. Cost: nothing.
+- **Option B, price-weighted shares (recommended).** Each category's share is scaled by its relative price, then all shares are renormalised to sum to 1: share_c ∝ base_c × (1 + (1 − ε_c)(P_c − 1)), clamped to 0.5–2 × base, where P_c is the category's price at today's local prices ÷ at reference (weighted by its product splits) and ε_c a per-category elasticity in `budget_categories.csv` (*estimates* from the sources above: food 0.5, clothing 0.9, housing 0.6, energy 0.3, durables 1.2, healthcare 0.5, education 0.6, leisure 1.3, other services 1.0). Within a category, the product splits shift the same way with a substitution elasticity per category (energy 0.5 between electricity and fuel; others 1.0). Renormalising is what gives the cross effects: dear energy squeezes leisure. At reference prices the result is 7.2's table exactly. Agency: a cap, subsidy or tariff now visibly reshapes what households buy and what they forgo. Materialism: an energy shock lands as a squeeze on discretionary spending and on the industries that sell it. Short- and long-run elasticities collapse into one number; the long run comes through investment and substitution (7.6, M4).
+- **Option C, a full demand system** (an almost-ideal demand system or a linear expenditure system with a 9 × 9 matrix of cross-price elasticities). The most realistic, but the matrix has no good source for most pairs, can't be calibrated without per-nation consumption data, and is hard for a modder or player to read.
+- **Build cost (separate from merit):** B adds no `SimState` field: a pure step inside `Households.Spend`, plus two data columns. About 20 extra fixed-point operations per pop a month (the spending job runs monthly per pop, about 3,000 pops a day), so well under 0.1 ms a day. C needs a 9 × 9 data table and more per-pop work, still cheap; its cost is in calibration, not the tick.
+- **What would change the recommendation:** a source for cross-price elasticities between the 9 categories would make C worth it.
+- **Check:** at reference prices, shares equal 7.2's table; shares always sum to 1; a test doubles the price of electricity and fuel and sees energy's money share rise (ε < 1), its quantity fall by about 15–20% (not 50%) and other categories' spending fall; a test doubles fuel only and sees electricity's split rise.
 
 ## Resolved
 

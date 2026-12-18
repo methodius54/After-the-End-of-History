@@ -29,11 +29,14 @@ public class SubsidyTests
     private static Fixed Cost(SimState state, int product, SubsidyKind kind) =>
         state.Nations.PolicyCost[NationStore.SubsidyIndex(Nation, product, state.Data.Products.Count, kind)];
 
+    /// <summary>Corporations' cash and pops' deposits: since 3.1 half of a day's profit reaches capitalist pops.</summary>
     private static Fixed TotalCash(SimState state)
     {
         Fixed total = Fixed.Zero;
         foreach (Fixed cash in state.Corporations.Cash)
             total += cash;
+        foreach (Fixed deposits in state.Pops.Deposits)
+            total += deposits;
         return total;
     }
 

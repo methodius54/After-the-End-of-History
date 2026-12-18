@@ -95,6 +95,7 @@ public class SimTickTests
             Sim.Core.Systems.Production.Daily(naive);
             Sim.Core.Systems.Markets.Daily(naive);
             Sim.Core.Systems.Services.Daily(naive);
+            Sim.Core.Systems.Incomes.Daily(naive);
             for (int s = 0; s < naive.States.Count; s++)
             {
                 if (s % 7 == tick % 7)

@@ -33,6 +33,22 @@ namespace Sim.Core.Stores
         public readonly Fixed[] WorkingShare;
         /// <summary>Share of the pop that is retired.</summary>
         public readonly Fixed[] RetiredShare;
+        /// <summary>
+        /// People employed by establishments (spec 3's Pop.Employed). Written by
+        /// <c>Systems.Staffing</c>: each state's hires in an occupation shared among its pops of
+        /// that occupation by labour force, so the pops' total equals the establishments' staff.
+        /// </summary>
+        public readonly int[] Employed;
+        /// <summary>
+        /// Money held, in money units (spec 3's Pop.Deposits; plain cash until banks, M4, D5).
+        /// Written by <c>Systems.Incomes</c>.
+        /// </summary>
+        public readonly Fixed[] Deposits;
+        /// <summary>
+        /// Income as a yearly rate, money units (spec 3's Pop.Income): each day's receipts × 360,
+        /// smoothed over a month. Written by <c>Systems.Incomes</c>.
+        /// </summary>
+        public readonly Fixed[] Income;
         /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder used by the synthetic load until M3.</summary>
         public readonly Fixed[] Wealth;
         /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder scale until M3 (the spec's is 0 to 100).</summary>
@@ -52,6 +68,9 @@ namespace Sim.Core.Stores
             EducationShare = new Fixed[count * DataCounts.EducationLevels];
             WorkingShare = new Fixed[count];
             RetiredShare = new Fixed[count];
+            Employed = new int[count];
+            Deposits = new Fixed[count];
+            Income = new Fixed[count];
             Wealth = new Fixed[count];
             Militancy = new Fixed[count];
             Consciousness = new Fixed[count];
@@ -72,6 +91,9 @@ namespace Sim.Core.Stores
             visitor.Array("Pops.Wealth", Wealth);
             visitor.Array("Pops.Militancy", Militancy);
             visitor.Array("Pops.Consciousness", Consciousness);
+            visitor.Array("Pops.Employed", Employed);
+            visitor.Array("Pops.Deposits", Deposits);
+            visitor.Array("Pops.Income", Income);
         }
     }
 }

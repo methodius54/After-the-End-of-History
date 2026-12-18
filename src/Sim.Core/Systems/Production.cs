@@ -46,7 +46,8 @@ namespace Sim.Core.Systems
     /// stop production (spec 4.2 models it through prices, waiting and outcomes).
     /// </para>
     /// <para>
-    /// STOPGAP(SG-011): wages leave the owners' cash but don't reach pops until M3.
+    /// Wages leave the owners' cash and are recorded by state and occupation in
+    /// <c>Scratch.WagesPaid</c>; <c>Systems.Incomes</c> pays them to the employed pops.
     /// </para>
     /// <para>No allocation. Idle establishments (no staff target) are skipped.</para>
     /// </remarks>
@@ -95,6 +96,8 @@ namespace Sim.Core.Systems
             System.Array.Clear(scratch.UnitsMade, 0, scratch.UnitsMade.Length);
             System.Array.Clear(scratch.UnitsUsed, 0, scratch.UnitsUsed.Length);
             System.Array.Clear(scratch.UnitsWrittenOff, 0, scratch.UnitsWrittenOff.Length);
+            System.Array.Clear(scratch.WagesPaid, 0, scratch.WagesPaid.Length);
+            System.Array.Copy(state.Corporations.Cash, scratch.CashAtDayStart, scratch.CashAtDayStart.Length);
 
             // Per-establishment work space, allocated on the stack once for the whole job.
             Span<Fixed> carried = stackalloc Fixed[slots.MaxLinesPerBuilding];
@@ -235,7 +238,7 @@ namespace Sim.Core.Systems
             int stockStart = s * slots.TotalSlots + slots.BuildingStart[b];
 
             // Run: output into stock (goods, housing, networks) or sold at reference (services).
-            Fixed profit = Run(state, e, utilisation, share, Span<Fixed>.Empty, viaMarkets: true) - DailyWages(state, e);
+            Fixed profit = Run(state, e, utilisation, share, Span<Fixed>.Empty, viaMarkets: true) - PayWages(state, e);
             PayOwners(state, e, profit);
 
             // Use stock, then order to bring it back to target.
@@ -392,6 +395,30 @@ namespace Sim.Core.Systems
                     utilisation = Fixed.Min(utilisation, Fixed.FromRatio(staff, target));
             }
             return any ? utilisation : -Fixed.One;
+        }
+
+        /// <summary>
+        /// Pays the day's wages: <see cref="DailyWages"/> worked out per occupation, each added to
+        /// <c>Scratch.WagesPaid</c> for its state and occupation, which Incomes pays to the pops.
+        /// Returns the total, for the owners to pay.
+        /// </summary>
+        private static Fixed PayWages(SimState state, int e)
+        {
+            var est = state.Establishments;
+            int stateId = e / state.Data.Buildings.Count;
+            Fixed premium = Fixed.One + WagePremiumPerAugmentation * est.AutomationAugmentation[e];
+            Fixed total = Fixed.Zero;
+            for (int o = 0; o < DataCounts.Occupations; o++)
+            {
+                int staff = est.Staff[e * DataCounts.Occupations + o];
+                if (staff == 0)
+                    continue;
+                int k = stateId * DataCounts.Occupations + o;
+                Fixed paid = state.States.Wage[k] * staff * premium / SimCalendar.TicksPerYear;
+                state.Scratch.WagesPaid[k] += paid;
+                total += paid;
+            }
+            return total;
         }
 
         /// <summary>The day's wage bill: staff × yearly wage ÷ 360 × (1 + 0.5 a_g).</summary>

@@ -68,13 +68,6 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** M3's labour matching replaces the hiring pass.
 - **How:** keep the target pass; replace the hiring pass with the M3 matcher.
 
-### SG-011: wages reach no pop
-
-- **Where:** `Production` in `src/Sim.Core/Systems/Production.cs` (tagged).
-- **Why:** goods and housing go through markets since M2.1, networks since M2.4a and services since M2.4b, so every product now has a counterparty. Wages still leave the owners' cash but reach no pop until M3. D5's payout of 50% of profit to the nation's capitalist pops is deferred to M3 too, since pops have no deposits to receive it yet; corporations keep all profit meanwhile.
-- **Remove when:** M3 (wages and the D5 payout paid to pops).
-- **How:** pay wages into pops' deposits.
-
 ### SG-012: the stand-in final buyer
 
 - **Where:** `MarketStore.StandInBase` (`src/Sim.Core/Stores/MarketStore.cs`), `Markets.StandInDemand` and `Markets.UpdatePrices` (`src/Sim.Core/Systems/Markets.cs`), and `TestWorldGenerator.InitialiseMarkets` (all tagged).
@@ -177,6 +170,8 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ## Known limits
 
+- **Daily income loop over every pop (step 3.1).** `Systems.Incomes` visits all ~90,000 pops a day (0.40 ms on the dev machine), unlike the monthly pop jobs. Paying monthly would need a saved per-state wage accumulator. Revisit if the daily budget tightens.
+- **A day's profit is the change in a corporation's cash (step 3.1).** That counts stock building as a loss and run-downs as gains (they even out over a year: the payout measured 1.000 × half of positive net profit on the test world). Once M4 adds investment, loans and share issues, cash change stops being profit, and the payout must use a profit figure instead.
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
 
 - **Fixed corporation count.** Corporations are allocated once (one domestic sector corporation per building type per nation, D5). Named corporations (M4) and new ones founded in play need either spare rows or a layout decision. Establishments don't have this limit: every state has a row for every building type, idle until it has capital.
@@ -196,6 +191,14 @@ These aren't stopgaps (nothing to remove), but they limit how far the current de
 - **Stagger balances states, not pops.** Weekly and monthly buckets each hold a fixed share of states, but states have different pop counts, so some days do more work than others.
 
 ## Resolved
+
+### SG-011: wages reach no pop (resolved 2026-12-17)
+
+- **Where:** `Production` in `src/Sim.Core/Systems/Production.cs` (tagged).
+- **Why:** goods and housing go through markets since M2.1, networks since M2.4a and services since M2.4b, so every product now has a counterparty. Wages still leave the owners' cash but reach no pop until M3. D5's payout of 50% of profit to the nation's capitalist pops is deferred to M3 too, since pops have no deposits to receive it yet; corporations keep all profit meanwhile.
+- **Remove when:** M3 (wages and the D5 payout paid to pops).
+- **How:** pay wages into pops' deposits.
+- **Replaced by:** `Systems.Incomes` (step 3.1), daily after services: each state's wages by occupation (recorded by Production in `Scratch.WagesPaid`) go to its pops by headcount employed (`Pops.Employed`, from Staffing), and each corporation pays half of a positive day's cash change to its home nation's capitalist pops by size, into `Pops.Deposits`; `Pops.Income` is the smoothed yearly rate.
 
 ### SG-006: debug command (resolved 2026-12-14)
 
