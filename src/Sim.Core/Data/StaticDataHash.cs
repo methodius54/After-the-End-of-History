@@ -50,6 +50,11 @@ namespace Sim.Core.Data
             var n = data.Needs;
             h = Array(h, n.Product); h = Array(h, n.QtyPerPersonYear);
 
+            var bt = data.Budget;
+            h = Strings(h, bt.Id); h = Array(h, bt.Share); h = Array(h, bt.ProductStart); h = Array(h, bt.ProductCount);
+            h = Array(h, bt.Product); h = Array(h, bt.Split);
+            h = Array(h, data.Occupations.SavingRate); h = Array(h, data.Occupations.NeedsMultiplier);
+
             var c = data.CapitalClasses;
             h = Strings(h, c.Id); h = Array(h, c.Kappa); h = Array(h, c.BuildMonths); h = Array(h, c.Wear);
             return h;

@@ -34,7 +34,10 @@ namespace Sim.Scenario
             var generations = ReadGenerations(generationTable, lines, lineIds, lineLearning, buildings, buildingIds, productIds, learning);
             var needs = ReadNeeds(CsvTable.Read(directory, "needs.csv"), productIds);
 
-            return new StaticData(products, buildings, lines, generations, needs, capitalClasses);
+            var budget = ReadBudget(CsvTable.Read(directory, "budget_categories.csv"), CsvTable.Read(directory, "budget_products.csv"), productIds);
+            var occupations = ReadOccupations(CsvTable.Read(directory, "occupations.csv"));
+
+            return new StaticData(products, buildings, lines, generations, needs, capitalClasses, budget, occupations);
         }
 
         // ---- Products ----
@@ -485,6 +488,92 @@ namespace Sim.Scenario
                 table.QtyPerPersonYear[i] = Positive(row, "qty_per_person_year");
             }
             return table;
+        }
+
+        // ---- Household budgets and occupations ----
+
+        private static readonly string[] BandColumns = { "under_10k", "from_10k_to_30k", "from_30k_to_80k", "over_80k" };
+
+        private static BudgetTable ReadBudget(CsvTable categories, CsvTable products, Dictionary<string, int> productIds)
+        {
+            var ids = new Dictionary<string, int>();
+            var byCategory = new List<CsvRow>[categories.Rows.Count];
+            for (int i = 0; i < categories.Rows.Count; i++)
+            {
+                string id = categories.Rows[i].RequiredText("id");
+                if (ids.ContainsKey(id))
+                    throw categories.Rows[i].Error($"budget category '{id}' is listed twice");
+                ids[id] = i;
+                byCategory[i] = new List<CsvRow>();
+            }
+            foreach (var row in products.Rows)
+            {
+                string category = row.RequiredText("category");
+                if (!ids.TryGetValue(category, out int c))
+                    throw row.Error($"unknown budget category '{category}'");
+                byCategory[c].Add(row);
+            }
+
+            var table = new BudgetTable(categories.Rows.Count, products.Rows.Count);
+            var columnTotals = new Fixed[BudgetTable.Bands];
+            int next = 0;
+            for (int c = 0; c < table.Count; c++)
+            {
+                var row = categories.Rows[c];
+                table.Id[c] = row.RequiredText("id");
+                for (int b = 0; b < BudgetTable.Bands; b++)
+                {
+                    table.Share[c * BudgetTable.Bands + b] = Share(row, BandColumns[b]);
+                    columnTotals[b] += table.Share[c * BudgetTable.Bands + b];
+                }
+                if (byCategory[c].Count == 0)
+                    throw row.Error($"budget category '{table.Id[c]}' buys no product (budget_products.csv)");
+                table.ProductStart[c] = next;
+                table.ProductCount[c] = byCategory[c].Count;
+                var total = Fixed.Zero;
+                var seen = new HashSet<int>();
+                foreach (var productRow in byCategory[c])
+                {
+                    table.Product[next] = Product(productRow, "product", productIds);
+                    if (!seen.Add(table.Product[next]))
+                        throw productRow.Error("product is listed twice in its category");
+                    table.Split[next] = Positive(productRow, "split");
+                    total += table.Split[next];
+                    next++;
+                }
+                if (total != Fixed.One)
+                    throw row.Error($"budget category '{table.Id[c]}': product splits sum to {total}, not 1");
+            }
+            for (int b = 0; b < BudgetTable.Bands; b++)
+                if (columnTotals[b] != Fixed.One)
+                    throw new ScenarioDataException("budget_categories.csv", $"column '{BandColumns[b]}' sums to {columnTotals[b]}, not 1");
+            return table;
+        }
+
+        private static OccupationTable ReadOccupations(CsvTable csv)
+        {
+            if (csv.Rows.Count != DataCounts.Occupations)
+                throw new ScenarioDataException("occupations.csv", $"{csv.Rows.Count} rows, expected {DataCounts.Occupations}, one per occupation in enum order");
+            var table = new OccupationTable();
+            for (int o = 0; o < DataCounts.Occupations; o++)
+            {
+                var row = csv.Rows[o];
+                string expected = OccupationId((Occupation)o);
+                if (row.RequiredText("id") != expected)
+                    throw row.Error($"expected occupation '{expected}' (rows follow the Occupation enum)");
+                table.SavingRate[o] = Share(row, "saving_rate");
+                table.NeedsMultiplier[o] = Positive(row, "needs_multiplier");
+            }
+            return table;
+        }
+
+        private static string OccupationId(Occupation o)
+        {
+            switch (o)
+            {
+                case Occupation.ServiceWorkers: return "service_workers";
+                default: return o.ToString().ToLowerInvariant();
+            }
         }
 
         // ---- Field helpers ----

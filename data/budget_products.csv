@@ -1,0 +1,23 @@
+# How each budget category's spending is split among products, by value (shares sum to 1 per
+# category). Durables: spec 7.3 (cars 50%, consumer electronics 25%, household goods 25%).
+# Energy and other services: SPEC-034 (approved 2026-12-17 for the test world; the real split
+# should respond to prices, spec 7.6): energy by the needs basket's values (electricity $50,
+# refined fuel $70); other services by OECD use per head (business 7.2, finance 3.6, software 3.0,
+# telecoms 0.65 lots a year; docs/data-sources/README.md).
+# Goods carry the 35% retail margin inside their category's spending (spec 7.2).
+category,product,split
+food,processed_food,1
+clothing,clothing,1
+housing,housing,1
+energy,electricity,0.42
+energy,refined_fuel,0.58
+durables,cars,0.50
+durables,consumer_electronics,0.25
+durables,household_goods,0.25
+healthcare,healthcare,1
+education,education,1
+leisure,leisure,1
+other_services,business_services,0.50
+other_services,finance,0.25
+other_services,software_digital,0.20
+other_services,telecoms,0.05

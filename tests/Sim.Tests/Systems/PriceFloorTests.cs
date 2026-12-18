@@ -123,22 +123,41 @@ public class PriceFloorTests
         int steel = TestCommands.Product("steel");
         var start = TestWorldGenerator.Generate(TestData.Static, 2037);
         SimTick.Run(start);
+        // The smallest steel seller (nation × market): a nation that is most of its market would,
+        // by taking its whole offer off the market, leave the region short and the price above
+        // the floor while buyers rebuild their stocks (Europe on seed 2037 since step 3.0).
         int lines = start.Data.Lines.Count, nation = -1, market = -1;
-        for (int row = 0; row < start.Establishments.LineRowCount && nation < 0; row++)
+        var offer = new Fixed[start.NationCount * start.Markets.Count];
+        for (int row = 0; row < start.Establishments.LineRowCount; row++)
             if (start.Data.Lines.Output[row % lines] == steel && start.Scratch.Offer[row] != Fixed.Zero)
+                offer[start.States.Owner[row / lines] * start.Markets.Count + Markets.RegionalMarket(start, row / lines, steel)] += start.Scratch.Offer[row];
+        for (int k = 0; k < offer.Length; k++)
+            if (offer[k] > Fixed.Zero && (nation < 0 || offer[k] < offer[nation * start.Markets.Count + market]))
             {
-                nation = start.States.Owner[row / lines];
-                market = Markets.RegionalMarket(start, row / lines, steel);
+                nation = k / start.Markets.Count;
+                market = k % start.Markets.Count;
             }
         Fixed floor = start.Markets.Price[market] * Fixed.FromRatio(13, 10);
         var state = RunWithFloor(nation, steel, floor, ticks: 1);
         Assert.Equal(CommandResult.Ok, CommandProcessor.Validate(state, Command.SetPriceFloor(1, 0, 0, steel, floor, FloorMode.Intervention)));
         SimTick.Run(state, new[] { Command.SetPriceFloor(1, 0, 0, steel, floor, FloorMode.Intervention) });
+        // Since the test world was sized to its demand (step 3.0), markets run about 5% over use,
+        // so taking even a small seller's offer off the market leaves it short: the price climbs
+        // through the floor band, the state stops buying once it is above the floor, and buyers
+        // rebuilding their stocks hold it there for a while. Before 3.0 markets had gluts and the
+        // price settled just below the floor.
+        Fixed stockpileAtFloor = Fixed.Zero;
         for (int t = 2; t < 120; t++)
+        {
             SimTick.Run(state);
+            if (stockpileAtFloor == Fixed.Zero && state.Markets.Price[market] > floor)
+                stockpileAtFloor = state.Nations.Stockpile[nation * Products + steel];
+        }
         Fixed price = state.Markets.Price[market];
-        Assert.InRange(price.Raw, (floor * Fixed.FromRatio(95, 100)).Raw, floor.Raw);
-        Assert.True(state.Nations.Stockpile[nation * Products + steel] > Fixed.Zero);
+        Assert.True(price >= floor * Fixed.FromRatio(95, 100), $"price {price} below the floor band ({floor})");
+        Assert.True(stockpileAtFloor > Fixed.Zero);
+        if (price > floor)
+            Assert.Equal(stockpileAtFloor, state.Nations.Stockpile[nation * Products + steel]); // no buying above the floor
     }
 
     // ---- The floor at work ----

@@ -61,7 +61,7 @@ namespace Sim.Core
     /// </para>
     /// <para>Generation runs once, outside the tick, so it may allocate.</para>
     /// </remarks>
-    public static class TestWorldGenerator
+    public static partial class TestWorldGenerator
     {
         public const int RegionCount = 26;
         public const int SlotCount = DataCounts.Majors;
@@ -312,7 +312,7 @@ namespace Sim.Core
                 }
             }
 
-            BalanceRegionalSupply(state);
+            Calibrate(state); // STOPGAP(SG-025)
 
             // Start fully staffed where labour allows, as if every state's weekly job had run.
             for (int s = 0; s < state.States.Count; s++)
@@ -587,7 +587,7 @@ namespace Sim.Core
         /// worlds), a region stays short, and it stops after a fixed number of passes. Draws no
         /// randomness.
         /// </summary>
-        private static void BalanceRegionalSupply(SimState state)
+        private static void BalanceRegionalSupply(SimState state, Fixed[]? finalDemand)
         {
             var data = state.Data;
             var products = data.Products;
@@ -612,6 +612,9 @@ namespace Sim.Core
                 for (int s = 0; s < state.States.Count; s++)
                     Systems.Staffing.WeeklyState(state, s);
                 RegionalFlows(state, supply, use, flows, healthy);
+                if (finalDemand != null)
+                    for (int cell = 0; cell < use.Length; cell++)
+                        use[cell] += finalDemand[cell];
                 SpareLabour(state, spareLabour);
 
                 bool changed = false;

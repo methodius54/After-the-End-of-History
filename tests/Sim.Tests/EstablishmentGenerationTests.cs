@@ -87,13 +87,14 @@ public class EstablishmentGenerationTests
     [Fact]
     public void WorldCapacity_IsAPlausibleSize()
     {
-        // 9 billion people × 0.5 levels per million per line × ~60% presence × 68 lines ≈ 180,000
-        // levels: $180tn of output a year, against a 2037 world GDP of $150–200tn.
+        // Calibrated (step 3.0, SG-025) to employ ~90% of the labour force: about 470,000 levels,
+        // $450tn of output and $280tn of value added a year. Richer than the real 2037 world
+        // ($150–200tn of GDP), because the recipes produce about twice today's value added per worker.
         Fixed levels = Fixed.Zero;
         for (int s = 0; s < World.States.Count; s++)
             for (int l = 0; l < Lines; l++)
                 levels += Levels(s, l);
-        Assert.InRange(levels.ToLongTruncated(), 100_000, 300_000);
+        Assert.InRange(levels.ToLongTruncated(), 350_000, 600_000);
     }
 
     [Fact]
