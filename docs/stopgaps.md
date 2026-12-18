@@ -188,9 +188,9 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 
 ### SG-030: taxes collected in full (no collection efficiency)
 
-- **Where:** `Systems.Incomes` (`src/Sim.Core/Systems/Incomes.cs`), tagged. (SG-026 to SG-029 are M3 lane B's.)
+- **Where:** `Systems.Incomes` (`src/Sim.Core/Systems/Incomes.cs`), tagged.
 - **Why:** spec 13.1 scales every tax by collection efficiency = (1 − 0.5 × (1 − admin coverage)) × compliance, with friction lowering compliance (5.10). Admin coverage and friction arrive with M6, so collection efficiency is 1: payroll and income tax are collected at their compliance by employment status alone.
-- **Narrowed 2026-12-17 (step 3.4a, lane B):** benefits go only to `Pops.Unemployed` still within `Nations.BenefitMonths` (read from each pop's average spell, `Labour.ShareWithin`); payroll tax falls on formal wages only; income tax is scaled by each status's compliance (`data/employment_statuses.csv`: formal 100%, self-employed 70%, gig 30%, informal 0%).
+- **Narrowed 2026-12-17 (step 3.4a):** benefits go only to `Pops.Unemployed` still within `Nations.BenefitMonths` (read from each pop's average spell, `Labour.ShareWithin`); payroll tax falls on formal wages only; income tax is scaled by each status's compliance (`data/employment_statuses.csv`: formal 100%, self-employed 70%, gig 30%, informal 0%).
 - **Remove when:** M6 (admin coverage, friction).
 - **How:** multiply each tax by the nation's collection efficiency.
 
