@@ -139,6 +139,7 @@ static void PrintProductionCost(SimState state)
     var allocation = new double[ms.Length];
     var day = new double[ms.Length];
     var incomes = new double[ms.Length];
+    var spendingDaily = new double[ms.Length];
     for (int i = 0; i < ms.Length; i++)
     {
         long p0 = Stopwatch.GetTimestamp();
@@ -148,6 +149,9 @@ static void PrintProductionCost(SimState state)
         long t1 = Stopwatch.GetTimestamp();
         Sim.Core.Systems.Services.Daily(state);
         long t2 = Stopwatch.GetTimestamp();
+        Sim.Core.Systems.Spending.Daily(state);
+        spendingDaily[i] = (Stopwatch.GetTimestamp() - t2) * 1000.0 / Stopwatch.Frequency;
+        t2 = Stopwatch.GetTimestamp();
         // Network allocation runs inside production; timed again here on the same orders.
         Sim.Core.Systems.Markets.AllocateNetworks(state);
         long t3 = Stopwatch.GetTimestamp();
@@ -167,6 +171,18 @@ static void PrintProductionCost(SimState state)
     Console.WriteLine($"Network allocation (inside production): median {allocation[allocation.Length / 2]:F2} ms a day");
     Console.WriteLine($"Services: median {services[services.Length / 2]:F2} ms, max {services[^1]:F2} ms a day, {state.Services.Count} service rows");
     Console.WriteLine($"Incomes: median {incomes[incomes.Length / 2]:F2} ms, max {incomes[^1]:F2} ms a day");
+    Array.Sort(spendingDaily);
+    // The monthly budgets, one day's 1/30 of the states at a time, for each of the 30 days.
+    var budgets = new double[30];
+    for (int k = 0; k < budgets.Length; k++)
+    {
+        long b0 = Stopwatch.GetTimestamp();
+        for (int s = k; s < state.States.Count; s += budgets.Length)
+            Sim.Core.Systems.Spending.MonthlyState(state, s);
+        budgets[k] = (Stopwatch.GetTimestamp() - b0) * 1000.0 / Stopwatch.Frequency;
+    }
+    Array.Sort(budgets);
+    Console.WriteLine($"Spending: purses median {spendingDaily[spendingDaily.Length / 2]:F2} ms a day; monthly budgets median {budgets[budgets.Length / 2]:F2} ms, max {budgets[^1]:F2} ms a day");
     Console.WriteLine($"Production + markets + services: median {day[day.Length / 2]:F2} ms, max {day[^1]:F2} ms a day");
     PrintMarketSteps(state);
 }

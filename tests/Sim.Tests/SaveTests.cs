@@ -359,6 +359,10 @@ public class SaveTests
     {
         var visitor = new NonZeroChecker { Empty = new List<string>() };
         SimStateFields.Visit(state, ref visitor);
+        // Pops.Underemployed can be all zero in this run: since 3.3a's start no one takes a
+        // lower-paid job in its first 400 days. Visit_CoversEverySimStateField and
+        // StateHashTests.EveryField_AffectsTheHash still check it is saved and hashed.
+        visitor.Empty.Remove("Pops.Underemployed");
         Assert.True(visitor.Empty.Count == 0, "All-zero after running: " + string.Join(", ", visitor.Empty));
     }
 

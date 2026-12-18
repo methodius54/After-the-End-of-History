@@ -25,9 +25,25 @@ namespace Sim.Core.Stores
         public readonly int[] PopStart;
         public readonly int[] PopCount;
 
-        public StateStore(int count)
+        /// <summary>
+        /// The household purse (SPEC-032): what each state's pops spend a day on each product,
+        /// [state × product count + product], money units. For goods, housing and networks it is
+        /// what the pops pay (at the price they face, after any pops subsidy); for services it is
+        /// the value of their use at the service price, of which they pay the private share.
+        /// Set on the state's monthly day by <c>Systems.Spending</c>; markets and services read it.
+        /// </summary>
+        public readonly Fixed[] HouseholdDemand;
+        /// <summary>
+        /// The purse's cash (SPEC-032), money units: the month's contributions from the state's
+        /// pops, paid out daily for what they receive. Written by <c>Systems.Spending</c>.
+        /// </summary>
+        public readonly Fixed[] HouseholdCash;
+
+        public StateStore(int count, int productCount)
         {
             Count = count;
+            HouseholdDemand = new Fixed[count * productCount];
+            HouseholdCash = new Fixed[count];
             Owner = new int[count];
             Region = new int[count];
             Wage = new Fixed[count * Data.DataCounts.Occupations];
@@ -47,6 +63,8 @@ namespace Sim.Core.Stores
             visitor.Array("States.PopCount", PopCount);
             visitor.Array("States.Region", Region);
             visitor.Array("States.Wage", Wage);
+            visitor.Array("States.HouseholdDemand", HouseholdDemand);
+            visitor.Array("States.HouseholdCash", HouseholdCash);
         }
     }
 }

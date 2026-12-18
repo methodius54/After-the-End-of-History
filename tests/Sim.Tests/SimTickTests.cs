@@ -95,6 +95,7 @@ public class SimTickTests
             Sim.Core.Systems.Production.Daily(naive);
             Sim.Core.Systems.Markets.Daily(naive);
             Sim.Core.Systems.Services.Daily(naive);
+            Sim.Core.Systems.Spending.Daily(naive);
             Sim.Core.Systems.Incomes.Daily(naive);
             Sim.Core.Systems.NationBudgets.Daily(naive);
             for (int s = 0; s < naive.States.Count; s++)
@@ -112,6 +113,7 @@ public class SimTickTests
                     Sim.Core.Systems.SyntheticLoad.MonthlyState(naive, s);
                     Sim.Core.Systems.Contracts.MonthlyState(naive, s);
                     Sim.Core.Systems.Labour.MonthlyState(naive, s);
+                    Sim.Core.Systems.Spending.MonthlyState(naive, s);
                 }
             }
             for (int c = 0; c < naive.Corporations.Count; c++)

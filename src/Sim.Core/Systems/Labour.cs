@@ -427,6 +427,10 @@ namespace Sim.Core.Systems
             Fixed income = Fixed.MulDiv(pops.Income[from], Fixed.FromInt(people), Fixed.FromInt(sizeFrom));
             pops.Income[from] -= income;
             pops.Income[to] += income;
+            // Their share of what the pop put in the purse this month, so the refund follows them (3.3a).
+            Fixed contribution = Fixed.MulDiv(pops.Contribution[from], Fixed.FromInt(people), Fixed.FromInt(sizeFrom));
+            pops.Contribution[from] -= contribution;
+            pops.Contribution[to] += contribution;
 
             // Education: the movers have the pop's shares from minLevel up, rescaled.
             Fixed qualified = ShareAtLeast(pops, from, minLevel);

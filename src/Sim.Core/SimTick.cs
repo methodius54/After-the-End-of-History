@@ -50,6 +50,7 @@ namespace Sim.Core
             Production.Daily(state);
             Markets.Daily(state);
             Services.Daily(state);
+            Spending.Daily(state);
             Incomes.Daily(state);
             NationBudgets.Daily(state);
 
@@ -67,6 +68,7 @@ namespace Sim.Core
                 SyntheticLoad.MonthlyState(state, s); // STOPGAP(SG-005)
                 Contracts.MonthlyState(state, s);
                 Labour.MonthlyState(state, s);
+                Spending.MonthlyState(state, s);
             }
             Pricing.MeasureConcentration(state);
             for (int c = FirstStateInBucket(tick, MonthlyBuckets); c < state.Corporations.Count; c += MonthlyBuckets)

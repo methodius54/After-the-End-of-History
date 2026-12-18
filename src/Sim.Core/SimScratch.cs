@@ -175,6 +175,22 @@ namespace Sim.Core
         /// Services; the money invariant test checks every other flow moves between accounts.
         /// </summary>
         public readonly Fixed[] MoneyFromNowhere;
+        /// <summary>
+        /// The household purses' money a day in each market (goods, housing, networks), summed over
+        /// the market's states from <c>States.HouseholdDemand</c>; and the same per (region,
+        /// nation) pair and product where the stand-in is split into slices. Built with the pairs by
+        /// Markets (twice a day: networks, then goods), read where the stand-in's demand is.
+        /// </summary>
+        public readonly Fixed[] HouseholdMoney, HouseholdPairMoney;
+        /// <summary>
+        /// What the households paid today, per market, or per pair and product where the market's
+        /// stand-in was paid by slices (<see cref="HouseholdByPair"/> = 1). Written by Markets'
+        /// stand-in payments, shared out to the states' purses by <c>Systems.Spending</c>.
+        /// </summary>
+        public readonly Fixed[] HouseholdPaid, HouseholdPairPaid;
+        public readonly int[] HouseholdByPair;
+        /// <summary>Running totals of the purses' share-out (Spending), per market and per pair and product.</summary>
+        public readonly Fixed[] HouseholdMoneySoFar, HouseholdPaidSoFar, HouseholdPairMoneySoFar, HouseholdPairPaidSoFar;
 
         public SimScratch(SimState state)
         {
@@ -241,6 +257,15 @@ namespace Sim.Core
             PairPopulation = new Fixed[pairs];
             RegionPopulation = new Fixed[state.Regions.Count];
             int groups = pairs * state.Data.Products.Count;
+            HouseholdMoney = new Fixed[markets.Count];
+            HouseholdPaid = new Fixed[markets.Count];
+            HouseholdByPair = new int[markets.Count];
+            HouseholdMoneySoFar = new Fixed[markets.Count];
+            HouseholdPaidSoFar = new Fixed[markets.Count];
+            HouseholdPairMoney = new Fixed[groups];
+            HouseholdPairPaid = new Fixed[groups];
+            HouseholdPairMoneySoFar = new Fixed[groups];
+            HouseholdPairPaidSoFar = new Fixed[groups];
             CappedMarket = new int[markets.Count];
             RestSupply = new Fixed[markets.Count];
             RestDemand = new Fixed[markets.Count];

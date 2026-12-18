@@ -23,6 +23,12 @@ public class ServicesTests
         Fixed total = Fixed.Zero;
         foreach (var c in world.Corporations.Cash)
             total += c;
+        foreach (var c in world.States.HouseholdCash)
+            total += c; // households pay from their purses (3.3a)
+        foreach (var b in world.Nations.Budget)
+            total += b; // and the state pays the public share of their use,
+        foreach (var b in world.Scratch.PublicServicesPaid)
+            total -= b; // charged to its budget later in the day (NationBudgets)
         return total;
     }
 
@@ -96,7 +102,7 @@ public class ServicesTests
     [Fact]
     public void WithoutTheStandIn_MoneyOnlyMovesBetweenCorporations()
     {
-        // Short or not, firms' payments are exactly what providers receive.
+        // Short or not, what firms, households and the state pay is exactly what providers receive.
         foreach (int times in new[] { 0, 3 })
         {
             var world = SmallWorld();
