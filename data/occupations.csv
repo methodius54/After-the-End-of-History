@@ -1,0 +1,13 @@
+# Per-occupation household rules (Phase 1 spec 7.2), in Occupation enum order.
+# saving_rate: share of income after needs saved (before the nation's modifier, SPEC-031).
+# needs_multiplier: the needs basket a head, × Appendix E (capitalists 1.2).
+id,saving_rate,needs_multiplier
+farmers,0.05,1
+labourers,0.05,1
+service_workers,0.05,1
+skilled,0.10,1
+military,0.10,1
+officials,0.15,1
+professionals,0.20,1
+technologists,0.25,1
+capitalists,0.40,1.2

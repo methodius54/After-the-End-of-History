@@ -16,7 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 (see Resolved). Open: SPEC-033.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 on 2026-12-17 (see Resolved). Open: SPEC-033.
 
 ### SPEC-033: demographic transition in the real start state
 
@@ -45,6 +45,12 @@ All resolved on 2026-12-13 in the design sessions. Where the two documents diffe
 | SPEC-014: telecoms network numbers | Resolved 2026-12-13 from the spec's own definitions, following its intent: a level is 2,740 money units of output a day at reference price and the telecoms operator makes 2,740 units, so a telecom unit's reference price is 1.00; the batch rule (at least 10 money units) gives 10. The daily price rate is 2%, as for compute (a guess, tune in playtests). In `data/products.csv` |
 | SPEC-015: the sim calendar | Decided by the user 2026-12-13: a sim month is 30 ticks, a quarter 90, a year 360. Jobs stagger by `id % 30 == tick % 30` (monthly), `id % 90 == tick % 90` (quarterly) and `id % 360 == tick % 360` (yearly), where `id` is the state id or, for corporation jobs, the corporation id. The displayed calendar maps ticks to dates |
 | SPEC-016: Phase 1 scope, exit test and map | Decided by the user 2026-12-13: the consolidated spec defines Phase 1 (it replaces the `design.md` roadmap entry; no Unity work in Phase 1), built in the spec's section 19 order as milestones, each with its own exit check. Systems are built and tested on the generated test world, extended with nations, the 26 regions and establishments; the real 2037 Earth start state is separate work |
+
+### Resolved 2026-12-17
+
+| Spec | Answer |
+| --- | --- |
+| SPEC-034: products inside spec 7.2's budget categories | User approved 2026-12-17 for the test world, noting that the real split between electricity and fuel (and the other services) should be fluid, responding to market conditions (spec 7.6's substitution is the start). `data/budget_products.csv`: energy 42% electricity, 58% refined fuel (the needs basket's $50 to $70); other services 50% business, 25% finance, 20% software and digital, 5% telecoms (OECD use per head: 7.2, 3.6, 3.0 and 0.65 lots); food is processed food; durables by spec 7.3 (cars 50%, electronics 25%, household goods 25%). Two implementation choices that serve 7.2's wording, flagged with it: shares are interpolated linearly between band anchors of $5k, $20k, $55k and $110k a head (the bands' middles, and $110k for the open top band), flat beyond the ends; and a goods category's 35% retail margin comes out of its own spending, so spending above needs adds up to income |
 
 ### Resolved 2026-12-16
 

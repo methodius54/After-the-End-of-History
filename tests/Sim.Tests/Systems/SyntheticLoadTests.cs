@@ -25,7 +25,7 @@ public class SyntheticLoadTests
             Assert.InRange(state.Pops.Wealth[i].Raw, 0, ten.Raw);
             Assert.InRange(state.Pops.Militancy[i].Raw, 0, ten.Raw);
             Assert.InRange(state.Pops.Consciousness[i].Raw, 0, ten.Raw);
-            Assert.True(state.Pops.Size[i] >= 1);
+            Assert.True(state.Pops.Size[i] >= 0); // 0 allowed (D1): a state with no jobs in an occupation has none of it (SG-025)
 
             if (IsInside(state.Pops.Wealth[i], ten)) wealthInside++;
             if (IsInside(state.Pops.Militancy[i], ten)) militancyInside++;

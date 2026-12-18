@@ -454,6 +454,8 @@ A major alone in its regions then gets HHI ≈ 1/N, so its markup term (0.5 × H
 
 Every good a pop buys carries a **35% retail and logistics margin**, bought as retail and logistics services. Services, housing, electricity and education carry none. Quantities are per head of the whole pop. Prices are the local market price, so the same basket costs more where services are dear.
 
+**Products inside the categories (SPEC-034, approved 2026-12-17 for the test world):** in `data/budget_products.csv`. Energy is split 42/58 between electricity and refined fuel, and other services 50/25/20/5 between business, finance, software and telecoms; the real split should respond to prices (7.6). Shares interpolate linearly between band anchors of $5k, $20k, $55k and $110k a head; a goods category's retail margin comes out of its own spending.
+
 **Savings rates** on income after needs: farmers, labourers, service workers 5%; military, skilled workers 10%; officials 15%; professionals 20%; technologists 25%; capitalists 40%. A nation modifier adds real household saving differences (China high, US low) and rises where the state funds little health and education. Rates rise 0.5 points per point of real deposit rate, and rise when confidence is low.
 
 **Portfolio of saving** by type (deposits / funds / housing shares): tier 1 (farmers, labourers, service workers) 70/20/10; tier 2 (skilled, military) 45/40/15; tier 3 (professionals, technologists, officials) 30/55/15; capitalists 10/20/5 plus direct stakes. Housing purchases need a mortgage (section 10.6).

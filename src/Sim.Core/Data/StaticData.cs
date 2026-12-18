@@ -19,6 +19,10 @@ namespace Sim.Core.Data
         public readonly GenerationTable Generations;
         public readonly NeedsTable Needs;
         public readonly CapitalClassTable CapitalClasses;
+        /// <summary>Budget shares above needs and their products (spec 7.2).</summary>
+        public readonly BudgetTable Budget;
+        /// <summary>Per-occupation household rules (spec 7.2), in <see cref="Occupation"/> order.</summary>
+        public readonly OccupationTable Occupations;
         /// <summary>Each generation's resolved recipe, derived from <see cref="Lines"/> and <see cref="Generations"/>.</summary>
         public readonly GenerationRecipeTable Recipes;
         /// <summary>The goods each building keeps in input stock, derived from the recipes.</summary>
@@ -27,8 +31,11 @@ namespace Sim.Core.Data
         public readonly NetworkTable Networks;
 
         public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
-            GenerationTable generations, NeedsTable needs, CapitalClassTable capitalClasses)
+            GenerationTable generations, NeedsTable needs, CapitalClassTable capitalClasses,
+            BudgetTable budget, OccupationTable occupations)
         {
+            Budget = budget;
+            Occupations = occupations;
             CapitalClasses = capitalClasses;
             Products = products;
             Buildings = buildings;
@@ -45,7 +52,13 @@ namespace Sim.Core.Data
             for (int p = 0; p < FirstService; p++)
                 if (products.Kind[p] == ProductKind.Service)
                     throw new System.ArgumentException("Service categories must come last in the product list.");
+            RetailProduct = System.Array.IndexOf(products.Id, "retail_logistics");
+            if (RetailProduct < 0)
+                throw new System.ArgumentException("The product list needs retail_logistics, which carries the retail margin (spec 7.2).");
         }
+
+        /// <summary>The retail and logistics service, which carries the 35% margin on goods (spec 7.2).</summary>
+        public readonly int RetailProduct;
 
         /// <summary>The first service category's product index; categories are the last <see cref="ServiceCount"/> products.</summary>
         public readonly int FirstService;
@@ -288,5 +301,48 @@ namespace Sim.Core.Data
             Product = new int[count];
             QtyPerPersonYear = new Fixed[count];
         }
+    }
+
+    /// <summary>
+    /// Marginal budget shares of spending above needs (Phase 1 spec 7.2): per category, one share
+    /// per income band (<see cref="Bands"/> columns, each column summing to 1); and the products
+    /// each category buys, by value (<c>budget_products.csv</c>, SPEC-034), grouped by category.
+    /// </summary>
+    public sealed class BudgetTable
+    {
+        /// <summary>Income bands: under $10k, $10–30k, $30–80k, over $80k a head a year.</summary>
+        public const int Bands = 4;
+
+        public readonly int Count;
+        public readonly string[] Id;
+        /// <summary>[category × <see cref="Bands"/> + band].</summary>
+        public readonly Fixed[] Share;
+        /// <summary>The category's first row in the product arrays, and how many rows it has.</summary>
+        public readonly int[] ProductStart;
+        public readonly int[] ProductCount;
+        /// <summary>Product rows, grouped by category.</summary>
+        public readonly int[] Product;
+        /// <summary>Share of the category's spending, by value; each category's rows sum to 1.</summary>
+        public readonly Fixed[] Split;
+
+        public BudgetTable(int count, int productRows)
+        {
+            Count = count;
+            Id = new string[count];
+            Share = new Fixed[count * Bands];
+            ProductStart = new int[count];
+            ProductCount = new int[count];
+            Product = new int[productRows];
+            Split = new Fixed[productRows];
+        }
+    }
+
+    /// <summary>Per-occupation household rules (Phase 1 spec 7.2), one row per <see cref="Occupation"/>.</summary>
+    public sealed class OccupationTable
+    {
+        /// <summary>Share of income after needs saved, before the nation's modifier.</summary>
+        public readonly Fixed[] SavingRate = new Fixed[DataCounts.Occupations];
+        /// <summary>Multiplier on the needs basket a head (capitalists 1.2).</summary>
+        public readonly Fixed[] NeedsMultiplier = new Fixed[DataCounts.Occupations];
     }
 }

@@ -168,6 +168,13 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** the stockpile step (targets, release and the `SetStockpileTarget` and release commands), and M6 for the budget and admin burden.
 - **How:** add targets and a release pass as supply in clearing; buy toward the target from surplus after the floor's buying; charge storage to the budget.
 
+### SG-025: the test world calibrated to fixed targets
+
+- **Where:** `src/Sim.Core/TestWorldCalibration.cs` (`TestWorldGenerator.Calibrate`, its targets and its filler products), called from `TestWorldGenerator.GenerateEstablishments`. Tagged.
+- **Why:** plan step 3.0, option A (the user left the option to Claude, 2026-12-17). Random placement sized by population employed 16% of the world's people, and once pops pay for what they buy (M3.3) most couldn't. The generator now solves the world backward from targets: 90% of each pop's labour force employed (about 44% of the population, the World Bank's world figure), wages scaled per nation to 55% of value added (OECD compensation ~53%), capitalists paid half of profit (D5); producers sized to pops' spending by the household rule (`Systems.Households`) plus firms' use; capital goods, military goods, construction and administration sized to fill the remaining jobs (investment, the state and exports, M4, M6 and M8); each state's occupations reshaped to its jobs. Measured on seeds 2037, 99 and 123456789: 44% employed, 55% labour share, 55% of jobs in services (world 51%), household spending 60% of value added (world ~57% of GDP), nothing short on day 1, no price moving more than 30% over an unshocked year. The world is richer than the real 2037 one ($280tn of value added against $150–200tn of GDP) because the recipes make about twice today's value added per worker. The targets and the filler list are test values; occupation sizes are outputs of the calibration, not data.
+- **Remove when:** the real 2037 start state (SPEC-016) provides population, employment, wages and capacity from data.
+- **How:** delete `TestWorldCalibration.cs` and its call, or keep it only for generated test worlds.
+
 ## Known limits
 
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
