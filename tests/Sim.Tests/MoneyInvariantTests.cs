@@ -35,7 +35,27 @@ public class MoneyInvariantTests
             Fixed change = Total(state) - before;
             Assert.True(change == state.Scratch.MoneyFromNowhere[0],
                 $"day {day}: money changed by {change}, but {state.Scratch.MoneyFromNowhere[0]} came from nowhere");
+            foreach (Fixed cash in state.States.HouseholdCash)
+                Assert.True(cash >= Fixed.Zero, $"day {day}: a purse is {cash}");
         }
+    }
+
+    [Fact]
+    public void BindingCap_HouseholdsPayTheCapFromTheirPurses()
+    {
+        // A cap 10% under the reference price on processed food: the stand-in is split per
+        // nation, and households in the capped nation pay the cap from their purses.
+        var state = TestWorldGenerator.Generate(TestData.Static, 2037, new TestWorldConfig { ProvinceCount = 300 });
+        int product = TestCommands.Product("processed_food");
+        var data = state.Data;
+        Fixed cap = data.Products.ReferencePrice[product] * data.Products.Batch[product] * Fixed.FromRatio(9, 10);
+        RunAndCheck(state, 60, new[] { Command.SetPriceCap(0, 0, 0, product, cap) });
+        Assert.True(state.Scratch.SlicesActive != 0, "the cap didn't split the stand-in");
+        bool binds = false;
+        int products = data.Products.Count;
+        for (int r = 0; r < state.Regions.Count; r++)
+            binds |= Sim.Core.Systems.Markets.BindingCap(state, 0, r * products + product) != Fixed.Zero;
+        Assert.True(binds, "the cap binds nowhere");
     }
 
     [Fact]
