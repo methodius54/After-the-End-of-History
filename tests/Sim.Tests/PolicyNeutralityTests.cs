@@ -20,9 +20,10 @@ public class PolicyNeutralityTests
     /// economy (markups now include 0.5 × HHI); re-recorded 2026-12-16 for SPEC-028's quality
     /// references (quality is saved; nothing reads it yet), and again the same day for its sourced
     /// use-per-head figures, and on 2026-12-17 for their 2022 value-added update and for step 3.0's
-    /// recalibrated test world. Update it only for such a change, and say so.
+    /// recalibrated test world, and for step 3.1's incomes (pops' new fields; wages and profit
+    /// paid to pops). Update it only for such a change, and say so.
     /// </summary>
-    private const ulong RecordedBefore25a = 0xB017593AADEBE5ABUL;
+    private const ulong RecordedBefore25a = 0x16618EA5161E706BUL;
 
     [Fact]
     public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()

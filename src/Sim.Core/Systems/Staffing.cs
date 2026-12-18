@@ -63,6 +63,28 @@ namespace Sim.Core.Systems
                         : (int)(target * supply[o] / demand[o]); // demand > supply ≥ 0, so demand > 0
                 }
             }
+
+            // Pass 3: each pop's share of its occupation's hires, by labour force, shared out
+            // exactly (cumulative), so the pops' Employed adds up to the establishments' staff.
+            System.Span<long> hired = stackalloc long[DataCounts.Occupations];
+            for (int e = first; e < first + buildings; e++)
+                for (int o = 0; o < DataCounts.Occupations; o++)
+                    hired[o] += est.Staff[e * DataCounts.Occupations + o];
+            System.Span<long> labourSoFar = stackalloc long[DataCounts.Occupations];
+            System.Span<long> givenSoFar = stackalloc long[DataCounts.Occupations];
+            for (int i = state.States.PopStart[stateId]; i < popEnd; i++)
+            {
+                int o = pops.Occupation[i];
+                if (supply[o] == 0)
+                {
+                    pops.Employed[i] = 0;
+                    continue;
+                }
+                labourSoFar[o] += (Fixed.FromInt(pops.Size[i]) * pops.WorkingShare[i]).ToLongTruncated();
+                long upTo = hired[o] * labourSoFar[o] / supply[o];
+                pops.Employed[i] = (int)(upTo - givenSoFar[o]);
+                givenSoFar[o] = upTo;
+            }
         }
 
         /// <summary>Sets one establishment's staff target at full capacity.</summary>

@@ -150,8 +150,26 @@ namespace Sim.Core
         public readonly Fixed[] PriorityDemand, OtherDemand, PriorityGrant, OtherGrant,
             PriorityOrderedSoFar, PriorityBoughtSoFar, OtherOrderedSoFar, OtherBoughtSoFar;
 
+        /// <summary>
+        /// Wages paid today by each state's establishments, by occupation: [state × occupation].
+        /// Written by Production, paid to pops by Incomes.
+        /// </summary>
+        public readonly Fixed[] WagesPaid;
+        /// <summary>Each corporation's cash before today's production, for its day's profit. Written by Production.</summary>
+        public readonly Fixed[] CashAtDayStart;
+        /// <summary>Profit paid out today to each nation's capitalist pops (D5). Written and read by Incomes.</summary>
+        public readonly Fixed[] Payout;
+        /// <summary>People in each nation's capitalist pops today, and a running total for the share-out. Incomes.</summary>
+        public readonly Fixed[] Capitalists, CapitalistsSoFar, PayoutSoFar;
+
         public SimScratch(SimState state)
         {
+            WagesPaid = new Fixed[state.States.Count * Data.DataCounts.Occupations];
+            CashAtDayStart = new Fixed[state.Corporations.Count];
+            Payout = new Fixed[state.NationCount];
+            Capitalists = new Fixed[state.NationCount];
+            CapitalistsSoFar = new Fixed[state.NationCount];
+            PayoutSoFar = new Fixed[state.NationCount];
             var establishments = state.Establishments;
             var markets = state.Markets;
             Offer = new Fixed[establishments.LineRowCount];

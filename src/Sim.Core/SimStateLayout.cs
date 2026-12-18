@@ -114,6 +114,28 @@ namespace Sim.Core
                     return $"state {k / DataCounts.Occupations} has a negative wage.";
             }
 
+            // Pops' employment matches establishments' staff, state by state and occupation by occupation.
+            int buildings = state.Data.Buildings.Count;
+            for (int s = 0; s < state.States.Count; s++)
+            {
+                for (int o = 0; o < DataCounts.Occupations; o++)
+                {
+                    long staff = 0, employed = 0;
+                    for (int b = 0; b < buildings; b++)
+                        staff += state.Establishments.Staff[(s * buildings + b) * DataCounts.Occupations + o];
+                    for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
+                    {
+                        if (state.Pops.Occupation[i] != o)
+                            continue;
+                        if (state.Pops.Employed[i] < 0 || state.Pops.Employed[i] > state.Pops.Size[i])
+                            return $"pop {i} has {state.Pops.Employed[i]} employed, outside 0 to its size {state.Pops.Size[i]}.";
+                        employed += state.Pops.Employed[i];
+                    }
+                    if (staff != employed)
+                        return $"state {s}: establishments employ {staff} {(Occupation)o}, but its pops say {employed}.";
+                }
+            }
+
             var corporations = state.Corporations;
             for (int c = 0; c < corporations.Count; c++)
             {
