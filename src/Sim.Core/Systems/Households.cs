@@ -23,7 +23,8 @@ namespace Sim.Core.Systems
     /// shares for the income per head, interpolated between band anchors. Every good carries the
     /// 35% retail and logistics margin, bought as retail services; housing, networks and services
     /// carry none. Within a budget category the margin comes out of the category's spending.
-    /// Housing cost first and debt service (7.2's steps 1 and 2) wait for M3.3 and M4–M5.
+    /// Housing is bought like any other product (its market price is the rent); debt service
+    /// (7.2's step 2) waits for M4–M5.
     /// </summary>
     public static class Households
     {
@@ -66,12 +67,34 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// A year's spending for <paramref name="people"/> people with <paramref name="income"/> (money
-        /// units a year, all of them together). Adds the quantities bought to
-        /// <paramref name="quantity"/> (one entry per product, units a year) at
-        /// <paramref name="unitPrice"/> (money units a unit, one per product). Allocates nothing.
+        /// units a year, all of them together), paying the full price of everything and with no
+        /// wealth effect. See the full overload.
         /// </summary>
         public static HouseholdBudget Spend(StaticData data, long people, Fixed income, Fixed tax,
-            Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, Span<Fixed> quantity)
+            Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, Span<Fixed> quantity) =>
+            Spend(data, people, income, tax, savingRate, needsMultiplier, unitPrice, ReadOnlySpan<Fixed>.Empty, Fixed.Zero, quantity);
+
+        /// <summary>
+        /// A year's spending for <paramref name="people"/> people with <paramref name="income"/> (money
+        /// units a year, all of them together). Adds the quantities used to
+        /// <paramref name="quantity"/> (one entry per product, units a year) at
+        /// <paramref name="unitPrice"/> (money units a unit, one per product). Allocates nothing.
+        /// <para>
+        /// <paramref name="payShare"/> (one per product, or empty for all 1) is the share of a
+        /// product's price the people pay themselves: below 1 for services under public
+        /// provision (spec 7.7). They use the needs basket and their budget shares' worth of it
+        /// but pay only that share, and the money the state's share frees is spent across the
+        /// categories by the same shares (renormalised), so "a high public share frees pop income".
+        /// </para>
+        /// <para>
+        /// <paramref name="wealthSpending"/> (money units a year) is spec 7.4's wealth effect: it
+        /// pays for needs if income falls short, then adds to spending above needs, and is never
+        /// saved.
+        /// </para>
+        /// </summary>
+        public static HouseholdBudget Spend(StaticData data, long people, Fixed income, Fixed tax,
+            Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, ReadOnlySpan<Fixed> payShare,
+            Fixed wealthSpending, Span<Fixed> quantity)
         {
             var budget = new HouseholdBudget();
             if (people <= 0)
@@ -79,20 +102,24 @@ namespace Sim.Core.Systems
             var products = data.Products;
             var needs = data.Needs;
             int retail = data.RetailProduct;
+            bool allPaid = payShare.IsEmpty;
             Fixed heads = Fixed.FromInt(people) * needsMultiplier;
+            Fixed available = income + wealthSpending;
 
-            // The needs basket's cost, margin included.
+            // The needs basket's cost to the people, margin included.
             Fixed cost = Fixed.Zero;
             for (int i = 0; i < needs.Count; i++)
             {
                 int p = needs.Product[i];
                 Fixed value = needs.QtyPerPersonYear[i] * heads * unitPrice[p];
+                if (!allPaid)
+                    value *= payShare[p];
                 cost += value;
                 if (CarriesMargin(products, p))
                     cost += value * RetailMargin;
             }
             budget.NeedsCost = cost;
-            budget.NeedsMet = cost <= income || cost == Fixed.Zero ? Fixed.One : income / cost;
+            budget.NeedsMet = cost <= available || cost == Fixed.Zero ? Fixed.One : available / cost;
 
             Fixed margin = Fixed.Zero;
             for (int i = 0; i < needs.Count; i++)
@@ -104,17 +131,34 @@ namespace Sim.Core.Systems
                     margin += qty * unitPrice[p] * RetailMargin;
             }
 
-            Fixed after = income - cost - tax;
+            Fixed after = available - cost - tax;
             if (after > Fixed.Zero)
             {
-                budget.Saving = after * savingRate;
+                Fixed fromIncome = income - cost - tax;
+                budget.Saving = fromIncome > Fixed.Zero ? fromIncome * savingRate : Fixed.Zero;
                 budget.AboveNeeds = after - budget.Saving;
                 Fixed perHead = income / Fixed.FromInt(people);
                 var table = data.Budget;
                 Fixed onePlusMargin = Fixed.One + RetailMargin;
+
+                // Under public provision the people pay part of a category: scale the amount so
+                // what they pay across all categories is their spending above needs.
+                Fixed amount = budget.AboveNeeds;
+                if (!allPaid)
+                {
+                    Fixed paid = Fixed.Zero;
+                    for (int c = 0; c < table.Count; c++)
+                    {
+                        Fixed share = BandShare(table, c, perHead);
+                        for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
+                            paid += share * table.Split[k] * payShare[table.Product[k]];
+                    }
+                    if (paid > Fixed.Zero)
+                        amount = budget.AboveNeeds / paid;
+                }
                 for (int c = 0; c < table.Count; c++)
                 {
-                    Fixed spend = BandSpend(table, c, perHead, budget.AboveNeeds);
+                    Fixed spend = BandSpend(table, c, perHead, amount);
                     for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
                     {
                         int p = table.Product[k];

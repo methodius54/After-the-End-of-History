@@ -128,6 +128,18 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>The stand-in buyer's demand today: base × reference ÷ price.</summary>
+        /// <summary>
+        /// What the state's households use of the row's service today: their purse's value of
+        /// use (<c>States.HouseholdDemand</c>) at today's price, in batches.
+        /// </summary>
+        public static Fixed HouseholdUse(SimState state, int row)
+        {
+            int categories = state.Data.ServiceCount;
+            int product = state.Data.FirstService + row % categories;
+            Fixed money = state.States.HouseholdDemand[row / categories * state.Data.Products.Count + product];
+            return money == Fixed.Zero ? Fixed.Zero : Fixed.MulDiv(money, state.Data.Products.Batch[product], state.Services.Price[row]);
+        }
+
         public static Fixed StandInDemand(SimState state, int row)
         {
             var services = state.Services;
@@ -185,7 +197,7 @@ namespace Sim.Core.Systems
             }
             for (int r = 0; r < services.Count; r++)
             {
-                Fixed standIn = StandInDemand(state, r);
+                Fixed standIn = StandInDemand(state, r) + HouseholdUse(state, r);
                 services.Demand[r * buyers + (int)ServiceBuyer.Pops] = standIn;
                 scratch.PoolDemand[Pool(state, r)] += standIn + services.Demand[r * buyers + (int)ServiceBuyer.Firms]
                     + services.Demand[r * buyers + (int)ServiceBuyer.State];
@@ -232,7 +244,17 @@ namespace Sim.Core.Systems
                 Fixed paidByState = publicUse == Fixed.Zero ? Fixed.Zero
                     : Fixed.MulDiv(publicUse * share, services.Price[r], data.Products.Batch[first + r % categories]);
                 scratch.PublicServicesPaid[state.States.Owner[r / categories]] += paidByState;
-                scratch.MoneyFromNowhere[0] += paidByOthers - paidByState;
+                // The households pay the private part of their own use from their purse (3.3a).
+                Fixed households = Fixed.Zero;
+                Fixed householdUse = pops == Fixed.Zero ? Fixed.Zero : HouseholdUse(state, r);
+                if (householdUse != Fixed.Zero)
+                {
+                    Fixed paidByPops = Fixed.MulDiv(pops * share, services.Price[r], data.Products.Batch[first + r % categories]);
+                    Fixed privatePart = Fixed.Max(Fixed.Zero, paidByPops - paidByState);
+                    households = Fixed.MulDiv(privatePart, householdUse, pops);
+                    state.States.HouseholdCash[r / categories] -= households;
+                }
+                scratch.MoneyFromNowhere[0] += paidByOthers - paidByState - households;
                 Fixed publicDemand = pops * services.ProvisionPublicShare[r] + services.Demand[r * buyers + (int)ServiceBuyer.State];
                 services.WaitingShare[r] = publicDemand == Fixed.Zero ? Fixed.Zero : Fixed.One - share;
             }

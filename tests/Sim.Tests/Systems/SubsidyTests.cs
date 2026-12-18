@@ -29,7 +29,7 @@ public class SubsidyTests
     private static Fixed Cost(SimState state, int product, SubsidyKind kind) =>
         state.Nations.PolicyCost[NationStore.SubsidyIndex(Nation, product, state.Data.Products.Count, kind)];
 
-    /// <summary>Corporations' cash and pops' deposits: since 3.1 half of a day's profit reaches capitalist pops.</summary>
+    /// <summary>Corporations' cash, pops' deposits and the household purses: since 3.1 half of a day's profit reaches capitalist pops.</summary>
     private static Fixed TotalCash(SimState state)
     {
         Fixed total = Fixed.Zero;
@@ -37,6 +37,8 @@ public class SubsidyTests
             total += cash;
         foreach (Fixed deposits in state.Pops.Deposits)
             total += deposits;
+        foreach (Fixed cash in state.States.HouseholdCash)
+            total += cash; // the month's spending moves from deposits into the purses (3.3a)
         return total;
     }
 
@@ -125,7 +127,9 @@ public class SubsidyTests
         for (int r = 0; r < with.Regions.Count; r++)
         {
             int m = r * products + product;
-            Fixed whole = Fixed.MulDiv(without.Markets.StandInBase[m], Markets.ReferenceBatchPrice(with, m), with.Markets.Price[m]);
+            // The unsplit buyer: the stand-in's base plus what households ordered (3.3a), at the market price.
+            Fixed whole = Fixed.MulDiv(without.Markets.StandInBase[m], Markets.ReferenceBatchPrice(with, m), with.Markets.Price[m])
+                + Fixed.MulDiv(with.Scratch.HouseholdMoney[m], with.Data.Products.Batch[product], with.Markets.Price[m]);
             Fixed sliced = Markets.StandInDemand(with, m);
             Assert.InRange((sliced - whole).Raw, -10, whole.Raw / 1000 + 10);
         }

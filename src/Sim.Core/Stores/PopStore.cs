@@ -72,6 +72,11 @@ namespace Sim.Core.Stores
         /// smoothed over a month. Written by <c>Systems.Incomes</c>.
         /// </summary>
         public readonly Fixed[] Income;
+        /// <summary>
+        /// What the pop put into its state's household purse this month, money units (SPEC-032).
+        /// Written by <c>Systems.Spending</c>, which refunds the purse's leftover by it.
+        /// </summary>
+        public readonly Fixed[] Contribution;
         /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder used by the synthetic load until M3.</summary>
         public readonly Fixed[] Wealth;
         /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder scale until M3 (the spec's is 0 to 100).</summary>
@@ -98,6 +103,7 @@ namespace Sim.Core.Stores
             EmploymentStatusShare = new Fixed[count * DataCounts.EmploymentStatuses];
             Deposits = new Fixed[count];
             Income = new Fixed[count];
+            Contribution = new Fixed[count];
             Wealth = new Fixed[count];
             Militancy = new Fixed[count];
             Consciousness = new Fixed[count];
@@ -125,6 +131,7 @@ namespace Sim.Core.Stores
             visitor.Array("Pops.MonthsUnemployed", MonthsUnemployed);
             visitor.Array("Pops.Underemployed", Underemployed);
             visitor.Array("Pops.EmploymentStatusShare", EmploymentStatusShare);
+            visitor.Array("Pops.Contribution", Contribution);
         }
     }
 }

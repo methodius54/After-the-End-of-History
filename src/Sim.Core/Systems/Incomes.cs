@@ -19,7 +19,7 @@ namespace Sim.Core.Systems
     /// <para>
     /// Every payment is shared out cumulatively, so the pops receive exactly what was paid. Money
     /// goes into <c>Pops.Deposits</c> (plain cash until banks, M4); <c>Pops.Income</c> follows the
-    /// day's receipts (before income tax) as a yearly rate, smoothed over a month. Military pops
+    /// day's receipts (after income tax, withheld at source) as a yearly rate, smoothed over a month. Military pops
     /// are paid from the defence budget (M6), so they get nothing from work yet.
     /// </para>
     /// <para>
@@ -222,8 +222,8 @@ namespace Sim.Core.Systems
                         scratch.PayoutSoFar[nation] = upTo;
                     }
                     pops.Deposits[i] += received;
-                    // Income is before income tax (spec 7.2 takes tax out of it when budgeting).
-                    pops.Income[i] = Fixed.FromRaw(pops.Income[i].Raw + (checked((received + tax).Raw * SimCalendar.TicksPerYear) - pops.Income[i].Raw) / IncomeSmoothingDays);
+                    // Income is after income tax, which is withheld here: what the pop budgets with (3.3a).
+                    pops.Income[i] = Fixed.FromRaw(pops.Income[i].Raw + (checked(received.Raw * SimCalendar.TicksPerYear) - pops.Income[i].Raw) / IncomeSmoothingDays);
                 }
             }
         }

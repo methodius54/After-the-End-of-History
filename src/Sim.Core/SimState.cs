@@ -76,7 +76,7 @@ namespace Sim.Core
             NationCount = counts.Nations;
             Random = random ?? throw new ArgumentNullException(nameof(random));
             Regions = new RegionStore(counts.Regions);
-            States = new StateStore(counts.States);
+            States = new StateStore(counts.States, data.Products.Count);
             Provinces = new ProvinceStore(counts.Provinces);
             Pops = new PopStore(counts.Pops);
             Slots = new SlotStore(counts.Slots);

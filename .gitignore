@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Raw data downloads (large; see docs/data-sources/README.md for what each is and where to get it)
 docs/data-sources/raw/
+
+# Claude Code worktrees for parallel sessions
+.claude/worktrees/

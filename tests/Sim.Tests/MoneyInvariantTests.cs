@@ -6,7 +6,7 @@ namespace Sim.Tests;
 
 /// <summary>
 /// The M3 money invariant (docs/phase1-plan.md): every day, pops' deposits + corporations' cash +
-/// nations' budgets change only by the money that entered from nowhere (the stand-in buyer,
+/// nations' budgets + the household purses change only by the money that entered from nowhere (the stand-in buyer,
 /// SG-012). Wages, payouts, taxes, benefits, pensions, subsidies and the public share of
 /// services all move money between accounts.
 /// </summary>
@@ -21,6 +21,8 @@ public class MoneyInvariantTests
             total += deposits;
         foreach (Fixed budget in state.Nations.Budget)
             total += budget;
+        foreach (Fixed cash in state.States.HouseholdCash)
+            total += cash;
         return total;
     }
 
@@ -44,12 +46,13 @@ public class MoneyInvariantTests
     }
 
     [Theory]
-    [InlineData(SubsidyKind.Producer)]
-    [InlineData(SubsidyKind.ConsumerFirms)]
-    public void Subsidies_ArePaidFromTheBudget(SubsidyKind kind)
+    [InlineData(SubsidyKind.Producer, "steel")]
+    [InlineData(SubsidyKind.ConsumerFirms, "steel")]
+    [InlineData(SubsidyKind.ConsumerPops, "processed_food")] // charged to the budget since 3.3a
+    public void Subsidies_ArePaidFromTheBudget(SubsidyKind kind, string product)
     {
         var state = TestWorldGenerator.Generate(TestData.Static, 2037, new TestWorldConfig { ProvinceCount = 300 });
-        var command = Command.SetSubsidy(0, 0, 0, TestCommands.Product("steel"), kind, Fixed.FromRatio(1, 5));
+        var command = Command.SetSubsidy(0, 0, 0, TestCommands.Product(product), kind, Fixed.FromRatio(1, 5));
         RunAndCheck(state, 60, new[] { command });
         Fixed cost = Fixed.Zero;
         foreach (Fixed c in state.Nations.PolicyCost)

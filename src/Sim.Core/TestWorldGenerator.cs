@@ -359,6 +359,7 @@ namespace Sim.Core
             StartAtMarkupEquilibrium(state);
             GenerateAllocationRegimes(state);
             GenerateFiscalPolicies(state);
+            SeedHouseholds(state); // STOPGAP(SG-025)
         }
 
         /// <summary>
@@ -508,6 +509,7 @@ namespace Sim.Core
                 markets.FillRatio[m] = Fixed.One; // as if yesterday every market cleared
 
             int housing = Systems.Markets.HousingProduct(data.Products);
+            System.Array.Clear(markets.StandInBase, markets.RegionalCount, markets.Count - markets.RegionalCount); // so this can run again (SeedHouseholds)
             for (int e = 0; e < state.Establishments.Count; e++)
             {
                 Fixed utilisation = Systems.Production.Utilisation(state, e);
@@ -599,6 +601,7 @@ namespace Sim.Core
             }
             var madeSoFar = new Fixed[pools];
             var givenSoFar = new Fixed[pools];
+            System.Array.Clear(services.StandInBase, 0, services.Count); // so this can run again (SeedHouseholds)
             for (int r = 0; r < services.Count; r++)
             {
                 int pool = Systems.Services.Pool(state, r);

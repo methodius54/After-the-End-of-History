@@ -27,6 +27,22 @@ public class IncomesTests
         return world;
     }
 
+    /// <summary>
+    /// One day's daily systems with deposits cleared first, so each pop's deposits afterwards
+    /// are that day's receipts (the world starts with savings, and the monthly budget would
+    /// move some into the purse).
+    /// </summary>
+    private static void PayDay(SimState world)
+    {
+        Array.Clear(world.Pops.Deposits);
+        Production.Daily(world);
+        Markets.Daily(world);
+        Services.Daily(world);
+        Spending.Daily(world);
+        Incomes.Daily(world);
+        NationBudgets.Daily(world);
+    }
+
     private static int NationOf(SimState world, int pop) =>
         world.States.Owner[world.Provinces.State[world.Pops.Province[pop]]];
 
@@ -48,7 +64,7 @@ public class IncomesTests
     public void Wages_ReachTheEmployedPops_Exactly()
     {
         var world = UntaxedWorld();
-        SimTick.Run(world);
+        PayDay(world);
         var received = new Fixed[world.States.Count * O];
         for (int i = 0; i < world.Pops.Count; i++)
             if (world.Pops.Occupation[i] != (byte)Occupation.Capitalists)
@@ -73,7 +89,7 @@ public class IncomesTests
     public void HalfOfEachPositiveProfit_GoesToTheNationsCapitalists_BySize()
     {
         var world = UntaxedWorld();
-        SimTick.Run(world);
+        PayDay(world);
         var scratch = world.Scratch;
         var expected = new Fixed[world.NationCount];
         var people = new long[world.NationCount];
@@ -171,8 +187,8 @@ public class IncomesTests
     [Fact]
     public void TenYears_StayInRange()
     {
-        // No spending until 3.3, so deposits only grow; they must stay non-negative and the
-        // employment bookkeeping consistent.
+        // Pops spend from deposits (3.3a); they must stay non-negative and the employment
+        // bookkeeping consistent.
         var world = SmallWorld();
         for (int day = 0; day < 10 * SimCalendar.TicksPerYear; day++)
             SimTick.Run(world);
@@ -259,8 +275,8 @@ public class IncomesTests
         var world = UntaxedWorld();
         world.Nations.IncomeTaxTopRate[0] = Fixed.FromRatio(40, 100);
         var gross = UntaxedWorld();
-        SimTick.Run(world);
-        SimTick.Run(gross);
+        PayDay(world);
+        PayDay(gross);
         bool checkedOne = false;
         for (int i = 0; i < world.Pops.Count; i++)
         {
