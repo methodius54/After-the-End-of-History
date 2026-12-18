@@ -60,7 +60,8 @@ public class TestWorldCalibrationTests
             if (o == (int)Occupation.Capitalists)
                 continue;
             int s = world.Provinces.State[world.Pops.Province[i]];
-            Fixed perHead = world.Pops.WorkingShare[i] * TestWorldGenerator.TargetEmployment * world.States.Wage[s * occupations + o];
+            Fixed notSeeking = world.Pops.EmploymentStatusShare[i * DataCounts.EmploymentStatuses + (int)EmploymentStatus.NotSeeking];
+            Fixed perHead = world.Pops.WorkingShare[i] * (Fixed.One - notSeeking) * TestWorldGenerator.TargetEmployment * world.States.Wage[s * occupations + o];
             working += world.Pops.Size[i];
             if (perHead >= Fixed.FromRatio(1_456, 1_000))
                 covered += world.Pops.Size[i];

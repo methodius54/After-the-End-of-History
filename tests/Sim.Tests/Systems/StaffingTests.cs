@@ -205,7 +205,7 @@ public class StaffingTests
     public void Staff_EqualsTargetWhenLabourIsPlentiful()
     {
         var world = WorldWithOneLine("farm/main", 0, F("0.01"), Fixed.Zero, Fixed.Zero);
-        Staffing.WeeklyState(world, 0);
+        Staffing.FillAtOnce(world, 0);
         Assert.Equal(2_400, Staff(world, "farm", Occupation.Farmers));
     }
 
@@ -217,12 +217,12 @@ public class StaffingTests
         int l = Line("machinery_works/main");
         world.Establishments.Capital[l * DataCounts.GenerationsPerLine] =
             F("50") * Data.CapitalClasses.Kappa[Data.Lines.CapitalClass[l]] * Fixed.FromInt(CapitalClassTable.MoneyUnitsPerLevelYear);
-        Staffing.WeeklyState(world, 0);
+        Staffing.FillAtOnce(world, 0);
 
         long supply = 0;
         for (int i = world.States.PopStart[0]; i < world.States.PopStart[0] + world.States.PopCount[0]; i++)
             if (world.Pops.Occupation[i] == (byte)Occupation.Skilled)
-                supply += (Fixed.FromInt(world.Pops.Size[i]) * world.Pops.WorkingShare[i]).ToLongTruncated();
+                supply += Labour.LabourForceFromShares(world.Pops, i);
         long farmWants = Target(world, "farm", Occupation.Skilled), worksWants = Target(world, "machinery_works", Occupation.Skilled);
         Assert.True(farmWants + worksWants > supply, "the test needs a shortage of skilled workers");
 

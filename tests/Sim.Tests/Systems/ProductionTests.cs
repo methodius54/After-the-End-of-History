@@ -45,7 +45,7 @@ public class ProductionTests
         world.Establishments.AutomationDisplacement[e] = ad;
         world.Establishments.AutomationAugmentation[e] = ag;
         for (int s = 0; s < world.States.Count; s++)
-            Staffing.WeeklyState(world, s);
+            Staffing.FillAtOnce(world, s);
         return (world, e);
     }
 

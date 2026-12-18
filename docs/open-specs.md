@@ -16,7 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17 (see Resolved). Open: SPEC-033.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17 (see Resolved). Open: SPEC-033, SPEC-036.
 
 ### SPEC-033: demographic transition in the real start state
 
@@ -24,6 +24,26 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
 - **Why it blocks:** nothing yet. The test world uses SPEC-029's fixed rates, a stopgap the user accepted 2026-12-16 on the condition that the real world gets a demographic transition. It blocks the real start state's demography.
 - **An answer must include:** what drives the birth rate (income, education, urbanisation, religion, healthcare quality) and how strongly; the death rate's base by age share and its link to the healthcare outcome (spec 4.2) and shortfalls (7.5); how the working and retired shares move; per-nation 2037 starting values and where they come from.
 - **Starting point:** UN World Population Prospects (crude birth and death rates, age structure, projections to 2100) as calibration targets; the spec already has modifiers from unmet needs (7.5) and healthcare (4.2).
+
+### SPEC-036: labour turnover and re-entry to the labour force
+
+*Raised 2026-12-18 by M3 lane B (step 3.4a); a proposal for the user to decide.*
+
+- **Question:** spec 8.2–8.3 move people out of jobs only by layoffs (loss-making, unpaid wages, inventory over cap; step 3.4b), and out of the labour force after 12 months unemployed (2% a month). Nothing brings the not-seeking back, and in a steady economy nobody quits or is let go. Step 3.4a's 10-year run (seed 2037, no shocks) shows the result: no hires at rest, spells growing without limit, and the long-term unemployed draining out of the labour force. Unemployment falls from 7.9% to 1.5% and participation from 76.9% to 71.8% of working age, a one-way drift with no real-world counterpart (a real economy at rest keeps a roughly stable natural rate through churn).
+- **Why it blocks:** nothing is built on it yet. Step 3.4a follows the spec as written. It matters for M3's exit check (unemployment rising after an automation shock, then partly recovering) and for the benefit and politics rules that read spell length.
+- **Options:**
+  - **A. Turnover and re-entry (realistic).** Each month a separation rate s of the employed leave their jobs (quits, ends of contracts, small-firm closures the sim doesn't model), becoming unemployed and opening vacancies at their establishments, so matching runs every month at rest. Not-seeking people of working age re-enter at a rate rising with the state's vacancies ÷ unemployed. Anchors: US JOLTS total separations about 3.5–4% of employment a month (layoffs about 1%, quits about 2.3%); euro-area flows are about half the US's (*estimate*: 2% a month). Re-entry: US flows from not-in-labour-force to the labour force are about 3–4% a month of the not-in-labour-force who say they want a job (BLS gross flows).
+    - *Agency:* job-search services and labour-market policy (later levers) act on real flows.
+    - *Verisimilitude:* a stable natural rate, spells that settle, recoveries after shocks.
+    - *Materialism:* participation follows labour demand.
+    - *Performance:* about the cost of matching, already monthly (estimate under +0.1 ms a day).
+    - *State:* no new field; s and the re-entry rate go in data per nation.
+  - **B. Re-entry only.** Keep no turnover, but let not-seeking people return when a state has vacancies.
+    - Fixes the drift, but at rest there are no hires, so spells still grow and benefits run out for everyone.
+    - Cheaper. Less realistic: no churn and no frictional unemployment.
+  - **C. Spec as written.** Accept the one-way drift until a later milestone.
+- **Recommendation:** A, with s = 3% a month for the US, 2% for Europe, 2.5% for China and Russia (*estimates*, in data), and re-entry at 3% a month × min(1, V ÷ U) of the working-age not-seeking. What would change it: if the per-state flows prove costly, s could apply per state and occupation rather than per pop.
+- **Check:** a 20-year unshocked run holds unemployment within ±1 point of its year-1 value and participation within ±2 points; after a 10% automation shock in one sector, unemployment in that state rises, then falls back at least halfway within 2 years.
 
 ## Resolved
 

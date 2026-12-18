@@ -114,7 +114,29 @@ namespace Sim.Core
                     return $"state {k / DataCounts.Occupations} has a negative wage.";
             }
 
-            // Pops' employment matches establishments' staff, state by state and occupation by occupation.
+            // Pops' labour counts are in range.
+            var pops = state.Pops;
+            for (int i = 0; i < pops.Count; i++)
+            {
+                if (pops.Employed[i] < 0 || pops.Unemployed[i] < 0 || (long)pops.Employed[i] + pops.Unemployed[i] > pops.Size[i])
+                    return $"pop {i} has {pops.Employed[i]} employed and {pops.Unemployed[i]} unemployed, outside 0 to its size {pops.Size[i]}.";
+                if (pops.Underemployed[i] < 0 || pops.Underemployed[i] > pops.Employed[i]
+                    || (pops.Underemployed[i] > 0 && state.Data.Occupations.Fallback[pops.Occupation[i]] < 0))
+                    return $"pop {i} has {pops.Underemployed[i]} underemployed of {pops.Employed[i]} employed.";
+                Fixed statuses = Fixed.Zero;
+                for (int k = 0; k < DataCounts.EmploymentStatuses; k++)
+                {
+                    Fixed share = pops.EmploymentStatusShare[i * DataCounts.EmploymentStatuses + k];
+                    if (share < Fixed.Zero)
+                        return $"pop {i} has a negative employment status share.";
+                    statuses += share;
+                }
+                if (statuses != Fixed.One)
+                    return $"pop {i}'s employment status shares add up to {statuses}, not 1.";
+            }
+
+            // Pops' job holders match establishments' staff, state by state and job occupation by
+            // job occupation (underemployed people hold their occupation's fallback jobs).
             int buildings = state.Data.Buildings.Count;
             for (int s = 0; s < state.States.Count; s++)
             {
@@ -124,13 +146,7 @@ namespace Sim.Core
                     for (int b = 0; b < buildings; b++)
                         staff += state.Establishments.Staff[(s * buildings + b) * DataCounts.Occupations + o];
                     for (int i = state.States.PopStart[s]; i < state.States.PopStart[s] + state.States.PopCount[s]; i++)
-                    {
-                        if (state.Pops.Occupation[i] != o)
-                            continue;
-                        if (state.Pops.Employed[i] < 0 || state.Pops.Employed[i] > state.Pops.Size[i])
-                            return $"pop {i} has {state.Pops.Employed[i]} employed, outside 0 to its size {state.Pops.Size[i]}.";
-                        employed += state.Pops.Employed[i];
-                    }
+                        employed += Systems.Labour.JobHolders(state.Data, pops, i, o);
                     if (staff != employed)
                         return $"state {s}: establishments employ {staff} {(Occupation)o}, but its pops say {employed}.";
                 }

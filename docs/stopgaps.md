@@ -61,13 +61,6 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Remove when:** the real start state (SPEC-016) computes base automation per nation.
 - **How:** read base automation per nation from scenario data and delete the copy.
 
-### SG-010: staff hired straight from the state's labour force
-
-- **Where:** `Staffing.WeeklyState` in `src/Sim.Core/Systems/Staffing.cs` (tagged).
-- **Why:** the labour market (spec 8.3: vacancies, matching, wages, education eligibility, employment status) is M3. Until then each occupation's labour force in a state (size × working share) is shared among the state's establishments in proportion to their targets, capped at the target. No one moves between states, and wages don't affect who is hired.
-- **Remove when:** M3's labour matching replaces the hiring pass.
-- **How:** keep the target pass; replace the hiring pass with the M3 matcher.
-
 ### SG-012: the stand-in final buyer
 
 - **Where:** `MarketStore.StandInBase` (`src/Sim.Core/Stores/MarketStore.cs`), `Markets.StandInDemand` and `Markets.UpdatePrices` (`src/Sim.Core/Systems/Markets.cs`), and `TestWorldGenerator.InitialiseMarkets` (all tagged).
@@ -168,17 +161,41 @@ Temporary workarounds, placeholders and pinned versions: things we chose to do f
 - **Why:** plan step 3.0, option A (the user left the option to Claude, 2026-12-17). Random placement sized by population employed 16% of the world's people, and once pops pay for what they buy (M3.3) most couldn't. The generator now solves the world backward from targets: 90% of each pop's labour force employed (about 44% of the population, the World Bank's world figure), wages scaled per nation to 55% of value added (OECD compensation ~53%), capitalists paid half of profit (D5); producers sized to pops' spending by the household rule (`Systems.Households`) plus firms' use; capital goods, military goods, construction and administration sized to fill the remaining jobs (investment, the state and exports, M4, M6 and M8); each state's occupations reshaped to its jobs. Measured on seeds 2037, 99 and 123456789: 44% employed, 55% labour share, 55% of jobs in services (world 51%), household spending 60% of value added (world ~57% of GDP), nothing short on day 1, no price moving more than 30% over an unshocked year. The world is richer than the real 2037 one ($280tn of value added against $150–200tn of GDP) because the recipes make about twice today's value added per worker. The targets and the filler list are test values; occupation sizes are outputs of the calibration, not data.
 - **Remove when:** the real 2037 start state (SPEC-016) provides population, employment, wages and capacity from data.
 - **How:** delete `TestWorldCalibration.cs` and its call, or keep it only for generated test worlds.
+- **Also (step 3.4a):** the calibration staffs establishments at once (`Staffing.FillAtOnce`, the old SG-010 hiring pass), from each pop's labour force at its status shares (working age × (1 − not seeking)); the running sim hires through `Systems.Labour`. The test world's working share was raised from 0.45–0.55 to 0.58–0.68 (real working-age shares are near 65%) so that spec 8.2's 20–26% not seeking leaves about the same labour force (decided by the user 2026-12-17).
 
-### SG-030: benefits without a duration limit; all work formal
+### SG-026: one matching efficiency for every labour market
 
-- **Where:** `Systems.Incomes` (`src/Sim.Core/Systems/Incomes.cs`) and `Nations.BenefitMonths` (`src/Sim.Core/Stores/NationStore.cs`), tagged. (SG-026 to SG-029 are left to M3 lane B.)
-- **Why:** step 3.2 pays unemployment benefits and collects payroll and income tax, but pops have no unemployment spells (`Pops.MonthsUnemployed`) or employment status shares until step 3.4 (lane B). Every unemployed person (labour force − employed) draws the benefit indefinitely, and all work is formal: payroll tax on every wage and full income-tax compliance (spec 13.1's formal 100%, self-employed 70%, gig 30%, informal 0%). Collection efficiency (spec 13.1, admin coverage 5.6) is 1 until M6. On the test world this overstates benefits where real spells are short (US 6 months) and revenue where informal work is large (China).
-- **Remove when:** 3.4 tracks spells and status shares; M6 for collection efficiency.
-- **How:** limit the benefit to the unemployed within `BenefitMonths`; levy payroll tax on formal wages only and income tax by each status's compliance; scale by collection efficiency.
+- **Where:** `Labour.MatchingEfficiency` in `src/Sim.Core/Systems/Labour.cs` (tagged).
+- **Why:** spec 8.3 sets m = 0.6, raised by job-search services and platforms and lowered by education-job mismatch, with no numbers for either.
+- **Remove when:** a spec gives the modifiers (platform corporations arrive in M4).
+- **How:** compute m per state and occupation from the modifiers.
+
+### SG-027: staff above target lose their jobs at once
+
+- **Where:** `Staffing.WeeklyState` in `src/Sim.Core/Systems/Staffing.cs` (tagged).
+- **Why:** step 3.4a builds matching before layoffs. Until 3.4b, an establishment whose target falls (automation, lost capital) releases the excess the same week, by headcount across the pops holding those jobs, with no severance and no regard to who was hired last.
+- **Remove when:** step 3.4b (layoffs: 10% of staff a week, last hired first, union halving, severance).
+- **How:** replace the release with 3.4b's layoff rule.
+
+### SG-028: no gig work
+
+- **Where:** `TestWorldGenerator.MajorStatusShares` in `src/Sim.Core/TestWorldGenerator.cs` (tagged).
+- **Why:** gig and platform work needs platform corporations (M4, plan step 3.4). Spec 8.2's starting gig shares (US 5%, Europe 3%, China 10%, Russia 3%) are counted as formal work, and nobody moves into gig work.
+- **Remove when:** platform corporations (M4).
+- **How:** start from the spec's gig shares and let people losing formal jobs move into gig work.
+
+### SG-030: taxes collected in full (no collection efficiency)
+
+- **Where:** `Systems.Incomes` (`src/Sim.Core/Systems/Incomes.cs`), tagged. (SG-026 to SG-029 are M3 lane B's.)
+- **Why:** spec 13.1 scales every tax by collection efficiency = (1 − 0.5 × (1 − admin coverage)) × compliance, with friction lowering compliance (5.10). Admin coverage and friction arrive with M6, so collection efficiency is 1: payroll and income tax are collected at their compliance by employment status alone.
+- **Narrowed 2026-12-17 (step 3.4a, lane B):** benefits go only to `Pops.Unemployed` still within `Nations.BenefitMonths` (read from each pop's average spell, `Labour.ShareWithin`); payroll tax falls on formal wages only; income tax is scaled by each status's compliance (`data/employment_statuses.csv`: formal 100%, self-employed 70%, gig 30%, informal 0%).
+- **Remove when:** M6 (admin coverage, friction).
+- **How:** multiply each tax by the nation's collection efficiency.
 
 ## Known limits
 
 - **Daily taxes and transfers over every pop (step 3.2).** `Systems.Incomes` now also withholds income tax and pays benefits and pensions per pop each day: 1.07 ms a day on the dev machine (0.40 in 3.1). Benefits and pensions could be paid monthly per state (a thirtieth of the pops a day) if the daily budget tightens; `Pops.Income` would then need the transfers smoothed separately.
+- **Moving people between pops must carry every per-pop field (step 3.4a).** A change of occupation is a move between pops (D1), done by `Labour.MovePeople`: deposits and income move per head, and education, working, retired and status shares are recomputed. A new per-pop field that belongs to people, such as money, debts or contributions, must be handled there too, or a move leaves it behind. Retraining and mobility (3.6) will reuse it.
 - **Daily income loop over every pop (step 3.1).** `Systems.Incomes` visits all ~90,000 pops a day (0.40 ms on the dev machine), unlike the monthly pop jobs. Paying monthly would need a saved per-state wage accumulator. Revisit if the daily budget tightens.
 - **A day's profit is the change in a corporation's cash (step 3.1).** That counts stock building as a loss and run-downs as gains (they even out over a year: the payout measured 1.000 × half of positive net profit on the test world). Once M4 adds investment, loans and share issues, cash change stops being profit, and the payout must use a profit figure instead.
 These aren't stopgaps (nothing to remove), but they limit how far the current design scales. Revisit them when a feature runs into one.
@@ -200,6 +217,14 @@ These aren't stopgaps (nothing to remove), but they limit how far the current de
 - **Stagger balances states, not pops.** Weekly and monthly buckets each hold a fixed share of states, but states have different pop counts, so some days do more work than others.
 
 ## Resolved
+
+### SG-010: staff hired straight from the state's labour force (resolved 2026-12-17)
+
+- **Where:** `Staffing.WeeklyState` in `src/Sim.Core/Systems/Staffing.cs` (tagged).
+- **Why:** the labour market (spec 8.3: vacancies, matching, wages, education eligibility, employment status) is M3. Until then each occupation's labour force in a state (size × working share) is shared among the state's establishments in proportion to their targets, capped at the target. No one moves between states, and wages don't affect who is hired.
+- **Remove when:** M3's labour matching replaces the hiring pass.
+- **How:** keep the target pass; replace the hiring pass with the M3 matcher.
+- **Replaced by:** `Systems.Labour` (step 3.4a): monthly matching per state and job occupation, hires = min(V, A, ⌊0.6 √(A V)⌋), own occupation first, then qualified people from other occupations (moving up into a better-paid occupation's pop, or underemployed in their fallback job); `Pops.Unemployed`, `MonthsUnemployed`, `Underemployed`. The old pass survives as `Staffing.FillAtOnce` for building the test world only (SG-025).
 
 ### SG-011: wages reach no pop (resolved 2026-12-17)
 

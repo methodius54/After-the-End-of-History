@@ -111,6 +111,7 @@ public class SimTickTests
                 {
                     Sim.Core.Systems.SyntheticLoad.MonthlyState(naive, s);
                     Sim.Core.Systems.Contracts.MonthlyState(naive, s);
+                    Sim.Core.Systems.Labour.MonthlyState(naive, s);
                 }
             }
             for (int c = 0; c < naive.Corporations.Count; c++)
