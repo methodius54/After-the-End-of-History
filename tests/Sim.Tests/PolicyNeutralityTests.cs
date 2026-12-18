@@ -23,7 +23,7 @@ public class PolicyNeutralityTests
     /// recalibrated test world, and for step 3.1's incomes (pops' new fields; wages and profit
     /// paid to pops), and for 3.2's budgets (taxes, benefits, pensions), and for 3.4a's labour market (matching, status shares, a quarter of working age not seeking work), and for 3.3a's spending (household purses; the stand-in shrunk by what households buy). Update it only for such a change, and say so.
     /// </summary>
-    private const ulong RecordedBefore25a = 0x0000000000000000UL;
+    private const ulong RecordedBefore25a = 0xC518F5708DEB7A7FUL;
 
     [Fact]
     public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()

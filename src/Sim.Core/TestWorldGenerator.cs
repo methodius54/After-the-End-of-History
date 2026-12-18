@@ -348,11 +348,7 @@ namespace Sim.Core
             // Start fully staffed where labour allows, as if every state's weekly job had run.
             for (int s = 0; s < state.States.Count; s++)
                 Systems.Staffing.FillAtOnce(state, s);
-            // The rest of each labour force starts unemployed, its spells new.
-            for (int i = 0; i < state.Pops.Count; i++)
-                state.Pops.Unemployed[i] = Systems.Labour.InLabourMarket(state.Pops.Occupation[i])
-                    ? (int)Systems.Labour.LabourForceFromShares(state.Pops, i) - state.Pops.Employed[i]
-                    : 0;
+            StartUnemployed(state);
 
             InitialiseMarkets(state);
             InitialiseServices(state);
@@ -360,6 +356,15 @@ namespace Sim.Core
             GenerateAllocationRegimes(state);
             GenerateFiscalPolicies(state);
             SeedHouseholds(state); // STOPGAP(SG-025)
+        }
+
+        /// <summary>The rest of each labour force starts unemployed, its spells new.</summary>
+        private static void StartUnemployed(SimState state)
+        {
+            for (int i = 0; i < state.Pops.Count; i++)
+                state.Pops.Unemployed[i] = Systems.Labour.InLabourMarket(state.Pops.Occupation[i])
+                    ? (int)Systems.Labour.LabourForceFromShares(state.Pops, i) - state.Pops.Employed[i]
+                    : 0;
         }
 
         /// <summary>

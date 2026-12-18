@@ -42,7 +42,8 @@ namespace Sim.Core
                     FillToTargetJobs(state); // filler gives way to what households buy; not on the last pass, so nothing grows after balancing
                 MatchOccupations(state);
                 for (int s = 0; s < state.States.Count; s++)
-                    Staffing.WeeklyState(state, s);
+                    Staffing.FillAtOnce(state, s);
+                StartUnemployed(state);
                 InitialiseMarkets(state);
                 InitialiseServices(state);
                 StartAtMarkupEquilibrium(state);
@@ -57,7 +58,7 @@ namespace Sim.Core
         /// wages at reference prices); the pops' real budgets differ (taxes, benefits, pensions,
         /// the wealth effect, public provision, starting markups), by up to 17% for telecoms.
         /// </summary>
-        private const int HouseholdSizingPasses = 3;
+        private const int HouseholdSizingPasses = 4;
 
         /// <summary>
         /// Each pop's starting income, deposits and first month's budget, with the purses empty
