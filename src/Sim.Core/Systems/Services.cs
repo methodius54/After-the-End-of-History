@@ -153,6 +153,7 @@ namespace Sim.Core.Systems
             Array.Clear(scratch.PoolCapacity, 0, pools);
             Array.Clear(scratch.PoolDemand, 0, pools);
             Array.Clear(scratch.PoolPaid, 0, pools);
+            Array.Clear(scratch.PublicServicesPaid, 0, scratch.PublicServicesPaid.Length);
             Array.Clear(scratch.PoolAutomation, 0, pools);
             Array.Clear(scratch.PoolOutputSoFar, 0, pools);
             Array.Clear(scratch.PoolPaidSoFar, 0, pools);
@@ -219,8 +220,19 @@ namespace Sim.Core.Systems
                 Fixed share = ServedShare(state, pool);
                 Fixed pops = services.Demand[r * buyers + (int)ServiceBuyer.Pops];
                 Fixed others = pops + services.Demand[r * buyers + (int)ServiceBuyer.State];
+                Fixed paidByOthers = Fixed.Zero;
                 if (others != Fixed.Zero)
-                    scratch.PoolPaid[pool] += Fixed.MulDiv(others * share, services.Price[r], data.Products.Batch[first + r % categories]);
+                {
+                    paidByOthers = Fixed.MulDiv(others * share, services.Price[r], data.Products.Batch[first + r % categories]);
+                    scratch.PoolPaid[pool] += paidByOthers;
+                }
+                // The public share of pops' use is the state's bill (7.7); the rest, and the
+                // stand-in state buyer, are still paid from nowhere (SG-012).
+                Fixed publicUse = pops * services.ProvisionPublicShare[r];
+                Fixed paidByState = publicUse == Fixed.Zero ? Fixed.Zero
+                    : Fixed.MulDiv(publicUse * share, services.Price[r], data.Products.Batch[first + r % categories]);
+                scratch.PublicServicesPaid[state.States.Owner[r / categories]] += paidByState;
+                scratch.MoneyFromNowhere[0] += paidByOthers - paidByState;
                 Fixed publicDemand = pops * services.ProvisionPublicShare[r] + services.Demand[r * buyers + (int)ServiceBuyer.State];
                 services.WaitingShare[r] = publicDemand == Fixed.Zero ? Fixed.Zero : Fixed.One - share;
             }

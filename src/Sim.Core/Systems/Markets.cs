@@ -50,7 +50,7 @@ namespace Sim.Core.Systems
     /// the pops slice above): a producer subsidy pays the nation's sellers a share of their
     /// takings on top; a consumer subsidy for firms takes a share off what the nation's
     /// establishments pay, sellers still getting the whole payment. Each day's cost is recorded
-    /// in <c>Nations.PolicyCost</c>. STOPGAP(SG-022): paid from nowhere, in full at once.
+    /// in <c>Nations.PolicyCost</c>, which <c>Systems.NationBudgets</c> charges to the budget. STOPGAP(SG-022): in full at once.
     /// </para>
     /// <para>
     /// <b>Price caps</b> carve a nation's own sub-market out of a regional market while the price
@@ -710,7 +710,7 @@ namespace Sim.Core.Systems
             var networks = data.Networks;
             var rates = state.Nations.SubsidyRate;
             var cost = state.Nations.PolicyCost;
-            Array.Clear(cost, 0, cost.Length); // today's policy costs start here (settlement's first payments); STOPGAP(SG-022): from nowhere
+            Array.Clear(cost, 0, cost.Length); // today's policy costs start here (settlement's first payments); STOPGAP(SG-022): charged to the budget in full at once
             // Idle establishments order nothing: only the active ones buy.
             for (int a = 0; a < scratch.ActiveCount; a++)
             {
@@ -836,6 +836,7 @@ namespace Sim.Core.Systems
                     taken -= CappedStandInPayments(state, m, batch); // capped nations' slices, at their caps
                 Fixed value = Fixed.MulDiv(taken, markets.Price[m], batch);
                 scratch.BuyerPaid[m] += value; // STOPGAP(SG-012): from nowhere
+                scratch.MoneyFromNowhere[0] += value;
                 if (HasSlices(state, m))
                     RecordPopsSubsidies(state, m, value);
             }
@@ -861,6 +862,7 @@ namespace Sim.Core.Systems
                 int g = pair * products + product;
                 Fixed value = Fixed.MulDiv(scratch.CapPopsGrant[g], cap, batch);
                 scratch.CapPaid[g] += value; // STOPGAP(SG-012): from nowhere
+                scratch.MoneyFromNowhere[0] += value;
                 took += scratch.CapPopsGrant[g];
                 int i = NationStore.SubsidyIndex(nation, product, products, SubsidyKind.ConsumerPops);
                 Fixed rate = state.Nations.SubsidyRate[i];
@@ -948,7 +950,7 @@ namespace Sim.Core.Systems
                         takings += upTo - scratch.PaidSoFar[m];
                         scratch.PaidSoFar[m] = upTo;
                         received += takings;
-                        // Producer subsidy: a share of the takings on top, from the state (STOPGAP(SG-022): from nowhere).
+                        // Producer subsidy: a share of the takings on top, from the state (charged to its budget by NationBudgets; STOPGAP(SG-022): in full at once).
                         int i = NationStore.SubsidyIndex(nation, product, products, SubsidyKind.Producer);
                         if (rates[i] != Fixed.Zero)
                         {

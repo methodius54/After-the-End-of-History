@@ -31,8 +31,8 @@ namespace Sim.Core.Systems
     /// </para>
     /// <para>
     /// Every cost (support buying, top-ups, and storage at 0.1% of the stockpile's value at
-    /// reference prices a month) is recorded in <c>Nations.FloorCost</c>. STOPGAP(SG-022): paid
-    /// from nowhere until state budgets. STOPGAP(SG-024): the stockpile has no targets or releases yet.
+    /// reference prices a month) is recorded in <c>Nations.FloorCost</c> and charged to the budget. STOPGAP(SG-022): storage paid
+    /// to no one. STOPGAP(SG-024): the stockpile has no targets or releases yet.
     /// </para>
     /// <para>Nothing here runs unless some nation has a floor or a stockpile (<c>Scratch.FloorsActive</c>). No allocation.</para>
     /// </remarks>

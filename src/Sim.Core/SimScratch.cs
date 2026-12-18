@@ -162,8 +162,28 @@ namespace Sim.Core
         /// <summary>People in each nation's capitalist pops today, and a running total for the share-out. Incomes.</summary>
         public readonly Fixed[] Capitalists, CapitalistsSoFar, PayoutSoFar;
 
+        /// <summary>
+        /// Today's flows through each nation's budget, money units by nation: payroll and income
+        /// tax collected and benefits and pensions paid (by Incomes), the public share of services
+        /// (by Services). <c>Systems.NationBudgets</c> applies them to <c>Nations.Budget</c>.
+        /// </summary>
+        public readonly Fixed[] PayrollTaxPaid, IncomeTaxPaid, BenefitsPaid, PensionsPaid, PublicServicesPaid;
+        /// <summary>
+        /// Money that entered the economy from nowhere today, one element: what the stand-in
+        /// buyer paid (SG-012) in goods markets, capped sub-markets and services, less the public
+        /// share of services the budget paid. Cleared by Production, added to by Markets and
+        /// Services; the money invariant test checks every other flow moves between accounts.
+        /// </summary>
+        public readonly Fixed[] MoneyFromNowhere;
+
         public SimScratch(SimState state)
         {
+            MoneyFromNowhere = new Fixed[1];
+            PayrollTaxPaid = new Fixed[state.NationCount];
+            IncomeTaxPaid = new Fixed[state.NationCount];
+            BenefitsPaid = new Fixed[state.NationCount];
+            PensionsPaid = new Fixed[state.NationCount];
+            PublicServicesPaid = new Fixed[state.NationCount];
             WagesPaid = new Fixed[state.States.Count * Data.DataCounts.Occupations];
             CashAtDayStart = new Fixed[state.Corporations.Count];
             Payout = new Fixed[state.NationCount];

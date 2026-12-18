@@ -21,9 +21,9 @@ public class PolicyNeutralityTests
     /// references (quality is saved; nothing reads it yet), and again the same day for its sourced
     /// use-per-head figures, and on 2026-12-17 for their 2022 value-added update and for step 3.0's
     /// recalibrated test world, and for step 3.1's incomes (pops' new fields; wages and profit
-    /// paid to pops). Update it only for such a change, and say so.
+    /// paid to pops), and for 3.2's budgets (taxes, benefits, pensions). Update it only for such a change, and say so.
     /// </summary>
-    private const ulong RecordedBefore25a = 0x16618EA5161E706BUL;
+    private const ulong RecordedBefore25a = 0x6F04FF59F2642E75UL;
 
     [Fact]
     public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()
