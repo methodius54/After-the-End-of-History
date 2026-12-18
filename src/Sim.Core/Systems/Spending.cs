@@ -28,7 +28,7 @@ namespace Sim.Core.Systems
     /// </para>
     /// <para>
     /// Not yet: durables as stocks (3.3b), substitution and mixed provision (3.3c), price-weighted
-    /// budget shares (SPEC-035, 3.3d), consumer credit and housing ownership (M4–M5).
+    /// budget shares (SPEC-035), consumer credit and housing ownership (M4–M5).
     /// </para>
     /// <para>No allocation: per-state work space on the stack.</para>
     /// </summary>
