@@ -431,6 +431,14 @@ namespace Sim.Core.Systems
             Fixed contribution = Fixed.MulDiv(pops.Contribution[from], Fixed.FromInt(people), Fixed.FromInt(sizeFrom));
             pops.Contribution[from] -= contribution;
             pops.Contribution[to] += contribution;
+            // Their share of the pop's durables (3.3b).
+            for (int d = 0; d < DataCounts.Durables; d++)
+            {
+                int kFrom = from * DataCounts.Durables + d, kTo = to * DataCounts.Durables + d;
+                Fixed stock = Fixed.MulDiv(pops.DurableStocks[kFrom], Fixed.FromInt(people), Fixed.FromInt(sizeFrom));
+                pops.DurableStocks[kFrom] -= stock;
+                pops.DurableStocks[kTo] += stock;
+            }
 
             // Education: the movers have the pop's shares from minLevel up, rescaled.
             Fixed qualified = ShareAtLeast(pops, from, minLevel);

@@ -77,6 +77,13 @@ namespace Sim.Core.Stores
         /// Written by <c>Systems.Spending</c>, which refunds the purse's leftover by it.
         /// </summary>
         public readonly Fixed[] Contribution;
+        /// <summary>
+        /// Durables owned, in the product's units (cars, devices, tonnes), for the whole pop:
+        /// [pop × <see cref="DataCounts.Durables"/> + durable], durables in
+        /// <c>Budget.DurableProduct</c> order (spec 3's Pop.DurableStocks, 7.3). Written monthly by
+        /// <c>Systems.Spending</c>; moves with people in <c>Labour.MovePeople</c>.
+        /// </summary>
+        public readonly Fixed[] DurableStocks;
         /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder used by the synthetic load until M3.</summary>
         public readonly Fixed[] Wealth;
         /// <summary>0 to 10 scale. STOPGAP(SG-005): placeholder scale until M3 (the spec's is 0 to 100).</summary>
@@ -104,6 +111,7 @@ namespace Sim.Core.Stores
             Deposits = new Fixed[count];
             Income = new Fixed[count];
             Contribution = new Fixed[count];
+            DurableStocks = new Fixed[count * DataCounts.Durables];
             Wealth = new Fixed[count];
             Militancy = new Fixed[count];
             Consciousness = new Fixed[count];
@@ -132,6 +140,7 @@ namespace Sim.Core.Stores
             visitor.Array("Pops.Underemployed", Underemployed);
             visitor.Array("Pops.EmploymentStatusShare", EmploymentStatusShare);
             visitor.Array("Pops.Contribution", Contribution);
+            visitor.Array("Pops.DurableStocks", DurableStocks);
         }
     }
 }

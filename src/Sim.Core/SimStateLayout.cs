@@ -133,6 +133,9 @@ namespace Sim.Core
                 }
                 if (statuses != Fixed.One)
                     return $"pop {i}'s employment status shares add up to {statuses}, not 1.";
+                for (int d = 0; d < DataCounts.Durables; d++)
+                    if (pops.DurableStocks[i * DataCounts.Durables + d] < Fixed.Zero)
+                        return $"pop {i} has a negative durable stock.";
             }
 
             // Pops' job holders match establishments' staff, state by state and job occupation by

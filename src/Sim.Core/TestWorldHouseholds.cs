@@ -20,7 +20,7 @@ namespace Sim.Core
         /// (one day of production, markets, services and incomes run on a copy of the world, so
         /// wages, the profit payout, taxes, benefits and pensions come out exactly as the sim pays
         /// them), at a yearly rate; deposits start at <see cref="StartingDepositMonths"/> of it;
-        /// every state budgets its first month (<see cref="Spending.MonthlyState"/>). Then the
+        /// every state budgets its first month, durables at their targets (<see cref="Spending.MonthlyState(SimState, int)"/>). Then the
         /// stand-in buyer (SG-012) loses what the households now buy, so every market starts where
         /// it was: the stand-in keeps only the rest (the state, investment and exports, until their
         /// systems), and where households want more than the stand-in took, the market starts short.
@@ -91,7 +91,7 @@ namespace Sim.Core
                 pops.Deposits[i] = income * StartingDepositMonths / 12;
             }
             for (int s = 0; s < state.States.Count; s++)
-                Spending.MonthlyState(state, s);
+                Spending.MonthlyState(state, s, durablesAtTarget: true);
         }
 
         /// <summary>

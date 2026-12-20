@@ -53,6 +53,7 @@ namespace Sim.Core.Data
             var bt = data.Budget;
             h = Strings(h, bt.Id); h = Array(h, bt.Share); h = Array(h, bt.ProductStart); h = Array(h, bt.ProductCount);
             h = Array(h, bt.Product); h = Array(h, bt.Split);
+            h = Array(h, bt.DurableProduct); h = Array(h, bt.DurableLife);
             h = Array(h, data.Occupations.SavingRate); h = Array(h, data.Occupations.NeedsMultiplier);
             h = Array(h, data.Occupations.MinEducation); h = Array(h, data.Occupations.AdvancedJobShare); h = Array(h, data.Occupations.Fallback);
             h = Array(h, data.Statuses.IncomeTaxCompliance); h = Array(h, data.Statuses.PayrollTaxed);

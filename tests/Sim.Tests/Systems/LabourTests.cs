@@ -171,6 +171,8 @@ public class LabourTests
         int sizeFrom = world.Pops.Size[from], sizeTo = world.Pops.Size[to], employedTo = world.Pops.Employed[to];
         Fixed depositsFrom = world.Pops.Deposits[from], depositsTo = world.Pops.Deposits[to];
         Fixed contributionFrom = world.Pops.Contribution[from], contributionTo = world.Pops.Contribution[to];
+        Fixed carsBefore = world.Pops.DurableStocks[from * DataCounts.Durables] + world.Pops.DurableStocks[to * DataCounts.Durables];
+        Assert.True(world.Pops.DurableStocks[from * DataCounts.Durables] > Fixed.Zero);
 
         Labour.MonthlyState(world, state);
 
@@ -182,6 +184,7 @@ public class LabourTests
         Assert.Equal(0, world.Pops.Underemployed[to]);
         Assert.Equal(depositsFrom + depositsTo, world.Pops.Deposits[from] + world.Pops.Deposits[to]); // deposits move, none made
         Assert.Equal(contributionFrom + contributionTo, world.Pops.Contribution[from] + world.Pops.Contribution[to]); // so does the purse share (3.3a)
+        Assert.Equal(carsBefore, world.Pops.DurableStocks[from * DataCounts.Durables] + world.Pops.DurableStocks[to * DataCounts.Durables]); // and durables (3.3b)
         // The movers had tertiary education or more, so the professionals' pop gains none below it.
         Assert.Equal(Fixed.Zero, world.Pops.EducationShare[to * DataCounts.EducationLevels + (int)EducationLevel.Basic]);
         Assert.Null(SimStateLayout.FindProblem(world));

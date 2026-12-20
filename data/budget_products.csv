@@ -5,19 +5,21 @@
 # refined fuel $70); other services by OECD use per head (business 7.2, finance 3.6, software 3.0,
 # telecoms 0.65 lots a year; docs/data-sources/README.md).
 # Goods carry the 35% retail margin inside their category's spending (spec 7.2).
-category,product,split
-food,processed_food,1
-clothing,clothing,1
-housing,housing,1
-energy,electricity,0.42
-energy,refined_fuel,0.58
-durables,cars,0.50
-durables,consumer_electronics,0.25
-durables,household_goods,0.25
-healthcare,healthcare,1
-education,education,1
-leisure,leisure,1
-other_services,business_services,0.50
-other_services,finance,0.25
-other_services,software_digital,0.20
-other_services,telecoms,0.05
+# life_years: durables (spec 7.3) are stocks per pop with this life (cars 12, electronics 4,
+# household goods 10); 0 for everything else. Exactly three durables, in this order (Pops.DurableStock).
+category,product,split,life_years
+food,processed_food,1,0
+clothing,clothing,1,0
+housing,housing,1,0
+energy,electricity,0.42,0
+energy,refined_fuel,0.58,0
+durables,cars,0.50,12
+durables,consumer_electronics,0.25,4
+durables,household_goods,0.25,10
+healthcare,healthcare,1,0
+education,education,1,0
+leisure,leisure,1,0
+other_services,business_services,0.50,0
+other_services,finance,0.25,0
+other_services,software_digital,0.20,0
+other_services,telecoms,0.05,0

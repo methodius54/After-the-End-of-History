@@ -16,7 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17 (see Resolved). Open: SPEC-033, SPEC-036.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17 (see Resolved). Open: SPEC-033, SPEC-036, SPEC-037.
 
 ### SPEC-033: demographic transition in the real start state
 
@@ -24,6 +24,20 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
 - **Why it blocks:** nothing yet. The test world uses SPEC-029's fixed rates, a stopgap the user accepted 2026-12-16 on the condition that the real world gets a demographic transition. It blocks the real start state's demography.
 - **An answer must include:** what drives the birth rate (income, education, urbanisation, religion, healthcare quality) and how strongly; the death rate's base by age share and its link to the healthcare outcome (spec 4.2) and shortfalls (7.5); how the working and retired shares move; per-nation 2037 starting values and where they come from.
 - **Starting point:** UN World Population Prospects (crude birth and death rates, age structure, projections to 2100) as calibration targets; the spec already has modifiers from unmet needs (7.5) and healthcare (4.2).
+
+### SPEC-037: deferring durables replacement
+
+*Raised 2026-12-20 in step 3.3b; a proposal for the user to decide.*
+
+- **Question:** spec 7.3: "when credit confidence < 0.4 or the pop's real income fell over the last year, replacement is cut by up to 50% (linear in the shortfall)". What is "the shortfall" for each trigger, and what shortfall gives the full 50% cut? And what remembers last year's real income?
+- **Why it blocks:** deferral only (step 3.3b built the stocks and purchases without it, SG-031). Without deferral, durables follow income one for one at the replacement margin, so a recession doesn't show its classic deep drop in car sales.
+- **What's known:** credit confidence arrives with banks (M4), so until then only the income trigger can work. Real income needs a consumer price index per nation (step 3.5). The spec's Pop shape names no "income a year ago" field; it does name `ConsumptionAboveNeedsLastYear`, which 3.5 keeps for radicalism (7.5).
+- **Options:**
+  - **A. Real income, new field (recommended).** A per-pop `RealIncomeLastYear` (income ÷ CPI, set yearly). Shortfall s = 1 − real income now ÷ a year ago. Cut = 50% × min(1, s ÷ 10%): the full cut at a 10% fall, a deep household recession (*estimate*; US light-vehicle sales fell about 35% from 2007 to 2009 while real disposable income per head fell only a few percent: approximate figures, to be sourced in `docs/research.md` before approval). Confidence (M4): cut = 50% × (0.4 − c) ÷ 0.4 below 0.4; the larger cut applies. The cut applies to the replacement term (stock ÷ life), not the gap term. Built with 3.5.
+    - *Verisimilitude:* durables swing harder than income, as they do. *Agency:* stimulus that props up income props up car makers. *Performance:* one compare per pop a month. *State:* one new per-pop field.
+  - **B. Real consumption above needs (no new field).** Use `ConsumptionAboveNeedsLastYear` instead of income. No new field, but it is circular: deferral cuts consumption, which deepens next year's deferral.
+  - **C. Leave deferral out until M4**, with both triggers together.
+- **Recommendation:** A, built in step 3.5 with the CPI. What would change it: if the user wants no new pop field, B with the durables purchases left out of the comparison.
 
 ### SPEC-036: labour turnover and re-entry to the labour force
 

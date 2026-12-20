@@ -330,6 +330,12 @@ namespace Sim.Core.Data
         public readonly int[] Product;
         /// <summary>Share of the category's spending, by value; each category's rows sum to 1.</summary>
         public readonly Fixed[] Split;
+        /// <summary>
+        /// The durables (spec 7.3), in <c>budget_products.csv</c> order: the product, and its life
+        /// in years. Indexes the columns of <c>Pops.DurableStock</c>.
+        /// </summary>
+        public readonly int[] DurableProduct = new int[DataCounts.Durables];
+        public readonly Fixed[] DurableLife = new Fixed[DataCounts.Durables];
 
         public BudgetTable(int count, int productRows)
         {
