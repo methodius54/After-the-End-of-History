@@ -34,7 +34,7 @@ namespace Sim.Scenario
             var generations = ReadGenerations(generationTable, lines, lineIds, lineLearning, buildings, buildingIds, productIds, learning);
             var needs = ReadNeeds(CsvTable.Read(directory, "needs.csv"), productIds);
 
-            var budget = ReadBudget(CsvTable.Read(directory, "budget_categories.csv"), CsvTable.Read(directory, "budget_products.csv"), productIds);
+            var budget = ReadBudget(CsvTable.Read(directory, "budget_categories.csv"), CsvTable.Read(directory, "budget_products.csv"), productIds, products, needs);
             var occupations = ReadOccupations(CsvTable.Read(directory, "occupations.csv"));
 
             var statuses = ReadStatuses(CsvTable.Read(directory, "employment_statuses.csv"));
@@ -495,7 +495,8 @@ namespace Sim.Scenario
 
         private static readonly string[] BandColumns = { "under_10k", "from_10k_to_30k", "from_30k_to_80k", "over_80k" };
 
-        private static BudgetTable ReadBudget(CsvTable categories, CsvTable products, Dictionary<string, int> productIds)
+        private static BudgetTable ReadBudget(CsvTable categories, CsvTable products, Dictionary<string, int> productIds,
+            ProductTable productTable, NeedsTable needs)
         {
             var ids = new Dictionary<string, int>();
             var byCategory = new List<CsvRow>[categories.Rows.Count];
@@ -517,7 +518,7 @@ namespace Sim.Scenario
 
             var table = new BudgetTable(categories.Rows.Count, products.Rows.Count);
             var columnTotals = new Fixed[BudgetTable.Bands];
-            int next = 0;
+            int next = 0, durables = 0;
             for (int c = 0; c < table.Count; c++)
             {
                 var row = categories.Rows[c];
@@ -540,11 +541,31 @@ namespace Sim.Scenario
                         throw productRow.Error("product is listed twice in its category");
                     table.Split[next] = Positive(productRow, "split");
                     total += table.Split[next];
+                    Fixed life = NonNegative(productRow, "life_years");
+                    if (life > Fixed.Zero)
+                    {
+                        int p = table.Product[next];
+                        if (durables == DataCounts.Durables)
+                            throw productRow.Error($"more than {DataCounts.Durables} durables (life_years above 0)");
+                        if (productTable.Kind[p] != ProductKind.Good || productTable.Tier[p] == GoodTier.Housing)
+                            throw productRow.Error("a durable must be a good other than housing");
+                        for (int k = 0; k < needs.Count; k++)
+                            if (needs.Product[k] == p)
+                                throw productRow.Error("a durable can't be in the needs basket (needs.csv)");
+                        for (int k = 0; k < durables; k++)
+                            if (table.DurableProduct[k] == p)
+                                throw productRow.Error("durable listed twice");
+                        table.DurableProduct[durables] = p;
+                        table.DurableLife[durables] = life;
+                        durables++;
+                    }
                     next++;
                 }
                 if (total != Fixed.One)
                     throw row.Error($"budget category '{table.Id[c]}': product splits sum to {total}, not 1");
             }
+            if (durables != DataCounts.Durables)
+                throw new ScenarioDataException("budget_products.csv", $"{durables} durables (life_years above 0), expected {DataCounts.Durables}");
             for (int b = 0; b < BudgetTable.Bands; b++)
                 if (columnTotals[b] != Fixed.One)
                     throw new ScenarioDataException("budget_categories.csv", $"column '{BandColumns[b]}' sums to {columnTotals[b]}, not 1");

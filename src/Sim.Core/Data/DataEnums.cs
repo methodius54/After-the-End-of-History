@@ -52,6 +52,8 @@ namespace Sim.Core.Data
         public const int GenerationsPerLine = 3;
         public const int Majors = 4;
         public const int EmploymentStatuses = 5;
+        /// <summary>Durables held as stocks per pop (spec 7.3: cars, consumer electronics, household goods).</summary>
+        public const int Durables = 3;
     }
 
     /// <summary>

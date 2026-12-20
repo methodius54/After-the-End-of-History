@@ -1,5 +1,6 @@
 using System;
 using Sim.Core.Data;
+using Sim.Core.Stores;
 
 namespace Sim.Core.Systems
 {
@@ -27,8 +28,19 @@ namespace Sim.Core.Systems
     /// cumulatively, so the purses pay exactly what sellers received from households.
     /// </para>
     /// <para>
-    /// Not yet: durables as stocks (3.3b), substitution and mixed provision (3.3c), price-weighted
-    /// budget shares (SPEC-035), consumer credit and housing ownership (M4–M5).
+    /// <b>Durables</b> (spec 7.3, step 3.3b): cars, consumer electronics and household goods are
+    /// stocks per pop (<c>Pops.DurableStocks</c>, in units). <see cref="Households.Spend"/> gives
+    /// each item's budget (units a year); the target stock is that × the item's life, and the pop
+    /// buys stock ÷ life + 20% of (target − stock) a year, never below 0, with the retail margin
+    /// following. Buying above or below the budget comes out of or stays in deposits, so a pop
+    /// below its target spends savings on durables and one above it saves. Each month the stock
+    /// gains what was bought (after any cut for short deposits) and loses stock ÷ life ÷ 12.
+    /// STOPGAP(SG-031): stocks gain what was ordered, even where a short market refunds part of
+    /// the money; deferral (7.3's second rule) waits for SPEC-037.
+    /// </para>
+    /// <para>
+    /// Not yet: substitution and mixed provision (3.3c), price-weighted budget shares
+    /// (SPEC-035), consumer credit and housing ownership (M4–M5).
     /// </para>
     /// <para>No allocation: per-state work space on the stack.</para>
     /// </summary>
@@ -36,6 +48,9 @@ namespace Sim.Core.Systems
     {
         /// <summary>Spec 7.4: spending above needs rises by this share of financial wealth a year.</summary>
         public static readonly Fixed WealthEffect = Fixed.FromRatio(3, 100);
+
+        /// <summary>Spec 7.3: purchases a year close this share of the gap between target and stock.</summary>
+        public static readonly Fixed DurablesAdjustment = Fixed.FromRatio(20, 100);
 
         /// <summary>Shares out what households paid in goods, housing and network markets today to the states' purses.</summary>
         public static void Daily(SimState state)
@@ -87,7 +102,14 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>One state's monthly budget: refund the purse's leftover, then each pop budgets the month.</summary>
-        public static void MonthlyState(SimState state, int s)
+        public static void MonthlyState(SimState state, int s) => MonthlyState(state, s, false);
+
+        /// <summary>
+        /// As <see cref="MonthlyState(SimState, int)"/>; with <paramref name="durablesAtTarget"/>
+        /// the pops' durable stocks are first set to their targets (for building the test world,
+        /// so its first month buys exactly the durables budget).
+        /// </summary>
+        internal static void MonthlyState(SimState state, int s, bool durablesAtTarget)
         {
             var data = state.Data;
             var pops = state.Pops;
@@ -99,6 +121,7 @@ namespace Sim.Core.Systems
             Span<Fixed> payShare = stackalloc Fixed[products];
             Span<Fixed> quantity = stackalloc Fixed[products];
             Span<Fixed> daily = stackalloc Fixed[products];
+            Span<Fixed> bought = stackalloc Fixed[DataCounts.Durables];
             Prices(state, s, unitPrice, payShare);
             daily.Clear();
 
@@ -114,6 +137,7 @@ namespace Sim.Core.Systems
                 Households.Spend(data, pops.Size[i], Fixed.Max(Fixed.Zero, pops.Income[i]), Fixed.Zero,
                     data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
                     unitPrice, payShare, deposits * WealthEffect, quantity);
+                PlanDurables(data, pops, i, unitPrice, quantity, durablesAtTarget, bought);
 
                 // A year's cost to the pop, and what it can put in this month.
                 Fixed year = Fixed.Zero;
@@ -121,9 +145,9 @@ namespace Sim.Core.Systems
                     if (quantity[p] != Fixed.Zero)
                         year += quantity[p] * unitPrice[p] * payShare[p];
                 Fixed month = year * SimCalendar.TicksPerMonth / SimCalendar.TicksPerYear;
-                if (month <= Fixed.Zero)
-                    continue;
-                Fixed scale = month <= deposits ? Fixed.One : (deposits <= Fixed.Zero ? Fixed.Zero : deposits / month);
+                Fixed scale = month <= Fixed.Zero || deposits <= Fixed.Zero ? Fixed.Zero
+                    : month <= deposits ? Fixed.One : deposits / month;
+                UpdateDurables(data, pops, i, bought, scale);
                 if (scale == Fixed.Zero)
                     continue;
                 Fixed paid = scale == Fixed.One ? month : month * scale;
@@ -144,6 +168,51 @@ namespace Sim.Core.Systems
             var demand = state.States.HouseholdDemand;
             for (int p = 0; p < products; p++)
                 demand[s * products + p] = daily[p];
+        }
+
+        /// <summary>
+        /// Replaces the durables budget in <paramref name="quantity"/> (units a year, from
+        /// <see cref="Households.Spend"/>) with spec 7.3's purchases, moving the retail margin with
+        /// it, and writes the purchases to <paramref name="bought"/>.
+        /// </summary>
+        private static void PlanDurables(StaticData data, PopStore pops, int i, Span<Fixed> unitPrice,
+            Span<Fixed> quantity, bool atTarget, Span<Fixed> bought)
+        {
+            var budget = data.Budget;
+            Fixed marginChange = Fixed.Zero;
+            for (int d = 0; d < DataCounts.Durables; d++)
+            {
+                int p = budget.DurableProduct[d], k = i * DataCounts.Durables + d;
+                Fixed life = budget.DurableLife[d];
+                Fixed flow = quantity[p];
+                Fixed target = flow * life;
+                if (atTarget)
+                    pops.DurableStocks[k] = target;
+                Fixed stock = pops.DurableStocks[k];
+                Fixed buy = Fixed.Max(Fixed.Zero, stock / life + (target - stock) * DurablesAdjustment);
+                marginChange += (buy - flow) * unitPrice[p];
+                quantity[p] = buy;
+                bought[d] = buy;
+            }
+            if (marginChange != Fixed.Zero)
+            {
+                int retail = data.RetailProduct;
+                quantity[retail] = Fixed.Max(Fixed.Zero, quantity[retail] + marginChange * Households.RetailMargin / unitPrice[retail]);
+            }
+        }
+
+        /// <summary>A month of the pop's durables: what it bought (× <paramref name="scale"/>, for short deposits) in, wear out.</summary>
+        private static void UpdateDurables(StaticData data, PopStore pops, int i, Span<Fixed> bought, Fixed scale)
+        {
+            var budget = data.Budget;
+            for (int d = 0; d < DataCounts.Durables; d++)
+            {
+                int k = i * DataCounts.Durables + d;
+                Fixed stock = pops.DurableStocks[k];
+                Fixed got = scale == Fixed.One ? bought[d] : bought[d] * scale;
+                Fixed change = (got - stock / budget.DurableLife[d]) * SimCalendar.TicksPerMonth / SimCalendar.TicksPerYear;
+                pops.DurableStocks[k] = Fixed.Max(Fixed.Zero, stock + change);
+            }
         }
 
         /// <summary>The purse's leftover back to the state's pops by their contributions, cumulatively.</summary>
