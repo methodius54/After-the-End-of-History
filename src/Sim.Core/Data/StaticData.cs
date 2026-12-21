@@ -330,6 +330,10 @@ namespace Sim.Core.Data
         public readonly int[] Product;
         /// <summary>Share of the category's spending, by value; each category's rows sum to 1.</summary>
         public readonly Fixed[] Split;
+        /// <summary>Per category: own-price elasticity ε of its share above needs (SPEC-035).</summary>
+        public readonly Fixed[] PriceElasticity;
+        /// <summary>Per category: substitution elasticity σ between its products (SPEC-035).</summary>
+        public readonly Fixed[] Substitution;
         /// <summary>
         /// The durables (spec 7.3), in <c>budget_products.csv</c> order: the product, and its life
         /// in years. Indexes the columns of <c>Pops.DurableStock</c>.
@@ -346,6 +350,8 @@ namespace Sim.Core.Data
             ProductCount = new int[count];
             Product = new int[productRows];
             Split = new Fixed[productRows];
+            PriceElasticity = new Fixed[count];
+            Substitution = new Fixed[count];
         }
     }
 

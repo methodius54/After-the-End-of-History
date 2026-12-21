@@ -69,6 +69,9 @@ public class DurablesTests
         var prices = new Fixed[P];
         var payShare = new Fixed[P];
         Spending.Prices(world, s, prices, payShare);
+        var factor = new Fixed[Data.Budget.Count];
+        var split = new Fixed[Data.Budget.Product.Length];
+        Households.PriceFactors(Data, prices, factor, split);
         var expected = new Fixed[D];
         var quantity = new Fixed[P];
         for (int i = world.States.PopStart[s]; i < world.States.PopStart[s] + world.States.PopCount[s]; i++)
@@ -79,7 +82,7 @@ public class DurablesTests
             Array.Clear(quantity);
             Households.Spend(Data, world.Pops.Size[i], Fixed.Max(Fixed.Zero, world.Pops.Income[i]), Fixed.Zero,
                 Data.Occupations.SavingRate[o], Data.Occupations.NeedsMultiplier[o], prices, payShare,
-                world.Pops.Deposits[i] * Spending.WealthEffect, quantity);
+                world.Pops.Deposits[i] * Spending.WealthEffect, factor, split, quantity);
             for (int d = 0; d < D; d++)
                 expected[d] += quantity[Data.Budget.DurableProduct[d]] * prices[Data.Budget.DurableProduct[d]] / SimCalendar.TicksPerYear;
         }

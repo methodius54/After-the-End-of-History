@@ -39,8 +39,12 @@ namespace Sim.Core.Systems
     /// the money; deferral (7.3's second rule) waits for SPEC-037.
     /// </para>
     /// <para>
-    /// Not yet: substitution and mixed provision (3.3c), price-weighted budget shares
-    /// (SPEC-035), consumer credit and housing ownership (M4–M5).
+    /// <b>Prices</b> (SPEC-035): budget shares above needs and the product splits inside each
+    /// category bend with the state's prices against reference (<see cref="Households.PriceFactors"/>,
+    /// once per state and month).
+    /// </para>
+    /// <para>
+    /// Not yet: substitution and mixed provision (3.3c), consumer credit and housing ownership (M4–M5).
     /// </para>
     /// <para>No allocation: per-state work space on the stack.</para>
     /// </summary>
@@ -122,7 +126,10 @@ namespace Sim.Core.Systems
             Span<Fixed> quantity = stackalloc Fixed[products];
             Span<Fixed> daily = stackalloc Fixed[products];
             Span<Fixed> bought = stackalloc Fixed[DataCounts.Durables];
+            Span<Fixed> categoryFactor = stackalloc Fixed[data.Budget.Count];
+            Span<Fixed> split = stackalloc Fixed[data.Budget.Product.Length];
             Prices(state, s, unitPrice, payShare);
+            Households.PriceFactors(data, unitPrice, categoryFactor, split);
             daily.Clear();
 
             Fixed cash = Fixed.Zero;
@@ -136,7 +143,7 @@ namespace Sim.Core.Systems
                 Fixed deposits = pops.Deposits[i];
                 Households.Spend(data, pops.Size[i], Fixed.Max(Fixed.Zero, pops.Income[i]), Fixed.Zero,
                     data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
-                    unitPrice, payShare, deposits * WealthEffect, quantity);
+                    unitPrice, payShare, deposits * WealthEffect, categoryFactor, split, quantity);
                 PlanDurables(data, pops, i, unitPrice, quantity, durablesAtTarget, bought);
 
                 // A year's cost to the pop, and what it can put in this month.

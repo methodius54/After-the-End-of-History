@@ -523,6 +523,8 @@ namespace Sim.Scenario
             {
                 var row = categories.Rows[c];
                 table.Id[c] = row.RequiredText("id");
+                table.PriceElasticity[c] = NonNegative(row, "price_elasticity");
+                table.Substitution[c] = NonNegative(row, "substitution_elasticity");
                 for (int b = 0; b < BudgetTable.Bands; b++)
                 {
                     table.Share[c * BudgetTable.Bands + b] = Share(row, BandColumns[b]);
