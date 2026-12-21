@@ -524,6 +524,8 @@ A pop can take any job it qualifies for. Working below its own occupation is und
 
 Starting shares (formal / self / gig / informal / not seeking): US 62/5/5/3/25; Europe 58/8/3/5/26; China 35/10/10/25/20; Russia 55/5/3/12/25. People losing formal jobs move to gig (needs platform corporations) or informal work (capped by low-end local demand), else unemployment; after 12 months unemployed, 2% a month become not seeking.
 
+**Turnover and re-entry (SPEC-036, approved 2026-12-20):** monthly per state and occupation, before matching. Quits: q₀ × (V ÷ U)^0.3 of the employed, 0.5–4% a month (q₀ US 2.3%, Europe 1.2%, China and Russia 1.8%); quitters become unemployed and their jobs vacancies. Layoffs follow 8.3, plus a floor of 0.5% a month (US) or 0.3% (elsewhere) for churn the sim doesn't model. The not-seeking of working age rejoin at 3% × min(1, V ÷ U) × g a month, g = 1.5 − (deposits ÷ a month's income) ÷ 12, held to 0.75–1.5, so people with savings stay out longer and people without come back sooner. Figures approximate (`docs/open-specs.md`, Resolved).
+
 ### 8.3 Hiring, matching and layoffs
 
 - **Vacancies** = target staff (capacity in use × staff per level × mix) − current staff, weekly.
