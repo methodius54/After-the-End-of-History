@@ -21,9 +21,9 @@ public class PolicyNeutralityTests
     /// references (quality is saved; nothing reads it yet), and again the same day for its sourced
     /// use-per-head figures, and on 2026-12-17 for their 2022 value-added update and for step 3.0's
     /// recalibrated test world, and for step 3.1's incomes (pops' new fields; wages and profit
-    /// paid to pops), and for 3.2's budgets (taxes, benefits, pensions), and for 3.4a's labour market (matching, status shares, a quarter of working age not seeking work), and for 3.3a's spending (household purses; the stand-in shrunk by what households buy), and for 3.3b's durables (pops' durable stocks, a new field). Update it only for such a change, and say so.
+    /// paid to pops), and for 3.2's budgets (taxes, benefits, pensions), and for 3.4a's labour market (matching, status shares, a quarter of working age not seeking work), and for 3.3a's spending (household purses; the stand-in shrunk by what households buy), and for 3.3b's durables (pops' durable stocks, a new field), and for SPEC-035's price-weighted budget shares. Update it only for such a change, and say so.
     /// </summary>
-    private const ulong RecordedBefore25a = 0x719F96AD72C1EA7EUL;
+    private const ulong RecordedBefore25a = 0x52BEACCA256F3616UL;
 
     [Fact]
     public void NoPolicies_GiveTheSameStateAsBeforeTheLeversExisted()

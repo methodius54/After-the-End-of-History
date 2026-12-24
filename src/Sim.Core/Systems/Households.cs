@@ -38,6 +38,66 @@ namespace Sim.Core.Systems
         /// </summary>
         public static readonly Fixed[] BandAnchors = { Fixed.FromInt(5), Fixed.FromInt(20), Fixed.FromInt(55), Fixed.FromInt(110) };
 
+        /// <summary>SPEC-035: a price factor is held to this range of the base share or split.</summary>
+        public static readonly Fixed MinPriceFactor = Fixed.FromRatio(1, 2), MaxPriceFactor = Fixed.FromInt(2);
+
+        /// <summary>
+        /// SPEC-035's price response for one set of prices (one per product, money units a unit),
+        /// to pass to <see cref="Spend(StaticData, long, Fixed, Fixed, Fixed, Fixed, ReadOnlySpan{Fixed}, ReadOnlySpan{Fixed}, Fixed, ReadOnlySpan{Fixed}, ReadOnlySpan{Fixed}, Span{Fixed})"/>.
+        /// Per category, <paramref name="categoryFactor"/> = 1 + (1 − ε)(P − 1), held to 0.5–2,
+        /// where P is the category's price ÷ reference weighted by its base splits; the budget
+        /// shares are scaled by these factors and renormalised in <c>Spend</c>. Per budget product
+        /// row, <paramref name="split"/> is the base split scaled the same way by its own price ÷
+        /// reference with the category's substitution elasticity σ, renormalised so each
+        /// category's splits sum to exactly 1. At reference prices every factor is 1 and every
+        /// split its base, exactly. Prices are the full price (public provision is handled by
+        /// <c>Spend</c>'s pay shares, not here). Allocates nothing.
+        /// </summary>
+        public static void PriceFactors(StaticData data, ReadOnlySpan<Fixed> unitPrice, Span<Fixed> categoryFactor, Span<Fixed> split)
+        {
+            var table = data.Budget;
+            var reference = data.Products.ReferencePrice;
+            for (int c = 0; c < table.Count; c++)
+            {
+                int first = table.ProductStart[c], end = first + table.ProductCount[c];
+                Fixed price = Fixed.Zero, weighted = Fixed.Zero;
+                bool moved = false;
+                for (int k = first; k < end; k++)
+                {
+                    int p = table.Product[k];
+                    Fixed ratio = unitPrice[p] == reference[p] ? Fixed.One : unitPrice[p] / reference[p];
+                    price += table.Split[k] * ratio;
+                    Fixed factor = Factor(table.Substitution[c], ratio);
+                    moved |= factor != Fixed.One;
+                    split[k] = table.Split[k] * factor;
+                    weighted += split[k];
+                }
+                categoryFactor[c] = Factor(table.PriceElasticity[c], price);
+                if (!moved)
+                {
+                    for (int k = first; k < end; k++)
+                        split[k] = table.Split[k];
+                    continue;
+                }
+                Fixed soFar = Fixed.Zero;
+                for (int k = first; k < end - 1; k++)
+                {
+                    split[k] = split[k] / weighted;
+                    soFar += split[k];
+                }
+                split[end - 1] = Fixed.One - soFar;
+            }
+        }
+
+        /// <summary>1 + (1 − elasticity)(ratio − 1), held to <see cref="MinPriceFactor"/>–<see cref="MaxPriceFactor"/>.</summary>
+        private static Fixed Factor(Fixed elasticity, Fixed ratio)
+        {
+            if (ratio == Fixed.One || elasticity == Fixed.One)
+                return Fixed.One;
+            Fixed factor = Fixed.One + (Fixed.One - elasticity) * (ratio - Fixed.One);
+            return Fixed.Min(MaxPriceFactor, Fixed.Max(MinPriceFactor, factor));
+        }
+
         /// <summary>Whether a product carries the retail margin: goods other than housing.</summary>
         public static bool CarriesMargin(ProductTable products, int p) =>
             products.Kind[p] == ProductKind.Good && products.Tier[p] != GoodTier.Housing;
@@ -94,7 +154,21 @@ namespace Sim.Core.Systems
         /// </summary>
         public static HouseholdBudget Spend(StaticData data, long people, Fixed income, Fixed tax,
             Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, ReadOnlySpan<Fixed> payShare,
-            Fixed wealthSpending, Span<Fixed> quantity)
+            Fixed wealthSpending, Span<Fixed> quantity) =>
+            Spend(data, people, income, tax, savingRate, needsMultiplier, unitPrice, payShare, wealthSpending,
+                ReadOnlySpan<Fixed>.Empty, ReadOnlySpan<Fixed>.Empty, quantity);
+
+        /// <summary>
+        /// As the overload above, with SPEC-035's price response: <paramref name="categoryFactor"/>
+        /// (one per budget category) and <paramref name="split"/> (one per budget product row), from
+        /// <see cref="PriceFactors"/> at the same prices, or both empty for the base shares and
+        /// splits. Each category's share above needs is its base share × its factor, renormalised
+        /// so the shares sum to 1 (a dear necessity squeezes the rest); the needs basket isn't
+        /// affected.
+        /// </summary>
+        public static HouseholdBudget Spend(StaticData data, long people, Fixed income, Fixed tax,
+            Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, ReadOnlySpan<Fixed> payShare,
+            Fixed wealthSpending, ReadOnlySpan<Fixed> categoryFactor, ReadOnlySpan<Fixed> split, Span<Fixed> quantity)
         {
             var budget = new HouseholdBudget();
             if (people <= 0)
@@ -140,29 +214,43 @@ namespace Sim.Core.Systems
                 Fixed perHead = income / Fixed.FromInt(people);
                 var table = data.Budget;
                 Fixed onePlusMargin = Fixed.One + RetailMargin;
+                ReadOnlySpan<Fixed> splits = split.IsEmpty ? table.Split : split;
+                bool weighted = !categoryFactor.IsEmpty;
 
-                // Under public provision the people pay part of a category: scale the amount so
-                // what they pay across all categories is their spending above needs.
+                // Category c gets its base share × its price factor (SPEC-035) × A, where A makes what
+                // the people pay add up to their spending above needs:
+                // A = above needs ÷ Σ share × factor × (the share of its splits they pay). That both
+                // renormalises the factors and scales for public provision, with one division a pop;
+                // when everything is paid and no factor moved, A is exactly the spending above needs.
+                bool moved = false;
+                if (weighted)
+                    for (int c = 0; c < table.Count && !moved; c++)
+                        moved = categoryFactor[c] != Fixed.One;
                 Fixed amount = budget.AboveNeeds;
-                if (!allPaid)
+                if (!allPaid || moved)
                 {
                     Fixed paid = Fixed.Zero;
                     for (int c = 0; c < table.Count; c++)
                     {
-                        Fixed share = BandShare(table, c, perHead);
+                        Fixed share = BandSpend(table, c, perHead, moved ? categoryFactor[c] : Fixed.One);
+                        if (allPaid)
+                        {
+                            paid += share; // splits sum to 1
+                            continue;
+                        }
                         for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
-                            paid += share * table.Split[k] * payShare[table.Product[k]];
+                            paid += share * splits[k] * payShare[table.Product[k]];
                     }
                     if (paid > Fixed.Zero)
                         amount = budget.AboveNeeds / paid;
                 }
                 for (int c = 0; c < table.Count; c++)
                 {
-                    Fixed spend = BandSpend(table, c, perHead, amount);
+                    Fixed spend = BandSpend(table, c, perHead, moved ? amount * categoryFactor[c] : amount);
                     for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
                     {
                         int p = table.Product[k];
-                        Fixed value = spend * table.Split[k];
+                        Fixed value = spend * splits[k];
                         if (CarriesMargin(products, p))
                         {
                             Fixed goods = value / onePlusMargin;

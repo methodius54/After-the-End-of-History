@@ -2,13 +2,19 @@
 # Each column sums to 100%. Shares are interpolated linearly in income between the band anchors
 # (Systems.Households.BandAnchors: $5k, $20k, $55k, $110k) and held flat beyond the ends.
 # A category's products and their splits are in budget_products.csv.
-id,under_10k,from_10k_to_30k,from_30k_to_80k,over_80k
-food,0.25,0.14,0.08,0.04
-clothing,0.07,0.05,0.04,0.03
-housing,0.20,0.22,0.22,0.20
-energy,0.10,0.07,0.05,0.03
-durables,0.12,0.14,0.13,0.12
-healthcare,0.08,0.12,0.15,0.15
-education,0.06,0.07,0.08,0.08
-leisure,0.07,0.12,0.15,0.20
-other_services,0.05,0.07,0.10,0.15
+# price_elasticity (SPEC-035, *estimates*): a category's share above needs is scaled by
+# 1 + (1 - e)(P - 1), clamped to 0.5-2, and the shares renormalised; P is the category's price at
+# local prices / reference, weighted by its product splits. Anchors: Labandeira et al. 2017 (energy
+# -0.2 short run, -0.6 long run); Andreyeva et al. 2010 (food -0.3 to -0.8).
+# substitution_elasticity: the same rule moves the product splits inside a category, on each
+# product's own price / reference (0.5 between electricity and fuel, 1.0 elsewhere).
+id,under_10k,from_10k_to_30k,from_30k_to_80k,over_80k,price_elasticity,substitution_elasticity
+food,0.25,0.14,0.08,0.04,0.5,1.0
+clothing,0.07,0.05,0.04,0.03,0.9,1.0
+housing,0.20,0.22,0.22,0.20,0.6,1.0
+energy,0.10,0.07,0.05,0.03,0.3,0.5
+durables,0.12,0.14,0.13,0.12,1.2,1.0
+healthcare,0.08,0.12,0.15,0.15,0.5,1.0
+education,0.06,0.07,0.08,0.08,0.6,1.0
+leisure,0.07,0.12,0.15,0.20,1.3,1.0
+other_services,0.05,0.07,0.10,0.15,1.0,1.0
