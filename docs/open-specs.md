@@ -16,7 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17, and SPEC-036 on 2026-12-20 (see Resolved). Open: SPEC-033, SPEC-037.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17, and SPEC-036 on 2026-12-20 (see Resolved). Open: SPEC-033, SPEC-037, SPEC-038, SPEC-039.
 
 ### SPEC-033: demographic transition in the real start state
 
@@ -38,6 +38,38 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
   - **B. Real consumption above needs (no new field).** Use `ConsumptionAboveNeedsLastYear` instead of income. No new field, but it is circular: deferral cuts consumption, which deepens next year's deferral.
   - **C. Leave deferral out until M4**, with both triggers together.
 - **Recommendation:** A, built in step 3.5 with the CPI. What would change it: if the user wants no new pop field, B with the durables purchases left out of the comparison.
+
+### SPEC-038: substitution (spec 7.6)
+
+*Raised 2026-12-24 for step 3.3c; a proposal for the user to decide.*
+
+- **Question:** spec 7.6 lets a pop "replace up to half" of a good "when it is short or above 1.5× reference". How much is replaced at a given shortage or price, which part of spending it applies to (SPEC-035 already bends splits above needs by price), where the money for a dearer or cheaper substitute comes from, and how "keep the old car, spend on leisure and fuel" works.
+- **Why it blocks:** step 3.3c's substitution half. Nothing else waits on it.
+- **What's known:** pops budget monthly; on that day the last clearing's `Markets.FillRatio` and price, and `Services.WaitingShare`, are in state, so no new field is needed. "Counted at half weight toward needs met" needs a needs-met measure, which arrives with 3.5's living standards. The conversion ratios are the spec's.
+- **Options:**
+  - **A. Ramp on both triggers, needs basket for the price trigger (recommended).** Replaced share s = max(s_short, s_price), at most 0.5. s_short = min(0.5, 1 − fill), so pops replace what the market failed to serve, up to half. s_price = 0.5 × min(1, (P ÷ ref − 1.5) ÷ 1.5), rising from 0 at 1.5× reference to the full half at 3× (*estimate*). The shortage trigger applies to the whole purchase. The price trigger applies only to the needs basket, because SPEC-035 already moves spending above needs by price and would otherwise count the response twice. The substitute is bought at the spec's ratio at its own local price. Any cost difference comes out of deposits or stays in them, as with durables (3.3b), so the other categories are untouched. Cars: the replaced share of the purchase isn't bought, so the stock keeps wearing out and the gap term buys it back later; the money goes to leisure and refined fuel, split by the pop's own shares above needs for the two. Electronics to household goods, by value. Healthcare to pharmaceuticals, triggered by the pop's waiting share as well as by price, bought privately. Half weight toward needs met is left to 3.5, which reads the substituted amounts in the same monthly pass.
+    - *Verisimilitude:* a shortage moves demand to a substitute in proportion to the gap; a price spike in a necessity produces substitution only once it is severe; nothing jumps at a threshold. *Agency:* rationing or capping a good visibly pushes demand onto its substitutes, so a fuel cap raises electricity demand. *Performance:* a few compares per pop and budget product a month. *State:* none.
+  - **B. The spec's letter: a step at the threshold.** Replace half whenever fill < 1 or P > 1.5× reference, on the whole purchase. Simplest, but a market at 99% fill sheds half its household demand, and that oscillates (the switching SPEC-026 removed for caps).
+  - **C. Shortage only.** Leave price to SPEC-035's elasticities and use 7.6 only when a market fails to serve. Cleaner, but needs-basket goods then never respond to price at all, since SPEC-035 doesn't touch the basket.
+- **Build cost:** A and C: `Households`, `Spending` and one more product loop per pop; no saved field, no save bump. B is the same code with a step.
+- **Recommendation:** A. What would change it: if you want the needs basket kept rigid by design (necessities as necessities), then C.
+- **Check:** a market cut to 70% fill moves 30% of household purchases of that good to its substitute at the spec's ratio, and 50% at 40% fill; doubling the fuel price moves about 17% of basket fuel to electricity (s_price at 2×); the money invariant holds; cars-short years show leisure and fuel spending rising by the deferred amount.
+
+### SPEC-039: who goes private under mixed provision (spec 4.2)
+
+*Raised 2026-12-24 for step 3.3c; a proposal for the user to decide.*
+
+- **Question:** spec 4.2's mixed provision: "pops who can afford it buy privately at the market price, the rest wait". Who can afford it, how much of their waiting use moves to private buying, and in what order a short pool serves private and public demand. `Services` now serves every buyer the same share (SG-021).
+- **Why it blocks:** step 3.3c's mixed-provision half, and closing SG-021's mixed-provision item.
+- **What's known:** `Services.WaitingShare` per state and category is stored daily. Pops' monthly budgets know each pop's public use and spending above needs. Private buying flows through the existing household purse (`States.HouseholdDemand`), so no new field is needed.
+- **Options:**
+  - **A. Affordability by cost, paying buyers served first (recommended).** On the budget day a pop's waited use is its public use × the category's waiting share. The pop buys a share g of it privately at the state's price: g = 1 if that cost is at most 10% of its spending above needs, falling linearly to 0 at 20% (*estimates*), paid out of its spending above needs (the other categories shrink by their shares). In a short pool, buyers who pay the market price (firms and the pops' private part, including those who went private) share capacity first, and the price rations them by the gap rule; the public part (pops' public use and the state) gets the rest, and its unserved share is the waiting share. Two-tier systems behave like this: private demand grows as waits lengthen, which lengthens the public queue unless capacity grows.
+    - *Verisimilitude:* the rich go private first; dearer private care means fewer go private. *Agency:* public funding, the public share and capacity all visibly change waits and the private exodus. Inequality shows in who waits, which 3.5's life satisfaction can read. *Performance:* one compare and one multiply per pop and category a month. *State:* none.
+  - **B. Income bands.** g by income per head on 7.2's band anchors (under $10k 0, $10–30k 0.25, $30–80k 0.6, over $80k 1; *estimates*), with the same serving order. Simpler, but blind to the private price.
+  - **C. Keep the equal share, add only private top-ups.** Pops who can afford it (as in A) buy privately, but a short pool still serves everyone the same share. The rich then wait as long as everyone else, which contradicts the spec's table.
+- **Build cost:** A and B touch `Spending` (the private top-up) and `Services` (the serving order, a second served share in scratch, waiting share from the public part's share). No saved field or save bump; the money invariant and `SpendingTests` need new cases. C skips the `Services` change.
+- **Recommendation:** A. What would change it: if the private price should not matter (B), or if you'd rather keep `Services` unchanged until M6's admin capacity (C).
+- **Check:** with a pool cut to 60% of demand under 50% public healthcare, high-income pops' waited use moves private and the public part's waiting share rises above the private part's; doubling the private price lowers the share going private; pops' private plus public payments still balance the money invariant.
 
 ## Resolved
 
