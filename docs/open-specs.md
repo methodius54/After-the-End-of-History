@@ -16,7 +16,7 @@ Design specifics that implementation needs and `docs/design.md` doesn't yet pin 
 
 The Phase 1 rules are settled in `docs/phase1-economy-spec.md` and `docs/spec-009-trade.md` (2026-12-13; see Resolved). These entries are what those documents leave open, or what came up when they were checked against the code.
 
-SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17, and SPEC-036 on 2026-12-20 (see Resolved). Open: SPEC-033, SPEC-037, SPEC-038, SPEC-039.
+SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a second round the same day (see Resolved). SPEC-025 to SPEC-027 resolved 2026-12-15 (see Resolved). SPEC-028 to SPEC-032 resolved 2026-12-16 and SPEC-034 and SPEC-035 on 2026-12-17, and SPEC-036 on 2026-12-20 (see Resolved). Open: SPEC-033, SPEC-037, SPEC-038, SPEC-039 (approved, one field pending), SPEC-040, SPEC-041.
 
 ### SPEC-033: demographic transition in the real start state
 
@@ -43,6 +43,8 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
 
 *Raised 2026-12-24 for step 3.3c; a proposal for the user to decide.*
 
+**User feedback, 2026-12-28 (A not approved):** shortages should hurt the economy, not be smoothed away by pops. The start state should produce enough that markets aren't short, so a shortage signals poor economic performance. The capacity to absorb a shock should come from the producing side (SPEC-040), not from pops substituting. And shortages in general should spill over into the rest of the economy (SPEC-041). **Revised recommendation: C, shortage only**, so 7.6 isn't a shock absorber. s = min(0.5, 1 − fill), with no price trigger (SPEC-035 already covers prices above needs). Substitutes count at half weight toward needs met, so half of every substituted unit stays an unmet need, feeding 7.5 and SPEC-041. Cars: the purchase isn't made, the stock keeps wearing and the gap term buys it back; the money stays in deposits rather than going to leisure and fuel, so a car shortage is a loss, not a reshuffle. Open for the user.
+
 - **Question:** spec 7.6 lets a pop "replace up to half" of a good "when it is short or above 1.5× reference". How much is replaced at a given shortage or price, which part of spending it applies to (SPEC-035 already bends splits above needs by price), where the money for a dearer or cheaper substitute comes from, and how "keep the old car, spend on leisure and fuel" works.
 - **Why it blocks:** step 3.3c's substitution half. Nothing else waits on it.
 - **What's known:** pops budget monthly; on that day the last clearing's `Markets.FillRatio` and price, and `Services.WaitingShare`, are in state, so no new field is needed. "Counted at half weight toward needs met" needs a needs-met measure, which arrives with 3.5's living standards. The conversion ratios are the spec's.
@@ -59,6 +61,8 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
 
 *Raised 2026-12-24 for step 3.3c; a proposal for the user to decide.*
 
+**User approved option A, 2026-12-28.** *Correction, and the one thing still needed:* the proposal said no new field was needed; that was wrong. The pops' choice to go private is made in the monthly budget and must reach the daily serving step in `Services`. `States.HouseholdDemand` holds the value of use for services, so it can't also say who pays privately. Proposed field: `States.HouseholdPrivateShare` (Fixed, per state × service category), the share of households' public use that they buy privately this month, written by `Spending` monthly and read by `Services` daily (about 4,600 values; save major bump). **Blocks building SPEC-039 until approved.**
+
 - **Question:** spec 4.2's mixed provision: "pops who can afford it buy privately at the market price, the rest wait". Who can afford it, how much of their waiting use moves to private buying, and in what order a short pool serves private and public demand. `Services` now serves every buyer the same share (SG-021).
 - **Why it blocks:** step 3.3c's mixed-provision half, and closing SG-021's mixed-provision item.
 - **What's known:** `Services.WaitingShare` per state and category is stored daily. Pops' monthly budgets know each pop's public use and spending above needs. Private buying flows through the existing household purse (`States.HouseholdDemand`), so no new field is needed.
@@ -70,6 +74,38 @@ SPEC-012, 013, 017 and 018 were resolved on 2026-12-14, and SPEC-019 to 024 in a
 - **Build cost:** A and B touch `Spending` (the private top-up) and `Services` (the serving order, a second served share in scratch, waiting share from the public part's share). No saved field or save bump; the money invariant and `SpendingTests` need new cases. C skips the `Services` change.
 - **Recommendation:** A. What would change it: if the private price should not matter (B), or if you'd rather keep `Services` unchanged until M6's admin capacity (C).
 - **Check:** with a pool cut to 60% of demand under 50% public healthcare, high-income pops' waited use moves private and the public part's waiting share rises above the private part's; doubling the private price lowers the share going private; pops' private plus public payments still balance the money invariant.
+
+### SPEC-040: spare capacity and "capacity in use" (spec 8.3)
+
+*Raised 2026-12-28 from the user's feedback on SPEC-038.*
+
+- **Question:** spec 8.3's vacancies are "target staff (capacity in use × staff per level × mix) − current staff", but the spec never defines capacity in use. So every establishment now staffs at full capacity (`Staffing`), and the test world can't hold spare capacity without gluts (it is built at 5% over use, `SupplyHeadroom`). The user wants the start state to produce enough that markets aren't short, with some capacity on the producing side to absorb a shock. How is capacity in use set, and what utilisation should the start state have?
+- **Why it blocks:** the shock-absorbing buffer the user asked for, and 3.4b's weak-demand layoffs, which need a target below full capacity to lay off against. The start-state calibration (test world SG-025; real world SPEC-016).
+- **What's known:** real economies run below capacity. US total industry capacity utilisation has averaged about 78–80% since 1972 (Federal Reserve G.17), and EU manufacturing about 80% (European Commission business survey); both are *to be sourced* in `docs/research.md` before approval. Services and housing have no utilisation series. Input stock (10 days) is already the producing side's short-run buffer (spec 16 raises it with just-in-case policies later).
+- **Options:**
+  - **A. Utilisation follows sales and stock (recommended).** Each line row has a utilisation u in [0.5, 1], kept monthly with the corporation's pricing (*estimate*: 0.5 floor). u rises when output stock falls below its target days and the market is short, and falls when stock piles up: Δu = 0.1 × (target stock − stock) ÷ target stock a month, clamped (*estimate*). Staff targets are capacity × u, so weak demand lays off through 3.4b and a shock is met by hiring into idle capacity within weeks, before prices have to ration. The start state is built so u ≈ 0.8 everywhere (goods; services and housing near 0.9), which leaves about 25% headroom.
+    - *Verisimilitude:* the business cycle shows in utilisation and employment first, prices second, as it does in reality; shortages mean the headroom is exhausted, which signals a real problem. *Agency:* stimulus fills idle capacity (the MMT-style doctrine needs idle capacity to work, spec 14); overheating shows as u near 1 and rising prices. *Performance:* one compare per line row a month. *State:* one new field, `Establishments.Utilisation` per line row (about 26,000 values).
+  - **B. Headroom only, no utilisation.** Build the start state with 25% spare capacity and keep full staffing. No new field, but the spare output becomes gluts: prices fall toward their floor, and firms lose money until 3.4b's layoffs and M4's investment shrink them. That destroys the buffer the user wants.
+  - **C. Utilisation from price alone.** u rises with price ÷ reference. No stock reading, but benchmark goods' prices move with the world, so a state's plants would hire for a shortage elsewhere.
+- **Build cost:** A: `Staffing`, `Pricing` (or a small new monthly job), the test-world generator recalibrated to u = 0.8 (every run's numbers move), a save major bump. Lands best with 3.4b (layoffs), which consumes the lower targets.
+- **Recommendation:** A, built with 3.4b. What would change it: if you want no new field before M4, B with a smaller headroom (10%) as a stopgap.
+- **Check:** the test world starts with nothing short and goods utilisation 0.75–0.85 on three seeds; a 30% demand shock to one good is met within two months by rising utilisation, with the price moving less than with u fixed at 1; a 20% demand drop lowers u and lays people off through 3.4b.
+
+### SPEC-041: shortages spill over into the economy
+
+*Raised 2026-12-28 by the user: "shortages in general have negative impacts on the rest of the economy" (cars making transport harder was their example).*
+
+- **Question:** what a household shortfall of a good or service does beyond spec 7.5's militancy, deaths and births. Firms' shortfalls already cascade: output = min(capacity, staff, inputs), so a plant short of an input produces less and its buyers go short in turn. Households' shortfalls stop at 7.5.
+- **Why it blocks:** nothing built yet. It shapes 3.5 (living standards) and 3.6 (healthcare's sick share), which read unmet needs.
+- **What's known:** spec 4.2's service outcomes already include healthcare → death rate and sick share, and retail → the share of goods reaching buyers (SG-021, waiting for M3). What's missing is a channel from shortfalls of goods (fuel, cars, electricity, food, telecoms) to the pops who work.
+- **Options:**
+  - **A. Labour effectiveness per state (recommended).** Each state has one multiplier on its workers' output, 1 at no shortfall, computed monthly from its pops' unmet shares of a few goods, weighted in data (*estimates*): food 0.3 (malnutrition, the needs basket), refined fuel and cars together 0.15 (commuting, transport; the car share as the gap between durable stock and target), electricity 0.15, healthcare 0.1 (through the sick share), telecoms 0.05. Total loss = Σ weight × unmet share, capped at 0.5. Establishments' staff count for that much less in `Production`. A shortage then cuts output across every industry in the state, which deepens the shortage: the spiral the user described. Cascades already in production carry it on to other states.
+    - *Verisimilitude:* fuel queues and blackouts cut working hours everywhere (the UK's 1974 three-day week, Sri Lanka 2022); the weights keep minor shortfalls minor. *Agency:* fixing a shortage (imports, caps lifted, investment) restores output, and an enemy who cuts your fuel hurts all your industries. *Performance:* one pass over pops per state a month, one multiply per establishment a day. *State:* one field, `States.LabourEffectiveness` (about 500 values).
+  - **B. Through needs only.** Unmet needs raise the sick share (people too ill to work) and nothing else. Simpler, but transport and power shortages then cost nothing until people fall ill.
+  - **C. A per-industry exposure table.** Each building lists which household shortfalls hurt its workers (logistics by fuel, offices by electricity and telecoms). Most realistic, and the most data and tuning.
+- **Build cost:** A: `Spending` (unmet shares by product, monthly), `Production` (one multiplier), a new field, tests. Needs 3.5's needs-met measure, so it is built in or after 3.5.
+- **Recommendation:** A, built in 3.5. What would change it: if you want industry-specific effects from the start, C.
+- **Check:** cutting a state's fuel supply by half lowers output in every industry there, and other states' output follows through their inputs; restoring it restores output within a few months; with no shortfall the multiplier is exactly 1.
 
 ## Resolved
 
