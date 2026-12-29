@@ -1,0 +1,15 @@
+# Substitution (Phase 1 spec 7.6; SPEC-038, option C, approved 2026-12-28). Only when a good is
+# short: a pop replaces a share s = min(max_share, 1 - fill) of what it would buy, where fill is the
+# market's fill ratio (for healthcare: the share of its use left waiting, after any part it buys
+# privately, SPEC-039). Prices alone never trigger it (SPEC-035 covers prices). The substitute is
+# bought at its own local price; any difference in cost comes out of, or stays in, deposits.
+# Substitutes count at half weight toward needs met (spec 7.6; read by living standards, step 3.5).
+# to: the substitute, or empty for none (cars: keep the old car, and the money stays saved).
+# units_per_unit: units of `to` per unit of `from` replaced; "value" buys the same money's worth.
+from,to,units_per_unit,max_share
+processed_food,staple_food,1,0.5
+electricity,refined_fuel,1.7,0.5
+refined_fuel,electricity,0.6,0.5
+cars,,0,0.5
+healthcare,pharmaceuticals,0.5,0.5
+consumer_electronics,household_goods,value,0.5

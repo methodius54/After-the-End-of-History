@@ -50,6 +50,9 @@ namespace Sim.Core.Data
             var n = data.Needs;
             h = Array(h, n.Product); h = Array(h, n.QtyPerPersonYear);
 
+            var sb = data.Substitutions;
+            h = Array(h, sb.From); h = Array(h, sb.To); h = Array(h, sb.UnitsPerUnit); h = Array(h, sb.ByValue); h = Array(h, sb.MaxShare);
+
             var bt = data.Budget;
             h = Strings(h, bt.Id); h = Array(h, bt.Share); h = Array(h, bt.ProductStart); h = Array(h, bt.ProductCount);
             h = Array(h, bt.Product); h = Array(h, bt.Split);

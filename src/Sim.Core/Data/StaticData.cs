@@ -18,6 +18,8 @@ namespace Sim.Core.Data
         public readonly LineTable Lines;
         public readonly GenerationTable Generations;
         public readonly NeedsTable Needs;
+        /// <summary>Spec 7.6's substitutes for short goods (<c>substitutions.csv</c>, SPEC-038).</summary>
+        public readonly SubstitutionTable Substitutions;
         public readonly CapitalClassTable CapitalClasses;
         /// <summary>Budget shares above needs and their products (spec 7.2).</summary>
         public readonly BudgetTable Budget;
@@ -36,8 +38,10 @@ namespace Sim.Core.Data
 
         public StaticData(ProductTable products, BuildingTable buildings, LineTable lines,
             GenerationTable generations, NeedsTable needs, CapitalClassTable capitalClasses,
-            BudgetTable budget, OccupationTable occupations, EmploymentStatusTable statuses)
+            BudgetTable budget, OccupationTable occupations, EmploymentStatusTable statuses,
+            SubstitutionTable substitutions)
         {
+            Substitutions = substitutions;
             Budget = budget;
             Occupations = occupations;
             Statuses = statuses;
@@ -295,6 +299,35 @@ namespace Sim.Core.Data
     }
 
     /// <summary>The needs basket (Phase 1 spec Appendix E).</summary>
+    /// <summary>
+    /// Spec 7.6's substitution (SPEC-038): per row, a product that a pop partly replaces when it
+    /// is short, its substitute (or −1 for none), the substitute's units per unit replaced (or by
+    /// value), and the most of the product that may be replaced.
+    /// </summary>
+    public sealed class SubstitutionTable
+    {
+        public readonly int Count;
+        public readonly int[] From;
+        /// <summary>The substitute product, or −1 for none (the purchase is just not made).</summary>
+        public readonly int[] To;
+        /// <summary>Units of <see cref="To"/> per unit of <see cref="From"/> replaced; unused when <see cref="ByValue"/>.</summary>
+        public readonly Fixed[] UnitsPerUnit;
+        /// <summary>Whether the substitute is bought to the same money's worth instead of by units.</summary>
+        public readonly bool[] ByValue;
+        /// <summary>The largest share of the product that may be replaced (the spec's half).</summary>
+        public readonly Fixed[] MaxShare;
+
+        public SubstitutionTable(int count)
+        {
+            Count = count;
+            From = new int[count];
+            To = new int[count];
+            UnitsPerUnit = new Fixed[count];
+            ByValue = new bool[count];
+            MaxShare = new Fixed[count];
+        }
+    }
+
     public sealed class NeedsTable
     {
         public readonly int Count;
