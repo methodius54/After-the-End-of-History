@@ -13,14 +13,15 @@ namespace Sim.Core.Systems
     /// software; <c>products.csv</c>) can serve other states over telecoms, so within a region
     /// they clear as one pool (the 3% trade cost and other regions wait for M8, STOPGAP(SG-021)).
     /// <para>
-    /// When demand exceeds capacity every buyer is served the same share (STOPGAP(SG-021): spec
-    /// 4.2's mixed provision serves those who can afford it privately, which needs pops' budgets
-    /// from M3). Buyers pay the state's price for what they're served: firms from their cash, the
-    /// pops' private part and the state's public part from nowhere (SG-012). Providers are paid
-    /// what was paid in their pool, by their share of its output. The price moves by the gap rule
-    /// (k 0.5% a day, the spec's 15% a month applied daily) on the pool's demand and capacity,
-    /// except where provision is fully public (administration), whose price is fixed. The public
-    /// part's unserved share is the waiting share. Quality follows the spec's formula.
+    /// When demand exceeds capacity, buyers who pay the price (firms, the private share of pops'
+    /// use, and households' public use bought privately, SPEC-039) share the capacity first; the
+    /// public part (pops' public share and the state) gets what is left, and its unserved share
+    /// is the waiting share. Buyers pay the state's price for what they're served: firms from
+    /// their cash, households from their purse, the public part from the nation's budget, the
+    /// stand-in from nowhere (SG-012). Providers are paid what was paid in their pool, by their
+    /// share of its output. The price moves by the gap rule (k 0.5% a day, the spec's 15% a month
+    /// applied daily) on the pool's whole demand and capacity, except where provision is fully
+    /// public (administration), whose price is fixed. Quality follows the spec's formula.
     /// </para>
     /// <para>
     /// STOPGAP(SG-021): the outcomes (death rate, education, productivity, WACC, retail, life
@@ -109,11 +110,30 @@ namespace Sim.Core.Systems
             (data.Lines.BaseAutomation2037[line * DataCounts.Majors + (int)Major.UnitedStates]
              + data.Lines.BaseAutomation2037[line * DataCounts.Majors + (int)Major.Europe]) / 2;
 
-        /// <summary>The share of demand a pool serves today: 1, or capacity ÷ demand when short.</summary>
+        /// <summary>
+        /// The share of its demand a pool serves today to buyers who pay the price (firms and the
+        /// private part of pops' use; SPEC-039 serves them first): 1, or capacity ÷ their demand
+        /// when short.
+        /// </summary>
         public static Fixed ServedShare(SimState state, int pool)
         {
-            Fixed capacity = state.Scratch.PoolCapacity[pool], demand = state.Scratch.PoolDemand[pool];
+            Fixed capacity = state.Scratch.PoolCapacity[pool];
+            Fixed demand = state.Scratch.PoolDemand[pool] - state.Scratch.PoolPublicDemand[pool];
             return demand <= capacity ? Fixed.One : capacity / demand;
+        }
+
+        /// <summary>
+        /// The share of the public part of a pool's demand served today (SPEC-039): what capacity
+        /// the paying buyers leave, ÷ the public demand, at most 1.
+        /// </summary>
+        public static Fixed PublicServedShare(SimState state, int pool)
+        {
+            Fixed capacity = state.Scratch.PoolCapacity[pool], demand = state.Scratch.PoolDemand[pool];
+            Fixed publicDemand = state.Scratch.PoolPublicDemand[pool];
+            if (demand <= capacity)
+                return Fixed.One;
+            Fixed left = capacity - (demand - publicDemand);
+            return left <= Fixed.Zero ? Fixed.Zero : left / publicDemand;
         }
 
         /// <summary>Reference price of a category's batch (10 lots).</summary>
@@ -128,6 +148,26 @@ namespace Sim.Core.Systems
         }
 
         /// <summary>The stand-in buyer's demand today: base × reference ÷ price.</summary>
+        /// <summary>
+        /// Splits a row's pops' use (stand-in and households) into what is paid at the price and
+        /// what is public (spec 7.7). The stand-in pays the private share; households pay the
+        /// private share plus the part of their public use they buy privately this month
+        /// (<c>States.HouseholdPrivateShare</c>, SPEC-039). Fully public categories have no paying part.
+        /// </summary>
+        public static void PopsParts(SimState state, int row, Fixed standIn, Fixed households,
+            out Fixed standInPaying, out Fixed publicPart, out Fixed householdPaying)
+        {
+            Fixed publicShare = state.Services.ProvisionPublicShare[row];
+            Fixed standInPublic = standIn * publicShare;
+            Fixed householdPublic = households * publicShare;
+            Fixed privately = state.States.HouseholdPrivateShare[row];
+            if (privately != Fixed.Zero && householdPublic != Fixed.Zero)
+                householdPublic -= householdPublic * privately;
+            standInPaying = standIn - standInPublic;
+            householdPaying = households - householdPublic;
+            publicPart = standInPublic + householdPublic;
+        }
+
         /// <summary>
         /// What the state's households use of the row's service today: their purse's value of
         /// use (<c>States.HouseholdDemand</c>) at today's price, in batches.
@@ -164,6 +204,7 @@ namespace Sim.Core.Systems
 
             Array.Clear(scratch.PoolCapacity, 0, pools);
             Array.Clear(scratch.PoolDemand, 0, pools);
+            Array.Clear(scratch.PoolPublicDemand, 0, pools);
             Array.Clear(scratch.PoolPaid, 0, pools);
             Array.Clear(scratch.PublicServicesPaid, 0, scratch.PublicServicesPaid.Length);
             Array.Clear(scratch.PoolAutomation, 0, pools);
@@ -197,10 +238,13 @@ namespace Sim.Core.Systems
             }
             for (int r = 0; r < services.Count; r++)
             {
-                Fixed standIn = StandInDemand(state, r) + HouseholdUse(state, r);
-                services.Demand[r * buyers + (int)ServiceBuyer.Pops] = standIn;
-                scratch.PoolDemand[Pool(state, r)] += standIn + services.Demand[r * buyers + (int)ServiceBuyer.Firms]
-                    + services.Demand[r * buyers + (int)ServiceBuyer.State];
+                Fixed standIn = StandInDemand(state, r), households = HouseholdUse(state, r);
+                services.Demand[r * buyers + (int)ServiceBuyer.Pops] = standIn + households;
+                Fixed stateBuyer = services.Demand[r * buyers + (int)ServiceBuyer.State];
+                int pool = Pool(state, r);
+                scratch.PoolDemand[pool] += standIn + households + services.Demand[r * buyers + (int)ServiceBuyer.Firms] + stateBuyer;
+                PopsParts(state, r, standIn, households, out _, out Fixed publicPart, out _);
+                scratch.PoolPublicDemand[pool] += publicPart + stateBuyer;
             }
 
             // Firms pay for what they're served.
@@ -225,38 +269,31 @@ namespace Sim.Core.Systems
                     Production.PayOwners(state, e, -paid);
             }
 
-            // The pops and the state (stand-in, SG-012) pay too; waiting share.
+            // The pops and the state (stand-in, SG-012) pay too; waiting share. The paying part of
+            // pops' use is served at ServedShare, the public part (and the state buyer) at
+            // PublicServedShare (SPEC-039).
             for (int r = 0; r < services.Count; r++)
             {
                 int pool = Pool(state, r);
-                Fixed share = ServedShare(state, pool);
-                Fixed pops = services.Demand[r * buyers + (int)ServiceBuyer.Pops];
-                Fixed others = pops + services.Demand[r * buyers + (int)ServiceBuyer.State];
-                Fixed paidByOthers = Fixed.Zero;
-                if (others != Fixed.Zero)
-                {
-                    paidByOthers = Fixed.MulDiv(others * share, services.Price[r], data.Products.Batch[first + r % categories]);
-                    scratch.PoolPaid[pool] += paidByOthers;
-                }
-                // The public share of pops' use is the state's bill (7.7); the rest, and the
-                // stand-in state buyer, are still paid from nowhere (SG-012).
-                Fixed publicUse = pops * services.ProvisionPublicShare[r];
-                Fixed paidByState = publicUse == Fixed.Zero ? Fixed.Zero
-                    : Fixed.MulDiv(publicUse * share, services.Price[r], data.Products.Batch[first + r % categories]);
+                Fixed paying = ServedShare(state, pool), serving = PublicServedShare(state, pool);
+                Fixed price = services.Price[r], batch = data.Products.Batch[first + r % categories];
+                Fixed standIn = StandInDemand(state, r);
+                Fixed householdUse = HouseholdUse(state, r);
+                PopsParts(state, r, standIn, householdUse, out Fixed standInPaying, out Fixed publicPart, out Fixed householdPaying);
+                Fixed stateBuyer = services.Demand[r * buyers + (int)ServiceBuyer.State];
+                // The public part of pops' use is the state's bill (7.7); households pay their
+                // paying part from their purse (3.3a); the stand-in's paying part and the stand-in
+                // state buyer are still paid from nowhere (SG-012).
+                Fixed paidByState = publicPart == Fixed.Zero ? Fixed.Zero : Fixed.MulDiv(publicPart * serving, price, batch);
+                Fixed households = householdPaying == Fixed.Zero ? Fixed.Zero : Fixed.MulDiv(householdPaying * paying, price, batch);
+                Fixed fromNowhere = (standInPaying == Fixed.Zero ? Fixed.Zero : Fixed.MulDiv(standInPaying * paying, price, batch))
+                    + (stateBuyer == Fixed.Zero ? Fixed.Zero : Fixed.MulDiv(stateBuyer * serving, price, batch));
+                scratch.PoolPaid[pool] += paidByState + households + fromNowhere;
                 scratch.PublicServicesPaid[state.States.Owner[r / categories]] += paidByState;
-                // The households pay the private part of their own use from their purse (3.3a).
-                Fixed households = Fixed.Zero;
-                Fixed householdUse = pops == Fixed.Zero ? Fixed.Zero : HouseholdUse(state, r);
-                if (householdUse != Fixed.Zero)
-                {
-                    Fixed paidByPops = Fixed.MulDiv(pops * share, services.Price[r], data.Products.Batch[first + r % categories]);
-                    Fixed privatePart = Fixed.Max(Fixed.Zero, paidByPops - paidByState);
-                    households = Fixed.MulDiv(privatePart, householdUse, pops);
-                    state.States.HouseholdCash[r / categories] -= households;
-                }
-                scratch.MoneyFromNowhere[0] += paidByOthers - paidByState - households;
-                Fixed publicDemand = pops * services.ProvisionPublicShare[r] + services.Demand[r * buyers + (int)ServiceBuyer.State];
-                services.WaitingShare[r] = publicDemand == Fixed.Zero ? Fixed.Zero : Fixed.One - share;
+                state.States.HouseholdCash[r / categories] -= households;
+                scratch.MoneyFromNowhere[0] += fromNowhere;
+                Fixed publicDemand = publicPart + stateBuyer;
+                services.WaitingShare[r] = publicDemand == Fixed.Zero ? Fixed.Zero : Fixed.One - serving;
             }
 
             // Providers are paid their pool's takings by their share of its output.

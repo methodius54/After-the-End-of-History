@@ -71,6 +71,8 @@ namespace Sim.Core
         /// the running totals of the sellers' share-out. Written and read by Services.
         /// </summary>
         public readonly Fixed[] PoolCapacity, PoolDemand, PoolPaid, PoolAutomation, PoolOutputSoFar, PoolPaidSoFar;
+        /// <summary>Per service pool: the public part of today's demand (SPEC-039), served after the paying buyers. Written by <c>Systems.Services</c>.</summary>
+        public readonly Fixed[] PoolPublicDemand;
         /// <summary>Per service pool: providers' staff employed and the people living in its area (a state, or a region for digital categories), for quality's staff term (SPEC-028).</summary>
         public readonly Fixed[] PoolStaff, PoolPopulation;
         /// <summary>Per market: offers and orders seen so far in the share-out, and what they got.</summary>
@@ -231,6 +233,7 @@ namespace Sim.Core
             int pools = (state.States.Count + state.Regions.Count) * categories;
             PoolCapacity = new Fixed[pools];
             PoolDemand = new Fixed[pools];
+            PoolPublicDemand = new Fixed[pools];
             PoolPaid = new Fixed[pools];
             PoolAutomation = new Fixed[pools];
             PoolStaff = new Fixed[pools];

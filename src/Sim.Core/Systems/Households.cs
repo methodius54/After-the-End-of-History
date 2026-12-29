@@ -170,14 +170,80 @@ namespace Sim.Core.Systems
             Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, ReadOnlySpan<Fixed> payShare,
             Fixed wealthSpending, ReadOnlySpan<Fixed> categoryFactor, ReadOnlySpan<Fixed> split, Span<Fixed> quantity)
         {
-            var budget = new HouseholdBudget();
             if (people <= 0)
-                return budget;
+                return new HouseholdBudget();
+            var plan = MakePlan(data, people, income, tax, savingRate, needsMultiplier, unitPrice, payShare, wealthSpending, categoryFactor, split);
+            Apply(data, plan, unitPrice, categoryFactor, split, quantity);
+            return plan.Budget;
+        }
+
+        /// <summary>
+        /// As <see cref="Spend(StaticData, long, Fixed, Fixed, Fixed, Fixed, ReadOnlySpan{Fixed}, ReadOnlySpan{Fixed}, Fixed, ReadOnlySpan{Fixed}, ReadOnlySpan{Fixed}, Span{Fixed})"/>,
+        /// with SPEC-039's choice to go private. <paramref name="waited"/> (one per service
+        /// category) is the share of use that is public and waiting. Per category,
+        /// <paramref name="goPrivate"/> is the share of that waiting use the people buy privately:
+        /// all of it if it costs (a year, at the full price) at most <paramref name="fully"/> of
+        /// their spending above needs, falling linearly to none at <paramref name="none"/>. If they
+        /// buy any, they pay it out of spending above needs: the budget is planned again with
+        /// those higher pay shares (written to <paramref name="payUsed"/>, which then holds the
+        /// shares they pay), so every category shrinks by its share. Returns whether any is bought;
+        /// if not, <paramref name="payUsed"/> is untouched and the result is exactly <c>Spend</c>'s.
+        /// </summary>
+        public static bool SpendGoingPrivate(StaticData data, long people, Fixed income, Fixed tax,
+            Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, ReadOnlySpan<Fixed> payShare,
+            Fixed wealthSpending, ReadOnlySpan<Fixed> categoryFactor, ReadOnlySpan<Fixed> split,
+            ReadOnlySpan<Fixed> waited, Fixed fully, Fixed none, Span<Fixed> goPrivate, Span<Fixed> payUsed, Span<Fixed> quantity)
+        {
+            goPrivate.Clear();
+            if (people <= 0)
+                return false;
+            var plan = MakePlan(data, people, income, tax, savingRate, needsMultiplier, unitPrice, payShare, wealthSpending, categoryFactor, split);
+            bool any = false;
+            Fixed aboveNeeds = plan.Budget.AboveNeeds;
+            if (aboveNeeds > Fixed.Zero)
+            {
+                Fixed full = aboveNeeds * fully, nothing = aboveNeeds * none;
+                for (int c = 0; c < waited.Length; c++)
+                {
+                    if (waited[c] == Fixed.Zero)
+                        continue;
+                    int p = data.FirstService + c;
+                    Fixed used = Use(data, plan, p, unitPrice, categoryFactor, split);
+                    if (used == Fixed.Zero)
+                        continue;
+                    Fixed cost = used * unitPrice[p] * waited[c];
+                    goPrivate[c] = cost <= full ? Fixed.One : cost >= nothing ? Fixed.Zero : (nothing - cost) / (nothing - full);
+                    any |= goPrivate[c] != Fixed.Zero;
+                }
+            }
+            if (any)
+            {
+                payShare.CopyTo(payUsed);
+                for (int c = 0; c < waited.Length; c++)
+                    payUsed[data.FirstService + c] += waited[c] * goPrivate[c];
+                plan = MakePlan(data, people, income, tax, savingRate, needsMultiplier, unitPrice, payUsed, wealthSpending, categoryFactor, split);
+            }
+            Apply(data, plan, unitPrice, categoryFactor, split, quantity);
+            return any;
+        }
+
+        /// <summary>A budget before its quantities are written: the totals and the scale of spending above needs.</summary>
+        private struct Plan
+        {
+            public HouseholdBudget Budget;
+            public Fixed Heads, PerHead, Amount;
+            public bool Above, Moved;
+        }
+
+        private static Plan MakePlan(StaticData data, long people, Fixed income, Fixed tax,
+            Fixed savingRate, Fixed needsMultiplier, ReadOnlySpan<Fixed> unitPrice, ReadOnlySpan<Fixed> payShare,
+            Fixed wealthSpending, ReadOnlySpan<Fixed> categoryFactor, ReadOnlySpan<Fixed> split)
+        {
+            var plan = new Plan();
             var products = data.Products;
             var needs = data.Needs;
-            int retail = data.RetailProduct;
             bool allPaid = payShare.IsEmpty;
-            Fixed heads = Fixed.FromInt(people) * needsMultiplier;
+            plan.Heads = Fixed.FromInt(people) * needsMultiplier;
             Fixed available = income + wealthSpending;
 
             // The needs basket's cost to the people, margin included.
@@ -185,68 +251,102 @@ namespace Sim.Core.Systems
             for (int i = 0; i < needs.Count; i++)
             {
                 int p = needs.Product[i];
-                Fixed value = needs.QtyPerPersonYear[i] * heads * unitPrice[p];
+                Fixed value = needs.QtyPerPersonYear[i] * plan.Heads * unitPrice[p];
                 if (!allPaid)
                     value *= payShare[p];
                 cost += value;
                 if (CarriesMargin(products, p))
                     cost += value * RetailMargin;
             }
-            budget.NeedsCost = cost;
-            budget.NeedsMet = cost <= available || cost == Fixed.Zero ? Fixed.One : available / cost;
+            plan.Budget.NeedsCost = cost;
+            plan.Budget.NeedsMet = cost <= available || cost == Fixed.Zero ? Fixed.One : available / cost;
 
+            Fixed after = available - cost - tax;
+            if (after <= Fixed.Zero)
+                return plan;
+            plan.Above = true;
+            Fixed fromIncome = income - cost - tax;
+            plan.Budget.Saving = fromIncome > Fixed.Zero ? fromIncome * savingRate : Fixed.Zero;
+            plan.Budget.AboveNeeds = after - plan.Budget.Saving;
+            plan.PerHead = income / Fixed.FromInt(people);
+            var table = data.Budget;
+            ReadOnlySpan<Fixed> splits = split.IsEmpty ? table.Split : split;
+
+            // Category c gets its base share × its price factor (SPEC-035) × A, where A makes what
+            // the people pay add up to their spending above needs:
+            // A = above needs ÷ Σ share × factor × (the share of its splits they pay). That both
+            // renormalises the factors and scales for public provision, with one division a pop;
+            // when everything is paid and no factor moved, A is exactly the spending above needs.
+            if (!categoryFactor.IsEmpty)
+                for (int c = 0; c < table.Count && !plan.Moved; c++)
+                    plan.Moved = categoryFactor[c] != Fixed.One;
+            plan.Amount = plan.Budget.AboveNeeds;
+            if (!allPaid || plan.Moved)
+            {
+                Fixed paid = Fixed.Zero;
+                for (int c = 0; c < table.Count; c++)
+                {
+                    Fixed share = BandSpend(table, c, plan.PerHead, plan.Moved ? categoryFactor[c] : Fixed.One);
+                    if (allPaid)
+                    {
+                        paid += share; // splits sum to 1
+                        continue;
+                    }
+                    for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
+                        paid += share * splits[k] * payShare[table.Product[k]];
+                }
+                if (paid > Fixed.Zero)
+                    plan.Amount = plan.Budget.AboveNeeds / paid;
+            }
+            return plan;
+        }
+
+        /// <summary>Units a year of a product without retail margin (a service) that a plan uses: its needs part and its budget rows.</summary>
+        private static Fixed Use(StaticData data, in Plan plan, int product, ReadOnlySpan<Fixed> unitPrice,
+            ReadOnlySpan<Fixed> categoryFactor, ReadOnlySpan<Fixed> split)
+        {
+            Fixed used = Fixed.Zero;
+            var needs = data.Needs;
+            for (int i = 0; i < needs.Count; i++)
+                if (needs.Product[i] == product)
+                    used += needs.QtyPerPersonYear[i] * plan.Heads * plan.Budget.NeedsMet;
+            if (!plan.Above)
+                return used;
+            var table = data.Budget;
+            ReadOnlySpan<Fixed> splits = split.IsEmpty ? table.Split : split;
+            for (int c = 0; c < table.Count; c++)
+                for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
+                    if (table.Product[k] == product)
+                    {
+                        Fixed spend = BandSpend(table, c, plan.PerHead, plan.Moved ? plan.Amount * categoryFactor[c] : plan.Amount);
+                        used += spend * splits[k] / unitPrice[product];
+                    }
+            return used;
+        }
+
+        private static void Apply(StaticData data, in Plan plan, ReadOnlySpan<Fixed> unitPrice,
+            ReadOnlySpan<Fixed> categoryFactor, ReadOnlySpan<Fixed> split, Span<Fixed> quantity)
+        {
+            var products = data.Products;
+            var needs = data.Needs;
+            int retail = data.RetailProduct;
             Fixed margin = Fixed.Zero;
             for (int i = 0; i < needs.Count; i++)
             {
                 int p = needs.Product[i];
-                Fixed qty = needs.QtyPerPersonYear[i] * heads * budget.NeedsMet;
+                Fixed qty = needs.QtyPerPersonYear[i] * plan.Heads * plan.Budget.NeedsMet;
                 quantity[p] += qty;
                 if (CarriesMargin(products, p))
                     margin += qty * unitPrice[p] * RetailMargin;
             }
-
-            Fixed after = available - cost - tax;
-            if (after > Fixed.Zero)
+            if (plan.Above)
             {
-                Fixed fromIncome = income - cost - tax;
-                budget.Saving = fromIncome > Fixed.Zero ? fromIncome * savingRate : Fixed.Zero;
-                budget.AboveNeeds = after - budget.Saving;
-                Fixed perHead = income / Fixed.FromInt(people);
                 var table = data.Budget;
                 Fixed onePlusMargin = Fixed.One + RetailMargin;
                 ReadOnlySpan<Fixed> splits = split.IsEmpty ? table.Split : split;
-                bool weighted = !categoryFactor.IsEmpty;
-
-                // Category c gets its base share × its price factor (SPEC-035) × A, where A makes what
-                // the people pay add up to their spending above needs:
-                // A = above needs ÷ Σ share × factor × (the share of its splits they pay). That both
-                // renormalises the factors and scales for public provision, with one division a pop;
-                // when everything is paid and no factor moved, A is exactly the spending above needs.
-                bool moved = false;
-                if (weighted)
-                    for (int c = 0; c < table.Count && !moved; c++)
-                        moved = categoryFactor[c] != Fixed.One;
-                Fixed amount = budget.AboveNeeds;
-                if (!allPaid || moved)
-                {
-                    Fixed paid = Fixed.Zero;
-                    for (int c = 0; c < table.Count; c++)
-                    {
-                        Fixed share = BandSpend(table, c, perHead, moved ? categoryFactor[c] : Fixed.One);
-                        if (allPaid)
-                        {
-                            paid += share; // splits sum to 1
-                            continue;
-                        }
-                        for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
-                            paid += share * splits[k] * payShare[table.Product[k]];
-                    }
-                    if (paid > Fixed.Zero)
-                        amount = budget.AboveNeeds / paid;
-                }
                 for (int c = 0; c < table.Count; c++)
                 {
-                    Fixed spend = BandSpend(table, c, perHead, moved ? amount * categoryFactor[c] : amount);
+                    Fixed spend = BandSpend(table, c, plan.PerHead, plan.Moved ? plan.Amount * categoryFactor[c] : plan.Amount);
                     for (int k = table.ProductStart[c]; k < table.ProductStart[c] + table.ProductCount[c]; k++)
                     {
                         int p = table.Product[k];
@@ -262,7 +362,6 @@ namespace Sim.Core.Systems
                 }
             }
             quantity[retail] += margin / unitPrice[retail];
-            return budget;
         }
     }
 }
