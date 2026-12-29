@@ -50,7 +50,12 @@ namespace Sim.Core.Systems
     /// <c>States.HouseholdPrivateShare</c>, which <c>Services</c> serves with the paying buyers.
     /// </para>
     /// <para>
-    /// Not yet: substitution (3.3c, SPEC-038), consumer credit and housing ownership (M4–M5).
+    /// <b>Substitution</b> (SPEC-038, spec 7.6): only where a good is short, the pop replaces up
+    /// to half of it with its substitute (<c>substitutions.csv</c>; see <see cref="Substitute"/>).
+    /// </para>
+    /// <para>
+    /// Not yet: substitutes counting at half weight toward needs met (living standards, 3.5),
+    /// consumer credit and housing ownership (M4–M5).
     /// </para>
     /// <para>No allocation: per-state work space on the stack.</para>
     /// </summary>
@@ -166,6 +171,30 @@ namespace Sim.Core.Systems
                 anyWaiting |= waited[c] != Fixed.Zero;
             }
 
+            // SPEC-038: each substitution row's shortfall in the state's market (goods and
+            // networks; a service's comes per pop from its waiting share, below).
+            var substitutions = data.Substitutions;
+            Span<Fixed> shortfall = stackalloc Fixed[substitutions.Count];
+            Span<Fixed> replaced = stackalloc Fixed[substitutions.Count];
+            bool anyShort = false;
+            for (int k = 0; k < substitutions.Count; k++)
+            {
+                int p = substitutions.From[k];
+                shortfall[k] = Fixed.Zero;
+                if (data.Products.Kind[p] == ProductKind.Service)
+                {
+                    int r = s * categories + p - firstService;
+                    anyShort |= state.Services.WaitingShare[r] > Fixed.Zero && state.Services.ProvisionPublicShare[r] > Fixed.Zero;
+                    continue;
+                }
+                int m = Markets.OutputMarket(state, s, p);
+                if (m >= 0 && state.Markets.FillRatio[m] < Fixed.One)
+                {
+                    shortfall[k] = Fixed.One - state.Markets.FillRatio[m];
+                    anyShort = true;
+                }
+            }
+
             Fixed cash = Fixed.Zero;
             for (int i = start; i < end; i++)
             {
@@ -193,6 +222,8 @@ namespace Sim.Core.Systems
                         unitPrice, payShare, deposits * WealthEffect, categoryFactor, split, quantity);
                 }
                 PlanDurables(data, pops, i, unitPrice, quantity, durablesAtTarget, bought);
+                if (anyShort)
+                    Substitute(state, s, unitPrice, shortfall, goPrivate, quantity, bought, replaced);
 
                 // A year's cost to the pop, and what it can put in this month.
                 Fixed year = Fixed.Zero;
@@ -233,6 +264,62 @@ namespace Sim.Core.Systems
             for (int c = 0; c < categories; c++)
                 state.States.HouseholdPrivateShare[s * categories + c] = publicValue[c] == Fixed.Zero ? Fixed.Zero
                     : Fixed.Min(Fixed.One, privateValue[c] / publicValue[c]);
+        }
+
+        /// <summary>
+        /// SPEC-038 (spec 7.6, option C): where a good is short, the pop replaces a share
+        /// min(max share, 1 − fill) of what it planned to buy with its substitute, at the
+        /// substitute's local price (or buys nothing in its place, as for cars), moving the
+        /// retail margin with it. For a service the shortfall is the share of the pop's use left
+        /// waiting: public share × waiting share × (1 − the part it buys privately, SPEC-039). All
+        /// amounts are taken from the planned quantities first, so one substitution never feeds
+        /// another. Durables bought (<paramref name="bought"/>) follow. Any change in cost comes
+        /// out of, or stays in, deposits through the month's total.
+        /// </summary>
+        private static void Substitute(SimState state, int s, ReadOnlySpan<Fixed> unitPrice, ReadOnlySpan<Fixed> shortfall,
+            ReadOnlySpan<Fixed> goPrivate, Span<Fixed> quantity, Span<Fixed> bought, Span<Fixed> replaced)
+        {
+            var data = state.Data;
+            var products = data.Products;
+            var table = data.Substitutions;
+            int categories = data.ServiceCount, firstService = data.FirstService;
+            for (int k = 0; k < table.Count; k++)
+            {
+                int p = table.From[k];
+                Fixed share = shortfall[k];
+                if (products.Kind[p] == ProductKind.Service)
+                {
+                    int r = s * categories + p - firstService;
+                    Fixed waiting = state.Services.ProvisionPublicShare[r] * state.Services.WaitingShare[r];
+                    share = goPrivate[p - firstService] == Fixed.Zero ? waiting : waiting * (Fixed.One - goPrivate[p - firstService]);
+                }
+                replaced[k] = share == Fixed.Zero || quantity[p] == Fixed.Zero ? Fixed.Zero
+                    : quantity[p] * Fixed.Min(table.MaxShare[k], share);
+            }
+            Fixed marginChange = Fixed.Zero;
+            for (int k = 0; k < table.Count; k++)
+            {
+                Fixed gone = replaced[k];
+                if (gone == Fixed.Zero)
+                    continue;
+                int p = table.From[k], to = table.To[k];
+                quantity[p] -= gone;
+                if (Households.CarriesMargin(products, p))
+                    marginChange -= gone * unitPrice[p];
+                if (to < 0)
+                    continue;
+                Fixed added = table.ByValue[k] ? gone * unitPrice[p] / unitPrice[to] : gone * table.UnitsPerUnit[k];
+                quantity[to] += added;
+                if (Households.CarriesMargin(products, to))
+                    marginChange += added * unitPrice[to];
+            }
+            for (int d = 0; d < DataCounts.Durables; d++)
+                bought[d] = quantity[data.Budget.DurableProduct[d]];
+            if (marginChange != Fixed.Zero)
+            {
+                int retail = data.RetailProduct;
+                quantity[retail] = Fixed.Max(Fixed.Zero, quantity[retail] + marginChange * Households.RetailMargin / unitPrice[retail]);
+            }
         }
 
         /// <summary>

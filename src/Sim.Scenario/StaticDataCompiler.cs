@@ -38,7 +38,8 @@ namespace Sim.Scenario
             var occupations = ReadOccupations(CsvTable.Read(directory, "occupations.csv"));
 
             var statuses = ReadStatuses(CsvTable.Read(directory, "employment_statuses.csv"));
-            return new StaticData(products, buildings, lines, generations, needs, capitalClasses, budget, occupations, statuses);
+            var substitutions = ReadSubstitutions(CsvTable.Read(directory, "substitutions.csv"), productIds, products);
+            return new StaticData(products, buildings, lines, generations, needs, capitalClasses, budget, occupations, statuses, substitutions);
         }
 
         // ---- Products ----
@@ -487,6 +488,32 @@ namespace Sim.Scenario
                 if (!seen.Add(table.Product[i]))
                     throw row.Error("product is listed twice");
                 table.QtyPerPersonYear[i] = Positive(row, "qty_per_person_year");
+            }
+            return table;
+        }
+
+        private static SubstitutionTable ReadSubstitutions(CsvTable csv, Dictionary<string, int> productIds, ProductTable products)
+        {
+            var table = new SubstitutionTable(csv.Rows.Count);
+            var seen = new HashSet<int>();
+            for (int i = 0; i < csv.Rows.Count; i++)
+            {
+                var row = csv.Rows[i];
+                int from = Product(row, "from", productIds);
+                if (!seen.Add(from))
+                    throw row.Error("'from' is listed twice");
+                if (products.Tier[from] == GoodTier.Housing)
+                    throw row.Error("housing has no substitute (spec 7.6)");
+                table.From[i] = from;
+                table.To[i] = row.Text("to").Length == 0 ? -1 : Product(row, "to", productIds);
+                if (table.To[i] == from)
+                    throw row.Error("a product can't substitute for itself");
+                string units = row.RequiredText("units_per_unit");
+                table.ByValue[i] = units == "value";
+                if (table.ByValue[i] && table.To[i] < 0)
+                    throw row.Error("'value' needs a substitute in 'to'");
+                table.UnitsPerUnit[i] = table.ByValue[i] ? Fixed.Zero : table.To[i] < 0 ? NonNegative(row, "units_per_unit") : Positive(row, "units_per_unit");
+                table.MaxShare[i] = Share(row, "max_share");
             }
             return table;
         }
