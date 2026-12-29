@@ -64,7 +64,7 @@ namespace Sim.Core.Systems
 
         /// <summary>
         /// SPEC-039 (*estimates*): a pop buys all of its waiting public use of a service privately
-        /// if that costs at most this share of its spending above needs...
+        /// if that costs (a year, at the full price) at most this share of its spending above needs...
         /// </summary>
         public static readonly Fixed GoPrivateFully = Fixed.FromRatio(10, 100);
         /// <summary>...falling linearly to none at this share.</summary>
@@ -176,25 +176,22 @@ namespace Sim.Core.Systems
                 quantity.Clear();
                 Fixed deposits = pops.Deposits[i];
                 Fixed income = Fixed.Max(Fixed.Zero, pops.Income[i]);
-                var budget = Households.Spend(data, pops.Size[i], income, Fixed.Zero,
-                    data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
-                    unitPrice, payShare, deposits * WealthEffect, categoryFactor, split, quantity);
                 ReadOnlySpan<Fixed> pay = payShare;
-                if (anyWaiting && GoPrivate(budget.AboveNeeds, quantity, unitPrice, waited, firstService, goPrivate))
+                if (anyWaiting)
                 {
-                    // Pay for the part bought privately out of spending above needs: budget again
-                    // with the higher pay shares, which shrinks every category by its share.
-                    payShare.CopyTo(popPay);
-                    for (int c = 0; c < categories; c++)
-                        popPay[firstService + c] += waited[c] * goPrivate[c];
-                    quantity.Clear();
-                    Households.Spend(data, pops.Size[i], income, Fixed.Zero,
-                        data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
-                        unitPrice, popPay, deposits * WealthEffect, categoryFactor, split, quantity);
-                    pay = popPay;
+                    if (Households.SpendGoingPrivate(data, pops.Size[i], income, Fixed.Zero,
+                            data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
+                            unitPrice, payShare, deposits * WealthEffect, categoryFactor, split,
+                            waited, GoPrivateFully, GoPrivateNone, goPrivate, popPay, quantity))
+                        pay = popPay;
                 }
                 else
+                {
                     goPrivate.Clear();
+                    Households.Spend(data, pops.Size[i], income, Fixed.Zero,
+                        data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
+                        unitPrice, payShare, deposits * WealthEffect, categoryFactor, split, quantity);
+                }
                 PlanDurables(data, pops, i, unitPrice, quantity, durablesAtTarget, bought);
 
                 // A year's cost to the pop, and what it can put in this month.
@@ -236,30 +233,6 @@ namespace Sim.Core.Systems
             for (int c = 0; c < categories; c++)
                 state.States.HouseholdPrivateShare[s * categories + c] = publicValue[c] == Fixed.Zero ? Fixed.Zero
                     : Fixed.Min(Fixed.One, privateValue[c] / publicValue[c]);
-        }
-
-        /// <summary>
-        /// SPEC-039: per service category, the share <paramref name="goPrivate"/> of the pop's
-        /// waiting public use it buys privately: all of it if the waiting part's cost (a year, at
-        /// the full price) is at most <see cref="GoPrivateFully"/> of its spending above needs,
-        /// falling linearly to none at <see cref="GoPrivateNone"/>. Returns whether any is bought.
-        /// </summary>
-        private static bool GoPrivate(Fixed aboveNeeds, ReadOnlySpan<Fixed> quantity, ReadOnlySpan<Fixed> unitPrice,
-            ReadOnlySpan<Fixed> waited, int firstService, Span<Fixed> goPrivate)
-        {
-            bool any = false;
-            Fixed full = aboveNeeds * GoPrivateFully, none = aboveNeeds * GoPrivateNone;
-            for (int c = 0; c < waited.Length; c++)
-            {
-                goPrivate[c] = Fixed.Zero;
-                int p = firstService + c;
-                if (waited[c] == Fixed.Zero || quantity[p] == Fixed.Zero || aboveNeeds <= Fixed.Zero)
-                    continue;
-                Fixed cost = quantity[p] * unitPrice[p] * waited[c];
-                goPrivate[c] = cost <= full ? Fixed.One : cost >= none ? Fixed.Zero : (none - cost) / (none - full);
-                any |= goPrivate[c] != Fixed.Zero;
-            }
-            return any;
         }
 
         /// <summary>
