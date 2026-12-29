@@ -160,8 +160,11 @@ public class ServicesTests
         Fixed adminPrice = world.Services.Price[sa * C + admin];
         Services.Daily(world);
         int rh = sh * C + health;
-        Fixed demand = world.Services.Demand[rh * Buyers] + world.Services.Demand[rh * Buyers + 1] + world.Services.Demand[rh * Buyers + 2];
-        Fixed served = world.Services.Capacity[rh] / demand;
+        // SPEC-039: buyers who pay are served first; the public part gets what they leave.
+        int pool = Services.Pool(world, rh);
+        Fixed served = Services.PublicServedShare(world, pool);
+        Assert.True(served < Fixed.One);
+        Assert.True(Services.ServedShare(world, pool) >= served, "the public part was served before the paying buyers");
         Assert.Equal(Fixed.One - served, world.Services.WaitingShare[rh]);
         Assert.True(world.Services.WaitingShare[sa * C + admin] > Fixed.Zero);
         Assert.Equal(adminPrice, world.Services.Price[sa * C + admin]);

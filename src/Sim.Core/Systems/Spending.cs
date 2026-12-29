@@ -44,7 +44,13 @@ namespace Sim.Core.Systems
     /// once per state and month).
     /// </para>
     /// <para>
-    /// Not yet: substitution and mixed provision (3.3c), consumer credit and housing ownership (M4–M5).
+    /// <b>Mixed provision</b> (SPEC-039): where a service's public part is waiting, a pop buys
+    /// the waiting part of its public use privately if it can afford it (<see cref="GoPrivate"/>),
+    /// paid out of its spending above needs; the state's share bought so is
+    /// <c>States.HouseholdPrivateShare</c>, which <c>Services</c> serves with the paying buyers.
+    /// </para>
+    /// <para>
+    /// Not yet: substitution (3.3c, SPEC-038), consumer credit and housing ownership (M4–M5).
     /// </para>
     /// <para>No allocation: per-state work space on the stack.</para>
     /// </summary>
@@ -55,6 +61,14 @@ namespace Sim.Core.Systems
 
         /// <summary>Spec 7.3: purchases a year close this share of the gap between target and stock.</summary>
         public static readonly Fixed DurablesAdjustment = Fixed.FromRatio(20, 100);
+
+        /// <summary>
+        /// SPEC-039 (*estimates*): a pop buys all of its waiting public use of a service privately
+        /// if that costs at most this share of its spending above needs...
+        /// </summary>
+        public static readonly Fixed GoPrivateFully = Fixed.FromRatio(10, 100);
+        /// <summary>...falling linearly to none at this share.</summary>
+        public static readonly Fixed GoPrivateNone = Fixed.FromRatio(20, 100);
 
         /// <summary>Shares out what households paid in goods, housing and network markets today to the states' purses.</summary>
         public static void Daily(SimState state)
@@ -132,6 +146,26 @@ namespace Sim.Core.Systems
             Households.PriceFactors(data, unitPrice, categoryFactor, split);
             daily.Clear();
 
+            // SPEC-039: per service category, the share of pops' use that is public and waiting
+            // (public share × waiting share), for mixed provision only (0 < public share < 1).
+            int categories = data.ServiceCount, firstService = data.FirstService;
+            Span<Fixed> waited = stackalloc Fixed[categories];
+            Span<Fixed> goPrivate = stackalloc Fixed[categories];
+            Span<Fixed> publicValue = stackalloc Fixed[categories];
+            Span<Fixed> privateValue = stackalloc Fixed[categories];
+            Span<Fixed> popPay = stackalloc Fixed[products];
+            publicValue.Clear();
+            privateValue.Clear();
+            bool anyWaiting = false;
+            for (int c = 0; c < categories; c++)
+            {
+                int r = s * categories + c;
+                Fixed publicShare = state.Services.ProvisionPublicShare[r], waiting = state.Services.WaitingShare[r];
+                bool mixed = publicShare > Fixed.Zero && publicShare < Fixed.One && waiting > Fixed.Zero;
+                waited[c] = mixed ? publicShare * waiting : Fixed.Zero;
+                anyWaiting |= waited[c] != Fixed.Zero;
+            }
+
             Fixed cash = Fixed.Zero;
             for (int i = start; i < end; i++)
             {
@@ -141,16 +175,33 @@ namespace Sim.Core.Systems
                     continue;
                 quantity.Clear();
                 Fixed deposits = pops.Deposits[i];
-                Households.Spend(data, pops.Size[i], Fixed.Max(Fixed.Zero, pops.Income[i]), Fixed.Zero,
+                Fixed income = Fixed.Max(Fixed.Zero, pops.Income[i]);
+                var budget = Households.Spend(data, pops.Size[i], income, Fixed.Zero,
                     data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
                     unitPrice, payShare, deposits * WealthEffect, categoryFactor, split, quantity);
+                ReadOnlySpan<Fixed> pay = payShare;
+                if (anyWaiting && GoPrivate(budget.AboveNeeds, quantity, unitPrice, waited, firstService, goPrivate))
+                {
+                    // Pay for the part bought privately out of spending above needs: budget again
+                    // with the higher pay shares, which shrinks every category by its share.
+                    payShare.CopyTo(popPay);
+                    for (int c = 0; c < categories; c++)
+                        popPay[firstService + c] += waited[c] * goPrivate[c];
+                    quantity.Clear();
+                    Households.Spend(data, pops.Size[i], income, Fixed.Zero,
+                        data.Occupations.SavingRate[o], data.Occupations.NeedsMultiplier[o],
+                        unitPrice, popPay, deposits * WealthEffect, categoryFactor, split, quantity);
+                    pay = popPay;
+                }
+                else
+                    goPrivate.Clear();
                 PlanDurables(data, pops, i, unitPrice, quantity, durablesAtTarget, bought);
 
                 // A year's cost to the pop, and what it can put in this month.
                 Fixed year = Fixed.Zero;
                 for (int p = 0; p < products; p++)
                     if (quantity[p] != Fixed.Zero)
-                        year += quantity[p] * unitPrice[p] * payShare[p];
+                        year += quantity[p] * unitPrice[p] * pay[p];
                 Fixed month = year * SimCalendar.TicksPerMonth / SimCalendar.TicksPerYear;
                 Fixed scale = month <= Fixed.Zero || deposits <= Fixed.Zero ? Fixed.Zero
                     : month <= deposits ? Fixed.One : deposits / month;
@@ -169,12 +220,46 @@ namespace Sim.Core.Systems
                         if (scale != Fixed.One)
                             value *= scale;
                         daily[p] += value / SimCalendar.TicksPerYear;
+                        int c = p - firstService;
+                        if (c >= 0 && waited[c] != Fixed.Zero)
+                        {
+                            publicValue[c] += value * state.Services.ProvisionPublicShare[s * categories + c];
+                            if (goPrivate[c] != Fixed.Zero)
+                                privateValue[c] += value * waited[c] * goPrivate[c];
+                        }
                     }
             }
             state.States.HouseholdCash[s] += cash;
             var demand = state.States.HouseholdDemand;
             for (int p = 0; p < products; p++)
                 demand[s * products + p] = daily[p];
+            for (int c = 0; c < categories; c++)
+                state.States.HouseholdPrivateShare[s * categories + c] = publicValue[c] == Fixed.Zero ? Fixed.Zero
+                    : Fixed.Min(Fixed.One, privateValue[c] / publicValue[c]);
+        }
+
+        /// <summary>
+        /// SPEC-039: per service category, the share <paramref name="goPrivate"/> of the pop's
+        /// waiting public use it buys privately: all of it if the waiting part's cost (a year, at
+        /// the full price) is at most <see cref="GoPrivateFully"/> of its spending above needs,
+        /// falling linearly to none at <see cref="GoPrivateNone"/>. Returns whether any is bought.
+        /// </summary>
+        private static bool GoPrivate(Fixed aboveNeeds, ReadOnlySpan<Fixed> quantity, ReadOnlySpan<Fixed> unitPrice,
+            ReadOnlySpan<Fixed> waited, int firstService, Span<Fixed> goPrivate)
+        {
+            bool any = false;
+            Fixed full = aboveNeeds * GoPrivateFully, none = aboveNeeds * GoPrivateNone;
+            for (int c = 0; c < waited.Length; c++)
+            {
+                goPrivate[c] = Fixed.Zero;
+                int p = firstService + c;
+                if (waited[c] == Fixed.Zero || quantity[p] == Fixed.Zero || aboveNeeds <= Fixed.Zero)
+                    continue;
+                Fixed cost = quantity[p] * unitPrice[p] * waited[c];
+                goPrivate[c] = cost <= full ? Fixed.One : cost >= none ? Fixed.Zero : (none - cost) / (none - full);
+                any |= goPrivate[c] != Fixed.Zero;
+            }
+            return any;
         }
 
         /// <summary>

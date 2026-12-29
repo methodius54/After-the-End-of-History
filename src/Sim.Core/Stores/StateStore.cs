@@ -38,10 +38,19 @@ namespace Sim.Core.Stores
         /// pops, paid out daily for what they receive. Written by <c>Systems.Spending</c>.
         /// </summary>
         public readonly Fixed[] HouseholdCash;
+        /// <summary>
+        /// SPEC-039: the share of each state's households' public use of a service they buy
+        /// privately this month, because the public part is waiting and they can afford it
+        /// (spec 4.2's mixed provision), [state × service category count + category], 0 to 1.
+        /// Weighted by the value of public use. Set on the state's monthly day by
+        /// <c>Systems.Spending</c>; <c>Systems.Services</c> serves that part with the paying buyers.
+        /// </summary>
+        public readonly Fixed[] HouseholdPrivateShare;
 
-        public StateStore(int count, int productCount)
+        public StateStore(int count, int productCount, int serviceCount)
         {
             Count = count;
+            HouseholdPrivateShare = new Fixed[count * serviceCount];
             HouseholdDemand = new Fixed[count * productCount];
             HouseholdCash = new Fixed[count];
             Owner = new int[count];
@@ -65,6 +74,7 @@ namespace Sim.Core.Stores
             visitor.Array("States.Wage", Wage);
             visitor.Array("States.HouseholdDemand", HouseholdDemand);
             visitor.Array("States.HouseholdCash", HouseholdCash);
+            visitor.Array("States.HouseholdPrivateShare", HouseholdPrivateShare);
         }
     }
 }

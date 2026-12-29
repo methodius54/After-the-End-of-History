@@ -315,6 +315,9 @@ namespace Sim.Core
                     return $"service row {r}'s public share {services.ProvisionPublicShare[r]} is outside 0 to 1, or administration isn't fully public.";
                 if (services.WaitingShare[r] < Fixed.Zero || services.WaitingShare[r] > Fixed.One)
                     return $"service row {r}'s waiting share {services.WaitingShare[r]} is outside 0 to 1.";
+                Fixed privateShare = state.States.HouseholdPrivateShare[r];
+                if (privateShare < Fixed.Zero || privateShare > Fixed.One)
+                    return $"service row {r}'s household private share {privateShare} is outside 0 to 1.";
                 if (services.Quality[r] < Fixed.Zero || services.Quality[r] > Fixed.FromRatio(3, 2))
                     return $"service row {r}'s quality {services.Quality[r]} is outside 0 to 1.5.";
                 if (services.Capacity[r] < Fixed.Zero || services.StandInBase[r] < Fixed.Zero)
